@@ -59,15 +59,16 @@ export function exportAudio(opts: ExportOptions): Promise<string> {
         worker.terminate()
         const names = Object.keys(files)
         let name: string
+        let blob: Blob
         if (opts.what === 'mix') {
           name = names[0]
-          saveFile(new Blob([files[name] as Uint8Array<ArrayBuffer>], { type: 'audio/wav' }), name)
+          blob = new Blob([files[name] as Uint8Array<ArrayBuffer>], { type: 'audio/wav' })
         } else {
           name = safeName(p.name) + ' stems.zip'
-          saveFile(new Blob([zipSync(files, { level: 0 }) as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), name)
+          blob = new Blob([zipSync(files, { level: 0 }) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })
         }
         opts.onProgress(1)
-        resolve(name)
+        void saveFile(blob, name).then((ok) => (ok ? resolve(name) : reject(new Error('The file was not saved'))))
       }
     }
     worker.postMessage(job)

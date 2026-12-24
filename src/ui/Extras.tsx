@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { exportAudio } from '../audio/exporter'
 import { formatPos, songEnd } from '../core/time'
+import { claudeRuntime } from '../state/claude'
+import { viewerFileName } from '../state/files'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
 import { Seg } from './controls'
@@ -66,7 +68,7 @@ function ExportDialog() {
             try {
               const name = await exportAudio({ what, range, bits, onProgress: setProgress })
               ui.set({ dialog: null })
-              ui.toast(`Saved ${name} to your downloads`)
+              ui.toast(claudeRuntime() ? `Saved ${viewerFileName(name).name}` : `Saved ${name} to your downloads`)
             } catch (err) {
               ui.toast(err instanceof Error ? err.message : 'The export failed', 5000)
             }

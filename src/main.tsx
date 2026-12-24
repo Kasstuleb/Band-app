@@ -5,6 +5,7 @@ import { host } from './audio/host'
 import { initKeyboard } from './audio/keyboard'
 import { feedMidi } from './audio/midi'
 import { loadLibrary } from './state/library'
+import { claudeRuntime, initDesktop } from './state/claude'
 import { flushSave, initAutosave } from './state/projects'
 import { store } from './state/store'
 import { ui } from './state/ui'
@@ -14,6 +15,7 @@ import './ui/app.css'
 initKeyboard()
 initAutosave()
 void loadLibrary()
+void initDesktop()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -22,7 +24,7 @@ createRoot(document.getElementById('root')!).render(
 )
 
 // Offline support: the service worker precaches the whole app.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && !claudeRuntime()) {
   window.addEventListener('load', () => {
     // only an update of an already-installed app is worth announcing
     const hadController = !!navigator.serviceWorker.controller

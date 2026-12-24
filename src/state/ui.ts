@@ -31,6 +31,8 @@ export interface UIState {
   prompt: { title: string; value: string | null; ok: string } | null
   /** height of the bottom panel in pixels (0 = collapsed) */
   panelH: number
+  /** as a Claude artifact: can it be installed as a desktop app ('inside' = this is that app's window) */
+  install: 'none' | 'available' | 'installed' | 'inside'
 }
 
 type Listener = () => void
@@ -56,6 +58,7 @@ class UI {
     octave: 3,
     prompt: null,
     panelH: 340,
+    install: 'none',
   }
   private listeners = new Set<Listener>()
   private toastTimer = 0

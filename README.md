@@ -65,6 +65,20 @@ offline.
 Your songs are stored by the browser for that address. Use **Menu → Save a
 copy as file** to keep backups or move a song to another device.
 
+## As an app inside Claude
+
+The same build also runs as a Claude artifact, and the Claude desktop app can
+install an artifact as an app with its own window and Dock icon. Band notices
+when it is running there and adapts:
+
+- Files are saved through Claude's own save dialog. WAV and MIDI files arrive
+  inside a zip, and songs as `.band.zip` (which opens again as it is).
+- It does not start offline, and MIDI keyboards cannot be used.
+- Songs are stored by Claude's viewer on that device and are not guaranteed
+  to last. Save a copy as a file for anything you want to keep.
+
+The GitHub Pages install has none of these limits.
+
 ## Run it yourself
 
 You need [Node.js](https://nodejs.org) 22 or later.

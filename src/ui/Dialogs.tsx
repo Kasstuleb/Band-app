@@ -5,6 +5,7 @@ import { COLORS, migrate, newPlugin, TEMPLATES } from '../core/factory'
 import { uid } from '../core/time'
 import type { Project } from '../core/types'
 import { instruments } from '../engine/registry'
+import { claudeRuntime, installApp } from '../state/claude'
 import { pickFile } from '../state/files'
 import { deleteItem, exportItem, importItems, useLibrary } from '../state/library'
 import { deleteProject, importProject, lastProjectId, listProjects, loadProject, openProject, type ProjectMeta } from '../state/projects'
@@ -130,6 +131,8 @@ const openFile = async () => {
 /** First screen. Any choice here is the user gesture that lets audio start. */
 export function Start() {
   const last = lastProjectId()
+  const install = useUI((s) => s.install)
+  const inClaude = !!claudeRuntime()
   const pads = useRef(
     ['x...x...x...x...', '....x.......x...', 'x.x.x.x.x.x.x.xx', '..x...x..x....x.'].map((r) => [...r].map((c) => c === 'x')),
   ).current
@@ -138,7 +141,7 @@ export function Start() {
       <div className="start-inner">
         <div className="start-hero">
           <h1>Band</h1>
-          <p>Make a song with synths, drum machines and your own recordings. Everything stays on this device, and it works without a connection.</p>
+          <p>Make a song with synths, drum machines and your own recordings. {inClaude ? 'Everything stays on this device.' : 'Everything stays on this device, and it works without a connection.'}</p>
           <div className="start-pads" aria-hidden="true">
             {pads.map((row, r) => (
               <div key={r} className="start-row" style={{ '--c': COLORS[[0, 1, 3, 5][r]] } as CSSProperties}>
@@ -165,6 +168,12 @@ export function Start() {
             <button type="button" className="btn" onClick={openFile}>
               <Icon n="import" /> Open a song file…
             </button>
+            {install === 'available' || install === 'installed' ? (
+              <button type="button" className="btn" onClick={() => void installApp()}>
+                <Icon n="export" /> {install === 'installed' ? 'Open the Band app' : 'Install Band as an app'}
+              </button>
+            ) : null}
+            {inClaude ? <p className="hint">Songs made here are kept by Claude on this device and may not last for ever. Use the menu’s “Save a copy as file” for anything you want to keep.</p> : null}
           </section>
         </div>
       </div>
@@ -186,6 +195,8 @@ function Settings() {
     const iv = window.setInterval(() => setLoad(host.load), 1000)
     return () => window.clearInterval(iv)
   }, [])
+  const install = useUI((s) => s.install)
+  const inClaude = !!claudeRuntime()
   const ctx = host.ctx
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone
   return (
@@ -196,7 +207,7 @@ function Settings() {
         <dt>Audio load</dt>
         <dd>{ctx ? `${Math.round(load * 100)}% of what this device can play in real time` : 'Not started'}</dd>
         <dt>MIDI keyboards</dt>
-        <dd>{midiSupported() ? (midi.length ? midi.join(', ') : 'None connected. Plug one in and it will appear here.') : 'This browser has no MIDI support. The on-screen keys and your computer keyboard work everywhere.'}</dd>
+        <dd>{midiSupported() ? (midi.length ? midi.join(', ') : 'None connected. Plug one in and it will appear here.') : 'MIDI keyboards cannot be used here. The on-screen keys and your computer keyboard work everywhere.'}</dd>
         <dt>Controller links</dt>
         <dd>
           {Object.keys(links).length ? (
@@ -215,9 +226,28 @@ function Settings() {
           )}
         </dd>
         <dt>Storage</dt>
-        <dd>{usage || 'Songs and recordings are kept on this device.'}</dd>
+        <dd>
+          {usage || 'Songs and recordings are kept on this device.'}
+          {inClaude ? ' Inside Claude this storage is not guaranteed to last: save a copy as a file for anything you want to keep.' : ''}
+        </dd>
         <dt>Installed</dt>
-        <dd>{standalone ? 'Running as an installed app.' : 'Running in the browser. Use “Install” in the address bar (Chrome, Edge) or Share, then “Add to Home Screen” (iPad) or File, then “Add to Dock” (Safari on Mac).'}</dd>
+        <dd>
+          {inClaude ? (
+            install === 'inside' ? (
+              'Running as an app installed from Claude.'
+            ) : install === 'available' || install === 'installed' ? (
+              <button type="button" className="btn small" onClick={() => void installApp()}>
+                {install === 'installed' ? 'Open the Band app' : 'Install Band as an app'}
+              </button>
+            ) : (
+              'Running inside Claude. To get Band as an app with its own window, open this page in the Claude desktop app and choose “Install as app”.'
+            )
+          ) : standalone ? (
+            'Running as an installed app.'
+          ) : (
+            'Running in the browser. Use “Install” in the address bar (Chrome, Edge) or Share, then “Add to Home Screen” (iPad) or File, then “Add to Dock” (Safari on Mac).'
+          )}
+        </dd>
       </dl>
       <div className="form-row">
         <button

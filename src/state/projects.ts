@@ -5,6 +5,7 @@ import type { Project } from '../core/types'
 import { host } from '../audio/host'
 import { getAudio, persist, putAudio } from './audiostore'
 import { dbAll, dbDel, dbGet, dbPut } from './db'
+import { local } from './claude'
 import { safeName, saveFile } from './files'
 import { store } from './store'
 import { ui } from './ui'
@@ -24,7 +25,7 @@ export async function listProjects(): Promise<ProjectMeta[]> {
 
 export async function saveProject(p: Project) {
   await dbPut('projects', p.id, { ...p, modified: Date.now() })
-  localStorage.setItem('band.last', p.id)
+  local.set('band.last', p.id)
 }
 
 export async function loadProject(id: string): Promise<Project | null> {
@@ -33,7 +34,7 @@ export async function loadProject(id: string): Promise<Project | null> {
 }
 
 export const deleteProject = (id: string) => dbDel('projects', id)
-export const lastProjectId = () => localStorage.getItem('band.last')
+export const lastProjectId = () => local.get('band.last')
 
 let timer = 0
 let savedRev = -1
@@ -86,7 +87,7 @@ export async function exportProject(p: Project) {
     if (blob) files['audio/' + id] = new Uint8Array(await blob.arrayBuffer())
   }
   const zip = zipSync(files, { level: 0 })
-  saveFile(new Blob([zip as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), safeName(p.name) + '.band')
+  return saveFile(new Blob([zip as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), safeName(p.name) + '.band')
 }
 
 export async function importProject(file: Blob): Promise<Project> {

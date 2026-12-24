@@ -15,7 +15,7 @@ How things were checked:
 - **Benchmark** (`npm run bench`): CPU cost and garbage produced per plugin
   and for a 16-track song.
 
-Where it stands after phase 3: all three phases are built. 108 unit tests
+Where it stands after phase 3: all three phases are built. 109 unit tests
 and 105 browser checks pass. Not built: pitch correction (the stretch goal).
 Not verified: anything that needs ears, an iPad, or real MIDI and audio
 hardware (see the next list).
@@ -241,3 +241,22 @@ also drawing the screen.
 - Time-stretching, so audio and samples follow the tempo.
 - A native Mac package. The app installs from its web page as a PWA (its own
   window, Dock icon, offline), which is what the brief asked for.
+
+---
+
+## After phase 3: running as a Claude artifact
+
+The build also runs inside Claude's artifact viewer, which is a sandboxed
+frame, and the Claude desktop app can install an artifact as a Mac app.
+
+- **Checked** in an emulation of that viewer: the app starts, the audio
+  engine runs and plays, and saving a file brings up Claude's save dialog.
+- **Not checked:** the installed desktop window itself, the "Install Band as
+  an app" button (it only appears in the Claude desktop app), and recording
+  from a microphone there. The emulation does not cover these.
+- **Limits there:** no offline start, no MIDI keyboards (the frame forbids
+  Web MIDI), WAV and MIDI exports arrive inside a zip because the viewer
+  only saves certain file types, and songs sit in storage that the viewer
+  does not promise to keep. The app says so on its start screen in that mode.
+- **Missing:** saving songs as ordinary files in a folder on the Mac, which
+  the installed app could do and which would remove the storage worry.

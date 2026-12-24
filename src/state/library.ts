@@ -61,7 +61,7 @@ const EXT: Record<LibItem['kind'], string> = { preset: 'bandpreset', chain: 'ban
 
 export function exportItem(item: LibItem) {
   const blob = new Blob([JSON.stringify({ band: 1, ...item }, null, 1)], { type: 'application/json' })
-  saveFile(blob, `${safeName(item.name)}.${EXT[item.kind]}.json`)
+  return saveFile(blob, `${safeName(item.name)}.${EXT[item.kind]}.json`)
 }
 
 /** Import one or more exported items. Returns how many were added. */

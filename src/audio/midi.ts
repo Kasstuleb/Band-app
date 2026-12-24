@@ -97,7 +97,7 @@ export function targetName(tgt: string): string {
 }
 
 export async function initMidi() {
-  if (started || !('requestMIDIAccess' in navigator)) return
+  if (started || !midiSupported()) return
   started = true
   try {
     const access = await navigator.requestMIDIAccess()
@@ -116,4 +116,13 @@ export async function initMidi() {
   }
 }
 
-export const midiSupported = () => 'requestMIDIAccess' in navigator
+/** Web MIDI exists and this page is allowed to use it (a sandboxed frame may forbid it). */
+export const midiSupported = () => {
+  if (!('requestMIDIAccess' in navigator)) return false
+  const doc = document as Document & { featurePolicy?: { allowsFeature?(f: string): boolean } }
+  try {
+    return doc.featurePolicy?.allowsFeature ? doc.featurePolicy.allowsFeature('midi') : true
+  } catch {
+    return true
+  }
+}

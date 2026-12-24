@@ -107,3 +107,16 @@ describe('templates and files', () => {
     expect(v.getInt16(44 + 14, true)).toBe(-32767)
   })
 })
+
+import { viewerFileName } from '../src/state/files'
+
+describe('saving files inside the Claude viewer', () => {
+  it('keeps the types the viewer accepts and wraps the rest in a zip', () => {
+    expect(viewerFileName('Lead.bandpreset.json')).toEqual({ name: 'Lead.bandpreset.json', wrap: false })
+    expect(viewerFileName('Song stems.zip')).toEqual({ name: 'Song stems.zip', wrap: false })
+    expect(viewerFileName('Song.wav')).toEqual({ name: 'Song.wav.zip', wrap: true })
+    expect(viewerFileName('Song.mid')).toEqual({ name: 'Song.mid.zip', wrap: true })
+    // a song file is already a zip: it only gets the extension, so it opens again as it is
+    expect(viewerFileName('Song.band')).toEqual({ name: 'Song.band.zip', wrap: false })
+  })
+})

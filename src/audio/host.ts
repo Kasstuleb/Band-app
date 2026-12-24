@@ -11,6 +11,7 @@ import { clipsMsg, songMsg, trackMsg, type FromEngine, type ToEngine } from '../
 import workletUrl from '../engine/worklet.ts?worker&url'
 import { getAudio, putAudio } from '../state/audiostore'
 import { store } from '../state/store'
+import { local } from '../state/claude'
 import { ui } from '../state/ui'
 
 interface RecNotes {
@@ -48,7 +49,7 @@ class Host {
   recStart = 0
   recAudio = new Map<ID, RecAudio>()
   /** extra recording latency compensation set by the user, ms */
-  latencyMs = Number(localStorage.getItem('band.latency') ?? 0)
+  latencyMs = Number(local.get('band.latency') ?? 0)
   /** bumps when buffers change (waveforms redraw) */
   bufRev = 0
 
@@ -375,7 +376,7 @@ class Host {
       } catch {
         /* not supported */
       }
-      const id = deviceId ?? localStorage.getItem('band.input') ?? undefined
+      const id = deviceId ?? local.get('band.input') ?? undefined
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, ...(id ? { deviceId: { ideal: id } } : {}) },
       })
@@ -384,7 +385,7 @@ class Host {
       this.stream = stream
       this.src = this.ctx!.createMediaStreamSource(stream)
       this.src.connect(this.node!)
-      if (deviceId) localStorage.setItem('band.input', deviceId)
+      if (deviceId) local.set('band.input', deviceId)
       ui.set({ inputOn: true })
       return true
     } catch (err) {
@@ -405,7 +406,7 @@ class Host {
 
   setLatencyMs(ms: number) {
     this.latencyMs = ms
-    localStorage.setItem('band.latency', String(ms))
+    local.set('band.latency', String(ms))
   }
 
   // ------------------------------------------------------------------ engine -> UI

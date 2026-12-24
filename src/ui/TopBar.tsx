@@ -165,8 +165,7 @@ export function TopBar() {
       sep: true,
       onClick: async () => {
         await flushSave()
-        await exportProject(store.project)
-        ui.toast('Song file saved to your downloads')
+        if (await exportProject(store.project)) ui.toast('Song file saved to your downloads')
       },
     },
     {

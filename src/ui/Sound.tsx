@@ -6,6 +6,7 @@ import { findPlugin, fxList } from '../core/ops'
 import type { ID, PluginState, Track } from '../core/types'
 import { type ParamDef, type PluginDef } from '../engine/plugin'
 import { effects, getPlugin } from '../engine/registry'
+import { local } from '../state/claude'
 import { pickFile } from '../state/files'
 import { deleteItem, exportItem, importItems, saveItem, useLibrary, type LibItem } from '../state/library'
 import { store, useProject } from '../state/store'
@@ -52,7 +53,7 @@ function ParamGrid({ trackId, plugin, def, color }: { trackId: ID; plugin: Plugi
         onEnd={() => store.commit()}
         onMenu={() => {
           if (!midiSupported()) {
-            ui.toast('This browser has no MIDI input, so a controller cannot be linked here')
+            ui.toast('MIDI controllers cannot be used here, so nothing can be linked')
             return
           }
           ui.set({ learn: learn === target ? null : target })
@@ -233,7 +234,7 @@ function AudioInput({ track }: { track: Track }) {
         {devices.length ? (
           <label className="field">
             <span>Device</span>
-            <select defaultValue={localStorage.getItem('band.input') ?? ''} onChange={(e) => void host.enableInput(e.target.value)}>
+            <select defaultValue={local.get('band.input') ?? ''} onChange={(e) => void host.enableInput(e.target.value)}>
               {devices.map((d, i) => (
                 <option key={d.deviceId || i} value={d.deviceId}>
                   {d.label || `Input ${i + 1}`}

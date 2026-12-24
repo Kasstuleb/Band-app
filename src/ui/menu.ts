@@ -1,4 +1,5 @@
 import { exportMidi, midiToTracks, parseMidi } from '../core/midifile'
+import { claudeRuntime } from '../state/claude'
 import { pickFile, safeName, saveFile } from '../state/files'
 import { store } from '../state/store'
 import { ui } from '../state/ui'
@@ -35,19 +36,19 @@ export async function importMidiFile(file: Blob, fileName = '') {
   }
 }
 
-export function exportMidiFile() {
+export async function exportMidiFile() {
   const p = store.project
   if (!p.tracks.some((t) => t.kind === 'inst' && t.clips.length)) {
     ui.toast('There are no notes on the timeline to export yet')
     return
   }
-  saveFile(new Blob([exportMidi(p) as BlobPart], { type: 'audio/midi' }), safeName(p.name) + '.mid')
-  ui.toast('MIDI file saved to your downloads')
+  const ok = await saveFile(new Blob([exportMidi(p) as BlobPart], { type: 'audio/midi' }), safeName(p.name) + '.mid')
+  if (ok) ui.toast(claudeRuntime() ? 'MIDI file saved (inside a zip)' : 'MIDI file saved to your downloads')
 }
 
 export const EXTRA_MENU: MenuItem[] = [
   { label: 'Export audio (WAV)…', icon: 'wave', sep: true, onClick: () => ui.set({ dialog: 'export' }) },
-  { label: 'Export MIDI file', icon: 'note', onClick: exportMidiFile },
+  { label: 'Export MIDI file', icon: 'note', onClick: () => void exportMidiFile() },
   {
     label: 'Import MIDI file…',
     icon: 'note',
