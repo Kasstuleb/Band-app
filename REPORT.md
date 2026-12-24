@@ -15,10 +15,14 @@ How things were checked:
 - **Benchmark** (`npm run bench`): CPU cost and garbage produced per plugin
   and for a 16-track song.
 
-Where it stands after phase 3: all three phases are built. 133 unit tests
-and 119 browser checks pass. Not built: pitch correction (the stretch goal).
-Not verified: anything that needs ears, an iPad, or real MIDI and audio
-hardware (see the next list).
+Where it stands: all three phases are built, and the rough edges listed at
+the end of phase 3 have been worked through (see "After phase 3: the rough
+list" below). 176 unit tests and 209 browser checks pass. Not built: pitch
+correction (the stretch goal). Not verified: anything that needs ears, an
+iPad, or real MIDI and audio hardware (see the next list).
+
+The phase sections below are kept as they were written. Where a later round
+of work changed something they say, the line is marked "since fixed".
 
 What could not be checked in the build environment, and so is untested:
 
@@ -74,7 +78,8 @@ laptop or iPad (`npm run bench`):
 ### Rough
 
 - One tempo and one time signature per song. No tempo track.
-- No copy and paste of notes; no multi-select of regions.
+- No multi-select of regions. (Copy and paste of notes and regions: since
+  added.)
 - Only audio regions can be trimmed from the left edge.
 - In the piano roll, notes are small targets for a finger. Zoom in (pinch is
   not wired up; use the + button).
@@ -92,8 +97,9 @@ laptop or iPad (`npm run bench`):
 ### Missing
 
 Nothing on the phase 1 list is absent. Things a user might expect that are
-not there: tempo and signature changes within a song, note copy and paste,
-region colours, track reordering by drag, track duplication.
+not there: tempo and signature changes within a song, reordering tracks by
+dragging (they move up and down from the track menu). Since added: copy and
+paste, track colours, track duplication.
 
 ---
 
@@ -128,13 +134,14 @@ none produces garbage in the audio path.
 
 - **Pitch correction is not built.** It was the stretch goal and it did not
   fit.
-- The amp, overdrive and fuzz oversample only 2 times with a simple filter.
-  At high gain on high notes some aliasing will be audible.
+- ~~The amp, overdrive and fuzz oversample only 2 times with a simple filter.
+  At high gain on high notes some aliasing will be audible.~~ Since fixed.
 - The amp is mono: a stereo source comes out the same on both sides.
 - The cabinets are filter curves, not measured impulse responses.
 - The spring reverb is a dispersion model with 32 all-pass sections per
   spring. It has the character, not the detail, of a real tank.
-- Looping is switched off while an audio track records (there are no takes).
+- ~~Looping is switched off while an audio track records (there are no
+  takes).~~ Since fixed.
 - Stems are rendered one track at a time, so a 16-track export takes 16
   passes. Each stem includes its sends and the master effects, so a limiter
   on the master reacts to each stem alone, not to the mix.
@@ -142,15 +149,15 @@ none produces garbage in the audio path.
   lot of it, and the browser decides how much there is.
 - There is no latency calibration (play a click, record it, measure). You set
   the trim by ear.
-- Imported audio plays at its original speed whatever the song tempo; there
-  is no time-stretching.
+- ~~Imported audio plays at its original speed whatever the song tempo; there
+  is no time-stretching.~~ Since fixed for audio regions.
 - No gain-reduction meters on the compressor, gate or de-esser.
 
 ### Missing
 
 - Pitch correction (stretch goal).
-- Time-stretch and tempo matching for audio.
-- Take lanes and comping.
+- Comping: takes can be chosen whole, not cut together from pieces.
+- Since added: time-stretch for audio regions, takes.
 
 ---
 
@@ -217,16 +224,16 @@ also drawing the screen.
 - Hit detection for slicing has one fixed sensitivity. It found the hits in
   the test recording; dense or soft material will need the equal-slice
   buttons or hand-trimming.
-- Automation is drawn, not recorded: moving a knob during playback does not
-  write a lane. Lines between points are straight. One lane is shown per track
-  at a time. While a lane is on, it overrides the knob during playback, and
-  the knob on screen does not follow it.
+- ~~Automation is drawn, not recorded: moving a knob during playback does not
+  write a lane.~~ Since fixed. Lines between points are straight. One lane is
+  shown per track at a time. While a lane is on, it overrides the knob during
+  playback, and the knob on screen does not follow it.
 - Lanes are not removed when their effect is removed (they show as
   "(removed)" and do nothing).
 - The clip launcher has no recording into slots and no per-clip launch
-  settings (always the next bar). Audio clips loop at their own length and do
-  not follow the tempo. Clips are not part of the WAV or MIDI export; copy
-  them to the timeline first.
+  settings (always the next bar). ~~Clips are not part of the WAV or MIDI
+  export; copy them to the timeline first.~~ Since fixed: Record in the Clips
+  view writes what is launched onto the timeline.
 - MIDI import takes the first tempo and time signature only, ignores
   controllers and pitch bend, and puts each track in one long region. Drum
   notes outside the twelve drum-machine voices are mapped to the nearest one
@@ -237,10 +244,105 @@ also drawing the screen.
 ### Missing
 
 - Pitch correction (phase 2 stretch goal).
-- Recording automation from knob movements.
-- Time-stretching, so audio and samples follow the tempo.
+- Since added: recording automation from knob movements; time-stretching for
+  audio regions (not for the sampler).
 - A native Mac package. The app installs from its web page as a PWA (its own
   window, Dock icon, offline), which is what the brief asked for.
+
+---
+
+## After phase 3: the rough list
+
+The report at the end of phase 3 listed five rough edges. This round worked
+through them and added right-click menus and the keyboard habits of a desktop
+app.
+
+### Works
+
+| Area | State | Checked by |
+| --- | --- | --- |
+| Right-click menus on regions, empty lane, track headers, mixer strips, drum rows, clip slots, knobs and piano-roll notes; a click outside only closes the menu; arrow keys and Escape work in it; the browser's own menu never shows | Works | browser (50 checks) |
+| The same menus on a touch screen by press and hold; a drag still drags | Works **in Chrome's touch emulation, not on an iPad** | browser |
+| Copy, cut and paste of regions and of notes (Ctrl or ⌘ + C, X, V), select all, arrow keys nudge notes, Ctrl or ⌘ + S saves now | Works | browser |
+| Tracks: duplicate (sound, effects, regions, automation), move up and down, rename, colour, delete with a question when there is music on it; a ⋯ button on every track for those without a right button | Works | browser, unit tests |
+| The window is named after the song | Works | by reading the code |
+| **Record moves.** A switch in the timeline toolbar (also in knob and track menus). While the song plays, moving a knob, a fader, a pan knob or a linked MIDI controller writes the move into that control's lane; holding it still keeps writing; letting go gives the old curve back. The move and its lane are one undo step | Works; controller moves share the code but were **not tried with a real controller** | 7 unit tests (what the lane holds, what playback reads between two writes), browser (knob, fader, held knob, undo) |
+| **Cleaner distortion.** Amp, overdrive and fuzz now run 4 times oversampled through half-band filters and read the average of the curve between samples (antiderivative anti-aliasing) | Works | unit tests that measure it, see the table below |
+| **Loop recording with takes.** The loop keeps running while audio records. Each pass is a take in the one recorded file; the region plays one, and the others are in the editor (earlier / later) and in the region's menu | Works with Chrome's test microphone | unit tests (cutting into takes, the recording has no gap across the loop point, to the sample), browser (three passes, pick, play) |
+| **Audio follows the tempo.** A region can follow the song: it keeps its place and length in bars and plays from a time-stretched copy at the same pitch. Recordings follow by default. For a file you brought in, say its tempo or how many bars it is. Exports use the same stretched audio | Works | unit tests (length, pitch, level, timing of hits, stereo, and hits on the beat at 120 land on the beat at 150 through the engine), browser (tempo change, copy made, plays, switch off, fit to bars) |
+| **Clips in exports.** Record in the Clips view writes what you launch onto the timeline: one region per stretch a clip played, looping where it went round. From there it is edited, mixed down and exported like anything else. Recording can be switched on while clips are already playing | Works | 9 unit tests (the engine reports each start, switch and stop on its bar; regions, loops, what was underneath gives way; MIDI export contains the notes), browser (record, launch, switch, stop, undo) |
+
+### Measured
+
+Aliasing of the distortion effects. A sine is played through the effect at
+full gain; whatever comes out between 100 Hz and 16 kHz that is not a
+harmonic of that sine is aliasing. In dB relative to the harmonics, lower is
+better, for a note at 1.3 kHz / at 4 kHz:
+
+| Effect | Before | Now |
+| --- | --- | --- |
+| Overdrive, full drive | −39 / −24 | −95 / −62 |
+| Fuzz, full gain | −28 / −21 | −63 / −56 |
+| Amp, cleanest model | −92 / −44 | −99 / −73 |
+| Amp, the three driven models | −28 to −60 / −22 to −38 | −57 to −76 / −64 to −70 |
+
+It costs CPU: the amp went from under 1 % to between 3 and 5 % of the slow
+benchmark core, overdrive and fuzz to between 2 and 3 %.
+
+Time-stretching one minute of stereo audio takes about half a second on the
+same slow core, in a worker, so the screen does not freeze.
+
+### Found and fixed in this round
+
+- **A mono microphone was recorded twice as loud as it came in.** The default
+  input setting, "Inputs 1 + 2 (mono)", added the two inputs. A mono
+  microphone arrives on both, so it was doubled and could clip. It is now the
+  average. Recordings made before this are unchanged.
+- **A toolbar could push the whole app wider than the window.** Found when the
+  audio editor's toolbar grew. The page now has one column that cannot
+  outgrow the window.
+- **The playhead could jump back for a moment after being moved.** A position
+  report already on its way from the audio thread overwrote the new place. A
+  paste straight after a seek could land at the old position. Found by a
+  browser check that failed once under load.
+
+### Rough
+
+- **Time-stretching is WSOLA**, the simple, fast kind. It keeps the pitch and
+  the length exactly, and a sharp hit lands within about 15 thousandths of a
+  second of its place. It is at its best within about a third of the original
+  tempo; further out, and on dense material such as full mixes and busy
+  drums, expect flutter and doubled hits. Nobody has listened to it yet.
+- While the tempo is being changed, audio that follows is silent until its
+  new copy is ready (a fraction of a second for a short file).
+- The sampler still does not stretch. Slices follow the tempo because notes
+  trigger them; a long sample held on one key does not.
+- Audio that was brought in does not follow until you say its tempo. There is
+  no tempo detection.
+- Takes are chosen whole. There is no comping (cutting the best parts of
+  several takes together); to do that by hand, duplicate the region, pick a
+  different take in each copy and trim them.
+- Take 1 of a recording that began partway through the loop is shorter than
+  the others and starts where recording began.
+- Recorded moves are stored as straight lines between the positions the
+  control reported, thinned where they lie on one line. A very fast flick is
+  only as fine as the screen's pointer events, about 60 a second.
+- Record moves works for tracks. The master fader and master effects have no
+  automation lanes.
+- Catching clips: a region ends where recording stopped, not on a bar. If
+  the microphone is on and an audio track is armed, that track records a take
+  alongside.
+- The distortion is cleaner, not perfect: the fuzz at full gain still has
+  aliasing about 56 dB under a 4 kHz note.
+- Tracks move up and down from the menu; they cannot be dragged into a new
+  order.
+
+### Not checked
+
+- All of the above on a real iPad, with a real microphone and interface, and
+  by ear. In particular: press and hold on iPad Safari, which handles long
+  presses differently from Chrome's emulation, and the sound of the
+  time-stretch and of the new distortion.
 
 ---
 

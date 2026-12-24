@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { TEMPLATES, drawPattern } from '../src/core/factory'
-import { duplicateClip, findClip, quantizeNotes, splitClip } from '../src/core/ops'
+import { TEMPLATES, drawPattern, newPlugin, newTrack } from '../src/core/factory'
+import { duplicateClip, duplicateTrack, findClip, moveTrack, pasteClip, quantizeNotes, splitClip } from '../src/core/ops'
 import { barBeats, faderToGain, formatPos, gainToFader, stepBeat } from '../src/core/time'
 import { encodeWav } from '../src/core/wav'
 import { instTrack, midiClip, newProject, note, patternClip } from './helpers'
@@ -118,5 +118,69 @@ describe('saving files inside the Claude viewer', () => {
     expect(viewerFileName('Song.mid')).toEqual({ name: 'Song.mid.zip', wrap: true })
     // a song file is already a zip: it only gets the extension, so it opens again as it is
     expect(viewerFileName('Song.band')).toEqual({ name: 'Song.band.zip', wrap: false })
+  })
+})
+
+describe('tracks: duplicate, move; regions: paste', () => {
+  const song = () => {
+    const p = newProject()
+    const a = instTrack('polysynth', 'Init Saw', 'Lead', 0)
+    a.clips = [midiClip(0, 4, [{ id: 'n1', start: 0, len: 1, pitch: 60, vel: 100 }], 'Riff')]
+    a.fx = [newPlugin('tapedelay')]
+    a.auto = [
+      { id: 'l1', target: 'mix:vol', on: true, points: [{ t: 0, v: 0.5 }] },
+      { id: 'l2', target: `${a.inst!.id}:cutoff`, on: true, points: [{ t: 0, v: 0.2 }] },
+      { id: 'l3', target: `${a.fx[0].id}:mix`, on: true, points: [{ t: 0, v: 0.9 }] },
+    ]
+    a.arm = true
+    a.solo = true
+    const b = instTrack('drums', 'Club Punch Kit', 'Drums', 1)
+    const bus = newTrack('bus', 'Reverb', 2)
+    p.tracks = [a, b, bus]
+    return { p, a, b, bus }
+  }
+
+  it('a duplicated track is a full copy under new ids, with its automation pointing at its own plugins', () => {
+    const { p, a } = song()
+    const id = duplicateTrack(p, a.id)!
+    expect(p.tracks.map((t) => t.name)).toEqual(['Lead', 'Lead copy', 'Drums', 'Reverb'])
+    const c = p.tracks[1]
+    expect(c.id).toBe(id)
+    expect(c.id).not.toBe(a.id)
+    expect(c.inst!.id).not.toBe(a.inst!.id)
+    expect(c.inst!.params).toEqual(a.inst!.params)
+    expect(c.fx[0].id).not.toBe(a.fx[0].id)
+    expect(c.clips[0].id).not.toBe(a.clips[0].id)
+    expect(c.clips[0].kind === 'midi' && c.clips[0].notes[0].id).not.toBe('n1')
+    expect(c.auto.map((l) => l.target)).toEqual(['mix:vol', `${c.inst!.id}:cutoff`, `${c.fx[0].id}:mix`])
+    expect(new Set([...c.auto, ...a.auto].map((l) => l.id)).size).toBe(6)
+    // the copy does not come up armed or soloed
+    expect([c.arm, c.solo]).toEqual([false, false])
+    // a copy of a copy is not "copy copy"
+    duplicateTrack(p, id)
+    expect(p.tracks[2].name).toBe('Lead copy')
+  })
+
+  it('tracks move up and down, but not past the ends and not across the line between tracks and buses', () => {
+    const { p, a, b, bus } = song()
+    expect(moveTrack(p, a.id, -1)).toBe(false)
+    expect(moveTrack(p, a.id, 1)).toBe(true)
+    expect(p.tracks.map((t) => t.id)).toEqual([b.id, a.id, bus.id])
+    expect(moveTrack(p, a.id, 1)).toBe(false)
+    expect(moveTrack(p, bus.id, -1)).toBe(false)
+    expect(p.tracks.map((t) => t.id)).toEqual([b.id, a.id, bus.id])
+  })
+
+  it('a region pastes onto a track that can hold it, as a copy at the given beat', () => {
+    const { p, a, b } = song()
+    const src = a.clips[0]
+    const id = pasteClip(p, src, a.id, 8)!
+    const c = a.clips.find((x) => x.id === id)!
+    expect([c.start, c.name, c.id !== src.id]).toEqual([8, 'Riff', true])
+    expect(pasteClip(p, src, b.id, 8)).not.toBeNull() // notes can go on a drum machine
+    expect(pasteClip(p, patternClip(0, 4, [0]), a.id, 8)).toBeNull() // a drum pattern cannot go on a synth
+    expect(pasteClip(p, src, 'nope', 8)).toBeNull()
+    expect(pasteClip(p, src, a.id, -3)).not.toBeNull()
+    expect(Math.min(...a.clips.map((x) => x.start))).toBe(0)
   })
 })

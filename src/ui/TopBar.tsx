@@ -205,6 +205,12 @@ export function TopBar() {
     { label: 'Keys and shortcuts', icon: 'help', onClick: () => ui.set({ dialog: 'help' }) },
   ]
 
+  // the window (or the tab) is named after the song, as a desktop app would be
+  useEffect(() => {
+    document.title = name.trim() ? `${name.trim()} - Band` : 'Band'
+    return () => void (document.title = 'Band')
+  }, [name])
+
   return (
     <header className="topbar">
       <Menu label="Song menu" items={items} button={<Icon n="menu" />} />

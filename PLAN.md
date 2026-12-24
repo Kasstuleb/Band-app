@@ -156,6 +156,14 @@ same shape, so presets, drum kits and effect chains are plain JSON files.
 - [x] Clip-launcher view
 - [x] MIDI file import/export
 
+### After phase 3 — the rough list
+- [x] Right-click and press-and-hold menus; copy, cut, paste; track duplicate, move, colour
+- [x] Record automation from knob, fader and controller moves
+- [x] Amp, overdrive, fuzz: 4x oversampling and anti-aliased shaping
+- [x] Loop recording with takes
+- [x] Audio regions follow the tempo (time-stretch)
+- [x] Launched clips recorded onto the timeline, and so into exports
+
 Each phase ends with: tests green, production build run in a real browser,
 fixes, a commit, and a report in `REPORT.md` (what works, what is rough, what
 is missing).

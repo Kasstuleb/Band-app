@@ -582,7 +582,7 @@ def phase3(page, SHOTS, check, band):
     page.locator('.transport .play').click()
     page.locator('.slot.filled').first.click()
     time.sleep(0.2)
-    page.get_by_role('button', name='To timeline').click()
+    page.get_by_role('button', name='To timeline', exact=True).click()
     check('clips: a clip can be copied to the timeline', band(page, 'store.project.tracks[0].clips.length') == 1)
     if band(page, 'host.playing'):
         page.locator('.transport .play').click()

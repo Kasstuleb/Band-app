@@ -16,13 +16,20 @@ songs and recordings stay on your device.
   organ with rotating speaker, string machine, drum machine with a step
   sequencer, and a sampler that slices and maps your own audio.
 - **Recording:** microphone or audio interface, with a live waveform, latency
-  compensation, trim, split, fades, loop and gain.
+  compensation, trim, split, fades, loop and gain. Record with the loop on
+  and every pass is kept as a take. Recordings follow the song's tempo
+  without changing pitch, and so can any audio file once you say its tempo.
 - **Effects:** EQ, compressor, gate, limiter, de-esser, chorus, phaser,
   flanger, tremolo, doubler, tape delay, plate and spring reverb, overdrive,
   fuzz, bitcrusher, a guitar and bass amp with cabinets, and one-click chains
   for vocals, guitar, bass and drums.
 - **Arranging:** timeline with regions, piano roll, automation lanes for any
-  parameter, sends and buses, and a clip launcher for jamming with loops.
+  parameter (draw them, or switch on "Record moves" and turn the knob while
+  the song plays), sends and buses, and a clip launcher for jamming with
+  loops; press Record there and the jam is written to the timeline.
+- **Like a desktop app:** right-click menus everywhere (press and hold on a
+  touch screen), copy, cut, paste, undo and redo, and its own window and Dock
+  icon once installed.
 - **Files:** songs as one `.band` file, WAV mixdown and stems, MIDI files in
   and out, and your own presets, kits, effect chains and templates as files.
 - **Playing:** MIDI keyboards and controllers (with MIDI learn) where the

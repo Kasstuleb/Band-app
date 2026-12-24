@@ -51,6 +51,8 @@ class Host {
   private warned = 0
   buffers = new Map<ID, AudioBuffer>()
   recStart = 0
+  /** when the playhead was last moved by hand, ms */
+  private seekAt = -1e9
   /** the loop that was on when recording began: each pass through it becomes a take */
   recLoop: { start: number; end: number } | null = null
   recAudio = new Map<ID, RecAudio>()
@@ -371,6 +373,7 @@ class Host {
   seek(beat: number) {
     this.beat = Math.max(0, beat)
     this.tickAt = performance.now()
+    this.seekAt = this.tickAt
     this.post({ t: 'seek', beat: this.beat })
     this.changed()
   }
@@ -524,7 +527,8 @@ class Host {
   private onMsg(m: FromEngine) {
     switch (m.t) {
       case 'tick': {
-        this.beat = m.beat
+        // a report that was already on its way when the playhead was moved still names the old place: skip its position
+        if (m.playing || performance.now() - this.seekAt > 120) this.beat = m.beat
         this.tickAt = performance.now()
         this.peaks = m.peaks
         this.gr = m.gr

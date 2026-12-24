@@ -373,7 +373,13 @@ function Help() {
         <dt>Clips</dt>
         <dd>In the Clips view, tap a clip to start it on the next bar and a scene number to start a whole row. Press Record there and what you launch is written to the timeline, ready to edit and export.</dd>
         <dt>Automation</dt>
-        <dd>Tap the lane to add a point, drag a point to move it, double-tap a point to remove it.</dd>
+        <dd>Tap the lane to add a point, drag a point to move it, double-tap a point to remove it. Or switch on “Record moves”, press play and move a knob or a fader: the move is written for you.</dd>
+        <dt>Takes</dt>
+        <dd>Record audio with the loop on and every pass is kept as a take. Pick the one to keep in the region’s menu or in the editor.</dd>
+        <dt>Tempo</dt>
+        <dd>Recordings follow the song’s tempo. For a file you brought in, open it in the editor, switch on “Follow tempo” and say its tempo or how many bars it is.</dd>
+        <dt>Ctrl or ⌘ + S</dt>
+        <dd>Save now. Band also saves by itself as you work.</dd>
         <dt>Knobs</dt>
         <dd>Drag up or down. Hold Shift for fine steps. Double-click to reset. Right-click (or press and hold) to automate it or link a MIDI controller.</dd>
       </dl>
