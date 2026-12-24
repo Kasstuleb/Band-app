@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { host } from '../audio/host'
+import { midiSupported } from '../audio/midi'
 import { newPlugin } from '../core/factory'
 import { findPlugin, fxList } from '../core/ops'
 import type { ID, PluginState, Track } from '../core/types'
@@ -50,6 +51,10 @@ function ParamGrid({ trackId, plugin, def, color }: { trackId: ID; plugin: Plugi
         onChange={(x) => setParam(trackId, plugin.id, p.id, x)}
         onEnd={() => store.commit()}
         onMenu={() => {
+          if (!midiSupported()) {
+            ui.toast('This browser has no MIDI input, so a controller cannot be linked here')
+            return
+          }
           ui.set({ learn: learn === target ? null : target })
           if (learn !== target) ui.toast('Now move a knob or slider on your MIDI controller', 5000)
         }}

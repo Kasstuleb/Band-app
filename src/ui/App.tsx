@@ -12,6 +12,7 @@ import { Dialogs, Start } from './Dialogs'
 import { ExtraDialogs } from './Extras'
 import { Keys } from './Keys'
 import { Launcher } from './Launcher'
+import { importMidiFile } from './menu'
 import { Mixer } from './Mixer'
 import { PianoRoll } from './PianoRoll'
 import { FxChain, SoundPanel } from './Sound'
@@ -40,9 +41,12 @@ export function App() {
         if (e.dataTransfer.types.includes('Files')) e.preventDefault()
       }}
       onDrop={(e) => {
-        const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('audio/') || /\.(wav|mp3|m4a|aac|ogg|flac|aif|aiff)$/i.test(f.name))
-        if (!files.length) return
+        const all = [...e.dataTransfer.files]
+        const midi = all.filter((f) => /\.(mid|midi)$/i.test(f.name))
+        const files = all.filter((f) => !midi.includes(f) && (f.type.startsWith('audio/') || /\.(wav|mp3|m4a|aac|ogg|flac|aif|aiff)$/i.test(f.name)))
+        if (!files.length && !midi.length) return
         e.preventDefault()
+        midi.forEach((f) => void importMidiFile(f, f.name))
         const lane = (e.target as HTMLElement).closest?.('[data-lane]') as HTMLElement | null
         files.forEach((f) => void importAudioFile(f, f.name, lane?.dataset.lane))
       }}

@@ -248,6 +248,23 @@ class Host {
     else this.play()
   }
 
+  /**
+   * Clip launcher: start the clips in the given slots together. Each starts on
+   * the next bar, or at once if the song is stopped. Slot -1 stops a track's clip.
+   */
+  launchSlots(list: { id: ID; slot: number }[]) {
+    if (!this.node || !list.length) return
+    const now = !this.playing
+    const go = now ? list.filter((l) => l.slot >= 0) : list
+    if (!go.length) return
+    for (const l of go) this.post({ t: 'launch', id: l.id, slot: l.slot, now })
+    if (now) {
+      this.playing = true
+      this.tickAt = performance.now()
+      ui.set({ playing: true })
+    }
+  }
+
   seek(beat: number) {
     this.beat = Math.max(0, beat)
     this.tickAt = performance.now()

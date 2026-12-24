@@ -35,7 +35,16 @@ def main():
             page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
             page.on('pageerror', lambda e: errors.append(str(e)))
             import checks
-            checks.run(page, ctx, browser, BASE, SHOTS, check, band, errors)
+            only = sys.argv[1] if len(sys.argv) > 1 else ''
+            if only == '3':
+                # phase 3 alone: start from an empty song
+                page.goto(BASE)
+                page.wait_for_selector('.start h1')
+                page.get_by_role('button', name='Empty song').click()
+                page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+                checks.phase3(page, SHOTS, check, band)
+            else:
+                checks.run(page, ctx, browser, BASE, SHOTS, check, band, errors)
             browser.close()
     finally:
         server.terminate()

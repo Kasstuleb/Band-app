@@ -652,7 +652,7 @@ export class Engine {
       if (tr.offs.length) this.collectOffs(tr, seg)
       const q = tr.queued
       if (q && Math.round((q.at - this.anchorBeat) * this.spb) < this.since + seg) this.switchLaunch(tr, seg)
-      else this.collect(tr, seg)
+      else this.collect(tr, this.since, this.since + seg)
     }
     const dsp = tr.inst?.dsp
     if (!dsp) return
@@ -693,17 +693,21 @@ export class Engine {
     const q = tr.queued!
     const b0 = this.win[0]
     const b1 = this.win[1]
+    const since = this.since
     const at = q.at > b0 ? q.at : b0
+    // the sample at which the new source takes over, worked out the same way as note positions
+    let atIdx = Math.round((at - this.anchorBeat) * this.spb)
+    if (atIdx < since) atIdx = since
+    if (atIdx > since + seg - 1) atIdx = since + seg - 1
     this.win[1] = at
-    this.collect(tr, seg)
-    const atOff = Math.min(seg - 1, Math.max(0, Math.round((at - b0) * this.spb)))
-    for (let i = 0; i < tr.offs.length; i += 2) this.pushEv(atOff, 0, tr.offs[i], 0)
+    this.collect(tr, since, atIdx)
+    for (let i = 0; i < tr.offs.length; i += 2) this.pushEv(atIdx - since, 0, tr.offs[i], 0)
     tr.offs.length = 0
     tr.launch = q.slot >= 0 ? { slot: q.slot, start: q.at } : null
     tr.queued = null
     this.win[0] = at
     this.win[1] = b1
-    this.collect(tr, seg)
+    this.collect(tr, atIdx, since + seg)
     this.win[0] = b0
   }
 
@@ -733,16 +737,20 @@ export class Engine {
    * segment is then decided by its exact (rounded) sample index, so a note is
    * never dropped or played twice.
    */
-  private collect(tr: RTrack, seg: number) {
+  /**
+   * Gather the notes that start in this segment. Only events whose sample index
+   * lies in [iLo, iHi) are taken, so a segment can be split between two sources
+   * without a note on the seam playing twice.
+   */
+  private collect(tr: RTrack, iLo: number, iHi: number) {
     const b0 = this.win[0]
     const b1 = this.win[1]
-    if (b1 <= b0) return
+    if (b1 <= b0 || iHi <= iLo) return
     const w0 = b0 - this.pad
     const w1 = b1 + this.pad
     const anchor = this.anchorBeat
     const spb = this.spb
     const since = this.since
-    const lim = since + seg
     const minLen = 2 / spb
     const offs = tr.offs
     const la = tr.launch
@@ -782,7 +790,7 @@ export class Engine {
             const beat = base + nt.start
             if (beat >= end - EPS) continue
             const idx = Math.round((beat - anchor) * spb)
-            if (idx < since || idx >= lim) continue
+            if (idx < iLo || idx >= iHi) continue
             this.pushEv(idx - since, 1, nt.pitch, nt.vel)
             let off = beat + nt.len
             if (off > end) off = end
@@ -820,7 +828,7 @@ export class Engine {
               const beat = origin + pb + t
               if (beat >= hardEnd - EPS) continue
               const idx = Math.round((beat - anchor) * spb)
-              if (idx < since || idx >= lim) continue
+              if (idx < iLo || idx >= iHi) continue
               const lanes = pat.lanes
               for (let v = 0; v < lanes.length; v++) {
                 const vel = lanes[v][st]

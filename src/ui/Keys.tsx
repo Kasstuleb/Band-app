@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { host } from '../audio/host'
+import { zonesOf } from '../core/sampler'
 import { DRUM_NOTES, DRUM_VOICES, noteName } from '../core/time'
 import type { Track } from '../core/types'
 import { ui, useUI } from '../state/ui'
@@ -12,7 +13,11 @@ const BLACK_AFTER: Record<number, number> = { 0: 1, 1: 3, 3: 6, 4: 8, 5: 10 }
 export function Keys({ track }: { track: Track | undefined }) {
   const octave = useUI((s) => s.octave)
   if (!track || track.kind !== 'inst') return <div className="empty">Select an instrument track to play it here.</div>
-  const drums = track.inst?.type === 'drums'
+  const kit = track.inst?.type === 'sampler' ? zonesOf(track.inst.data) : []
+  // a sampler whose sounds each sit on one key is played from pads, like the drum machine
+  const kitPads = kit.length > 1 && kit.every((z) => z.lo === z.hi) ? kit.slice(0, 32).map((z) => ({ note: z.lo, label: /^Slice /.test(z.name) ? z.name.replace('Slice ', '') : z.name })) : null
+  const drums = track.inst?.type === 'drums' || !!kitPads
+  const pads = kitPads ?? DRUM_VOICES.map((label, i) => ({ note: DRUM_NOTES[i], label }))
   return (
     <div className="keys-panel" style={{ '--c': track.color } as CSSProperties}>
       <div className="toolbar">
@@ -27,7 +32,7 @@ export function Keys({ track }: { track: Track | undefined }) {
           </>
         )}
       </div>
-      {drums ? <Pads trackId={track.id} /> : <Piano trackId={track.id} octave={octave} />}
+      {drums ? <Pads trackId={track.id} pads={pads} /> : <Piano trackId={track.id} octave={octave} />}
     </div>
   )
 }
@@ -110,26 +115,26 @@ function Piano({ trackId, octave }: { trackId: string; octave: number }) {
   )
 }
 
-function Pads({ trackId }: { trackId: string }) {
+function Pads({ trackId, pads }: { trackId: string; pads: { note: number; label: string }[] }) {
   return (
-    <div className="pads">
-      {DRUM_VOICES.map((name, i) => (
+    <div className={`pads ${pads.length > 12 ? 'many' : ''}`}>
+      {pads.map((p) => (
         <button
           type="button"
-          key={name}
+          key={p.note}
           className="pad"
           onPointerDown={(e) => {
-            host.noteOn(trackId, DRUM_NOTES[i], velAt(e.currentTarget, e.clientY, true))
+            host.noteOn(trackId, p.note, velAt(e.currentTarget, e.clientY, true))
             e.currentTarget.classList.add('down')
           }}
           onPointerUp={(e) => {
-            host.noteOff(trackId, DRUM_NOTES[i])
+            host.noteOff(trackId, p.note)
             e.currentTarget.classList.remove('down')
           }}
           onPointerLeave={(e) => e.currentTarget.classList.remove('down')}
           onPointerCancel={(e) => e.currentTarget.classList.remove('down')}
         >
-          {name}
+          {p.label}
         </button>
       ))}
     </div>

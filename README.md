@@ -1,19 +1,44 @@
 # Band
 
-A music production app that runs in the browser. Synths, drum machines, a
-piano roll, a mixer, recording and effects, in one page that installs like an
-app and keeps working with no connection. No backend, no accounts: songs and
-recordings stay on your device.
+A music production app that runs in the browser: instruments, a drum machine,
+recording, effects, a mixer and a clip launcher, in one page that installs
+like an app and keeps working with no connection. No backend, no accounts:
+songs and recordings stay on your device.
 
 - Works in desktop Chrome and Edge (Windows, Mac) and in Safari on iPad.
-- Every sound is synthesized in the browser. No samples, no third-party audio.
+- Every built-in sound is synthesized in the browser. The app ships no
+  samples; the sampler plays your own recordings and files.
 - MIT licence.
+
+## What is in it
+
+- **Instruments:** analog-style polysynth, six-operator FM synth, drawbar
+  organ with rotating speaker, string machine, drum machine with a step
+  sequencer, and a sampler that slices and maps your own audio.
+- **Recording:** microphone or audio interface, with a live waveform, latency
+  compensation, trim, split, fades, loop and gain.
+- **Effects:** EQ, compressor, gate, limiter, de-esser, chorus, phaser,
+  flanger, tremolo, doubler, tape delay, plate and spring reverb, overdrive,
+  fuzz, bitcrusher, a guitar and bass amp with cabinets, and one-click chains
+  for vocals, guitar, bass and drums.
+- **Arranging:** timeline with regions, piano roll, automation lanes for any
+  parameter, sends and buses, and a clip launcher for jamming with loops.
+- **Files:** songs as one `.band` file, WAV mixdown and stems, MIDI files in
+  and out, and your own presets, kits, effect chains and templates as files.
+- **Playing:** MIDI keyboards and controllers (with MIDI learn) where the
+  browser has Web MIDI, the computer keyboard, and on-screen keys and pads
+  everywhere.
+
+Every control has a Simple view with a few big knobs and an Advanced view with
+everything.
 
 ## Install it as an app
 
-Open the hosted page once while online (for this repository, the GitHub Pages
-address shown under **Settings → Pages**, usually
-`https://<user>.github.io/<repo>/`). After that it starts offline.
+Open the hosted page once while online. For this repository that is
+<https://kasstuleb.github.io/Band-app/> once GitHub Pages is switched on (see
+[Put it on GitHub Pages](#put-it-on-github-pages)); for a fork it is the
+address shown under **Settings → Pages**. After that first visit it starts
+offline.
 
 **Mac or Windows, Chrome or Edge**
 
@@ -73,7 +98,7 @@ from disk will not work.
 ## Checks
 
 ```sh
-npm test               # unit tests: timing, scheduling, sounds, edits
+npm test               # unit tests: timing, scheduling, instruments, effects, MIDI files, edits
 npm run bench          # CPU cost and garbage per plugin, 16-track engine run
 npm run check:browser  # end-to-end run in headless Chrome (needs Python + Playwright)
 ```

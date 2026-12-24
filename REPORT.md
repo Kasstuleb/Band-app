@@ -15,6 +15,11 @@ How things were checked:
 - **Benchmark** (`npm run bench`): CPU cost and garbage produced per plugin
   and for a 16-track song.
 
+Where it stands after phase 3: all three phases are built. 108 unit tests
+and 103 browser checks pass. Not built: pitch correction (the stretch goal).
+Not verified: anything that needs ears, an iPad, or real MIDI and audio
+hardware (see the next list).
+
 What could not be checked in the build environment, and so is untested:
 
 - **Real iPad Safari.** Touch was tested with Chrome's touch emulation at iPad
@@ -146,3 +151,84 @@ none produces garbage in the audio path.
 - Pitch correction (stretch goal).
 - Time-stretch and tempo matching for audio.
 - Take lanes and comping.
+
+---
+
+## Phase 3 — advanced
+
+### Works
+
+| Area | State | Checked by |
+| --- | --- | --- |
+| FM synth: 6 operators, 8 routings, feedback, per-operator ratio, fine tune, level, envelope and velocity; key scaling, vibrato, tremolo; 16 presets (electric pianos, bells, mallets, basses, brass, clav, organ, pad) | Works | unit tests (pitch, operator ratio, modulation adds overtones, bounded at full feedback in every routing, every preset ends in silence), browser |
+| Drawbar organ: 91 shared tone generators, 9 drawbars, percussion, key click, vibrato / chorus, drive, rotating speaker with slow and fast speeds; 16 registrations | Works | unit tests (each drawbar at its pitch, percussion only on detached notes, speaker moves the stereo image, release), browser |
+| String machine: three registers, tone filter, three-phase ensemble, phaser; 12 presets | Works | unit tests (tuning, octave registers, ensemble widens, envelope, ends in silence), browser |
+| Sampler: load or drop a file, or use a recording from the song; trim; loop with a crossfade; root key, key range, level and tune per sound; equal slices or slices at each hit, laid out on keys and pads; several files as a kit; envelope, filter, velocity, one-shot and one-voice modes | Works | unit tests (pitch and transposition, other sample rates, loop, one-shot, slices, hit detection), browser (load, trim, undo, loop, slice, pads, survives a reload) |
+| Automation: a lane per track for volume, pan or any numeric parameter of its instrument and effects; tap to add a point, drag, double-tap to remove; on/off and clear per lane | Works | unit tests (volume, pan, a filter, lane off, lane removed), browser (add, drag, hear the fade, change target, clear; touch) |
+| MIDI learn: press and hold or right-click a knob, move a controller; links listed and removable in Settings | Works with simulated controller messages; **no real controller was used** | browser |
+| Clip launcher: grid of tracks by scenes; clips start, switch and stop on the bar; scenes; stop all; MIDI, drum pattern and audio clips; copy a region to a slot and a slot to the timeline | Works | unit tests (starts on the next bar to the sample, loops, switches, stops, pattern chains, audio loops), browser (make, edit, launch, scene, stop; touch) |
+| MIDI files: export the timeline as a type-1 file (loops and drum patterns written out as notes); import type 0 and 1 files as new tracks, with sounds chosen from the file's program numbers and drums mapped onto the drum machine | Works | unit tests (round trip, running status, type 0, bad files), browser (export, import, undo) |
+
+### Found and fixed in this phase
+
+- **Track lanes had no width.** Since the automation container was added in
+  phase 2, the area behind the regions was zero pixels wide: the bar lines
+  were invisible and double-tapping an empty spot to make a region did
+  nothing. No check covered it, so it shipped in the phase 2 commit. Fixed,
+  and there is now a check for both.
+- **A note on the bar line could play twice when a launcher clip took over.**
+  The engine code for the launcher was written in phase 1 but nothing could
+  reach it until now. The new timing tests caught it; the hand-over is now
+  split by sample index.
+
+### Performance
+
+`npm run bench`, same slow core as before: the FM synth costs about 3.7 % of
+it for six held notes, the organ 0.9 % (its cost does not grow with the number
+of keys), the string machine 0.6 %. The 16-track song still renders 3 to 4
+times faster than real time, with or without effects. On this shared machine
+single blocks occasionally run past the 2.7 ms deadline; that needs checking
+on real hardware, where each core is several times faster but the browser is
+also drawing the screen.
+
+### Rough
+
+- **The FM synth is the least proven sound in the app.** Its presets were set
+  by calculation. They measure plausibly (bright attack that mellows, right
+  pitch, right decay times) but FM is unforgiving, and some will need tuning
+  by ear. There is no rate scaling and no per-operator key scaling, and high
+  notes with high ratios alias.
+- The organ's rotating speaker is a simple model (two bands, Doppler and
+  loudness, two virtual microphones). No cabinet colour, no leakage between
+  tone wheels.
+- The sampler does not stretch time: a sample played higher is shorter. Slices
+  keep their length when the tempo changes. No velocity layers, no reverse.
+- The sampler editor is tall. In the default panel height you scroll to reach
+  the knobs; drag the panel taller.
+- Hit detection for slicing has one fixed sensitivity. It found the hits in
+  the test recording; dense or soft material will need the equal-slice
+  buttons or hand-trimming.
+- Automation is drawn, not recorded: moving a knob during playback does not
+  write a lane. Lines between points are straight. One lane is shown per track
+  at a time. While a lane is on, it overrides the knob during playback, and
+  the knob on screen does not follow it.
+- Lanes are not removed when their effect is removed (they show as
+  "(removed)" and do nothing).
+- The clip launcher has no recording into slots and no per-clip launch
+  settings (always the next bar). Audio clips loop at their own length and do
+  not follow the tempo. Clips are not part of the WAV or MIDI export; copy
+  them to the timeline first.
+- MIDI import takes the first tempo and time signature only, ignores
+  controllers and pitch bend, and puts each track in one long region. Drum
+  notes outside the twelve drum-machine voices are mapped to the nearest one
+  or dropped.
+- MIDI learn covers plugin knobs. Mixer faders and transport cannot be
+  linked from the interface yet.
+
+### Missing
+
+- Pitch correction (phase 2 stretch goal).
+- Recording automation from knob movements.
+- Time-stretching, so audio and samples follow the tempo.
+- A native Mac package. The app installs from its web page as a PWA (its own
+  window, Dock icon, offline), which is what the brief asked for.

@@ -1,8 +1,8 @@
 /** Edits shared by several components. */
 import { host } from '../audio/host'
 import { audioClip as audioClipOf, instTrack, midiClip, newTrack, patternClip } from '../core/factory'
-import { deleteClip, duplicateClip, findClip, findPlugin, removeTrack, splitClip } from '../core/ops'
-import { barBeats, floorTo } from '../core/time'
+import { cloneClip, deleteClip, duplicateClip, findClip, findPlugin, findSlot, removeTrack, splitClip } from '../core/ops'
+import { barBeats, floorTo, patternBeats } from '../core/time'
 import type { ID, PluginState } from '../core/types'
 import { defaults } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
@@ -166,4 +166,88 @@ export async function importAudioFile(file: Blob, name: string, trackId?: ID, at
     console.warn(err)
     ui.toast('That file could not be read as audio')
   }
+}
+
+// ---------------------------------------------------------------- clip launcher
+
+export const MAX_SCENES = 16
+
+/** Copy the selected timeline region into the first free launcher slot of its track. */
+export function sendSelectedToLauncher(): boolean {
+  const f = findClip(store.project, ui.state.selClip)
+  if (!f) return false
+  let made = -1
+  store.update((p) => {
+    const g = findClip(p, f.clip.id)
+    if (!g) return
+    const c = cloneClip(g.clip)
+    c.start = 0
+    if (c.kind === 'midi') {
+      if (c.loop > 0) c.len = c.loop
+      c.loop = 0
+      c.notes = c.notes.filter((n) => n.start < c.len)
+    }
+    const slots = g.track.slots
+    let i = 0
+    while (i < p.scenes && slots[i]) i++
+    if (i >= p.scenes) {
+      if (p.scenes >= MAX_SCENES) return
+      p.scenes++
+    }
+    while (slots.length <= i) slots.push(null)
+    slots[i] = c
+    made = i
+  })
+  if (made < 0) ui.toast('Every clip slot on this track is full')
+  else ui.toast(`Copied to clip slot ${made + 1}. Open Clips to play it.`)
+  return made >= 0
+}
+
+/** Copy a launcher clip onto the timeline at the playhead. */
+export function slotToTimeline(key: string): boolean {
+  const f = findSlot(store.project, key)
+  if (!f) return false
+  let id = ''
+  store.update((p) => {
+    const g = findSlot(p, key)
+    if (!g) return
+    const c = cloneClip(g.clip)
+    const bar = barBeats(p)
+    c.start = Math.max(0, floorTo(host.now(), bar))
+    if (c.kind === 'pattern') c.len = Math.max(bar, c.chain.reduce((a, i) => a + (g.track.patterns[i] ? patternBeats(g.track.patterns[i]) : bar), 0))
+    g.track.clips.push(c)
+    id = c.id
+  })
+  if (id) ui.toast('Copied to the timeline at the playhead')
+  return !!id
+}
+
+/** Fill an empty launcher slot with a new clip that suits the track. */
+export async function fillSlot(trackId: ID, index: number, pick: () => Promise<File[]>) {
+  const t = store.track(trackId)
+  if (!t || t.kind === 'bus') return
+  let audio: { id: ID; dur: number; name: string } | null = null
+  if (t.kind === 'audio') {
+    const f = (await pick())[0]
+    if (!f) return
+    try {
+      const { id, buf } = await host.importAudio(f)
+      audio = { id, dur: buf.duration, name: f.name.replace(/\.[^.]+$/, '').slice(0, 24) }
+    } catch {
+      ui.toast('That file could not be read as audio')
+      return
+    }
+  }
+  store.update((p) => {
+    const tr = p.tracks.find((x) => x.id === trackId)
+    if (!tr) return
+    const bar = barBeats(p)
+    while (tr.slots.length <= index) tr.slots.push(null)
+    if (audio) tr.slots[index] = audioClipOf(0, audio.id, audio.dur, audio.name)
+    else if (tr.inst?.type === 'drums') {
+      const pi = index % Math.max(1, tr.patterns.length)
+      tr.slots[index] = patternClip(0, bar, [pi], `Beat ${tr.patterns[pi]?.name ?? ''}`.trim())
+    } else tr.slots[index] = midiClip(0, bar, [], `Clip ${index + 1}`)
+  })
+  ui.set({ selTrack: trackId, selClip: `slot:${trackId}:${index}`, panel: t.kind === 'audio' ? ui.state.panel : 'editor' })
 }

@@ -4,6 +4,10 @@ import { compressor, deesser, eq, gate, limiter } from './effects/dynamics'
 import { chorus, doubler, flanger, phaser, tremolo } from './effects/modulation'
 import { plate, spring } from './effects/reverb'
 import { drums } from './instruments/drums'
+import { fm } from './instruments/fm'
+import { organ } from './instruments/organ'
+import { sampler } from './instruments/sampler'
+import { strings } from './instruments/strings'
 import { polysynth } from './instruments/polysynth'
 import type { PluginDef } from './plugin'
 
@@ -11,6 +15,10 @@ import type { PluginDef } from './plugin'
 export const PLUGINS: PluginDef[] = [
   polysynth,
   drums,
+  fm,
+  organ,
+  strings,
+  sampler,
   eq,
   compressor,
   gate,

@@ -6,8 +6,8 @@ import type { AudioClip, Clip, Track } from '../core/types'
 import { getPlugin } from '../engine/registry'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
-import { addRegion, deleteSelectedClip, duplicateSelectedClip, selectClip, selectTrack, splitSelectedClip } from './actions'
-import { AutoLaneView } from './Automation'
+import { addRegion, deleteSelectedClip, duplicateSelectedClip, selectClip, selectTrack, sendSelectedToLauncher, splitSelectedClip } from './actions'
+import { AutoHead, AutoLaneView, toggleAutomation } from './Automation'
 import { Fader, IconBtn, Meter, useDoubleTap, useFrame } from './controls'
 
 /** Width of the track header column. */
@@ -24,7 +24,7 @@ function useHeadW(): number {
   return w
 }
 const ROW_H = 78
-const AUTO_H = 64
+const AUTO_H = 92
 
 const SNAPS: [string, number][] = [
   ['Off', 0],
@@ -117,6 +117,7 @@ function ArrToolbar() {
   const selTrack = useUI((s) => s.selTrack)
   const snap = useUI((s) => s.snap)
   const zoom = useUI((s) => s.zoom)
+  const autoLane = useUI((s) => s.autoLane)
   const clip = useProject((p) => findClip(p, selClip)?.clip ?? null)
   const track = useProject((p) => p.tracks.find((t) => t.id === selTrack))
   return (
@@ -156,12 +157,15 @@ function ArrToolbar() {
               }
             />
           ) : null}
+          <IconBtn icon="grid" label="Copy to a clip slot, to play it live in Clips" onClick={sendSelectedToLauncher} />
           <IconBtn icon="trash" label="Delete region" onClick={deleteSelectedClip} />
         </>
       ) : (
         <span className="hint">Double-tap an empty spot on a track to make a region. Drag in the ruler to loop.</span>
       )}
       <span className="grow" />
+      <IconBtn icon="auto" text label="Automation" on={!!(selTrack && autoLane[selTrack])} disabled={!track} onClick={() => track && toggleAutomation(track.id)} />
+      <span className="toolbar-sep" />
       <label className="field">
         <span>Snap</span>
         <select value={snap} onChange={(e) => ui.set({ snap: Number(e.target.value) })}>
@@ -315,6 +319,7 @@ const TrackRow = memo(function TrackRow({ track, index, zoom, bpm, selected, sel
             <Meter index={index + 1} horizontal />
           </div>
         </div>
+        {autoLane ? <AutoHead track={track} lane={autoLane} /> : null}
       </div>
       <div className="lane-wrap">
         <div className="lane" ref={laneRef} data-lane={track.id} style={{ ...bg, height: ROW_H }} onPointerDown={() => selectTrack(track.id)} onPointerUp={dbl}>

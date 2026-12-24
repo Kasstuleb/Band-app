@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { host } from '../audio/host'
-import { initMidi, midiSupported } from '../audio/midi'
+import { initMidi, midiSupported, targetName } from '../audio/midi'
 import { COLORS, migrate, newPlugin, TEMPLATES } from '../core/factory'
 import { uid } from '../core/time'
 import type { Project } from '../core/types'
@@ -8,6 +8,7 @@ import { instruments } from '../engine/registry'
 import { pickFile } from '../state/files'
 import { deleteItem, exportItem, importItems, useLibrary } from '../state/library'
 import { deleteProject, importProject, lastProjectId, listProjects, loadProject, openProject, type ProjectMeta } from '../state/projects'
+import { store, useProject } from '../state/store'
 import { answerPrompt, askConfirm, ui, useUI } from '../state/ui'
 import { addInstrumentTrack, addPlainTrack } from './actions'
 import { Icon, IconBtn } from './controls'
@@ -173,6 +174,7 @@ export function Start() {
 
 function Settings() {
   const midi = useUI((s) => s.midiInputs)
+  const links = useProject((p) => p.midiMap)
   const [usage, setUsage] = useState('')
   useEffect(() => {
     navigator.storage?.estimate?.().then((e) => {
@@ -188,6 +190,23 @@ function Settings() {
         <dd>{ctx ? `${ctx.sampleRate} Hz, about ${Math.round(((ctx as AudioContext & { outputLatency?: number }).outputLatency || ctx.baseLatency || 0) * 1000)} ms output delay` : 'Not started'}</dd>
         <dt>MIDI keyboards</dt>
         <dd>{midiSupported() ? (midi.length ? midi.join(', ') : 'None connected. Plug one in and it will appear here.') : 'This browser has no MIDI support. The on-screen keys and your computer keyboard work everywhere.'}</dd>
+        <dt>Controller links</dt>
+        <dd>
+          {Object.keys(links).length ? (
+            <ul className="links">
+              {Object.entries(links).map(([cc, tgt]) => (
+                <li key={cc}>
+                  <span>
+                    Controller {cc.replace('cc', '')} moves {targetName(tgt)}
+                  </span>
+                  <IconBtn icon="close" label={`Remove the link from controller ${cc.replace('cc', '')}`} onClick={() => store.update((p) => void delete p.midiMap[cc])} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            'None yet. Press and hold a knob (or right-click it), then move a knob or slider on your MIDI controller.'
+          )}
+        </dd>
         <dt>Storage</dt>
         <dd>{usage || 'Songs and recordings are kept on this device.'}</dd>
         <dt>Installed</dt>
@@ -236,6 +255,10 @@ function Help() {
         <dd>Duplicate the selected region</dd>
         <dt>Ctrl or ⌘ + wheel</dt>
         <dd>Zoom the timeline or the piano roll</dd>
+        <dt>Clips</dt>
+        <dd>In the Clips view, tap a clip to start it on the next bar and a scene number to start a whole row.</dd>
+        <dt>Automation</dt>
+        <dd>Tap the lane to add a point, drag a point to move it, double-tap a point to remove it.</dd>
         <dt>Knobs</dt>
         <dd>Drag up or down. Hold Shift for fine steps. Double-click to reset. Press and hold (or right-click) to link a MIDI controller.</dd>
       </dl>

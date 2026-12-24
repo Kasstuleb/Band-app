@@ -66,6 +66,12 @@ export function makeGTable(sr: number): Float64Array {
   return t
 }
 
+/** One cycle of a sine in 4096 steps, plus a guard sample for interpolation. */
+export const SINE_BITS = 12
+export const SINE_SIZE = 1 << SINE_BITS
+export const SINE = new Float64Array(SINE_SIZE + 1)
+for (let i = 0; i <= SINE_SIZE; i++) SINE[i] = Math.sin((TAU * i) / SINE_SIZE)
+
 /** Time constant -> one-pole coefficient (per sample). */
 export const onePole = (seconds: number, sr: number) => (seconds <= 0 ? 1 : 1 - Math.exp(-1 / (seconds * sr)))
 

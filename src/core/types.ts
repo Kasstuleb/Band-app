@@ -73,6 +73,30 @@ export interface PluginState {
   data?: unknown
 }
 
+/** One sample mapped to a range of keys in the sampler. Times are seconds into the audio file. */
+export interface SamplerZone {
+  id: ID
+  name: string
+  audioId: ID
+  /** key that plays the sample at its recorded pitch */
+  root: number
+  lo: number
+  hi: number
+  start: number
+  end: number
+  loop: boolean
+  loopStart: number
+  loopEnd: number
+  /** linear gain */
+  gain: number
+  /** cents */
+  tune: number
+}
+/** Sampler state kept in PluginState.data */
+export interface SamplerData {
+  zones: SamplerZone[]
+}
+
 export interface Send {
   bus: ID
   level: number

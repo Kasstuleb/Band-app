@@ -78,6 +78,24 @@ function onMessage(e: MIDIMessageEvent) {
   }
 }
 
+/** Handle raw MIDI bytes as if a connected device had sent them (used by the browser checks). */
+export function feedMidi(bytes: number[]) {
+  onMessage({ data: new Uint8Array(bytes) } as unknown as MIDIMessageEvent)
+}
+
+/** A readable name for a learn target "trackId|pluginId|paramId". */
+export function targetName(tgt: string): string {
+  const [trackId, pluginId, paramId] = tgt.split('|')
+  const p = store.project
+  const t = p.tracks.find((x) => x.id === trackId)
+  const who = trackId === 'master' ? 'Whole song' : (t?.name ?? 'Removed track')
+  if (pluginId === 'mix') return `${who}: ${paramId === 'pan' ? 'pan' : 'volume'}`
+  const pl = (t ? [t.inst, ...t.fx] : p.master.fx).find((x) => x && x.id === pluginId)
+  const def = pl && getPlugin(pl.type)
+  const d = def?.params.find((x) => x.id === paramId)
+  return def && d ? `${who}: ${def.name === who ? '' : def.name + ', '}${d.name.toLowerCase()}` : `${who}: removed control`
+}
+
 export async function initMidi() {
   if (started || !('requestMIDIAccess' in navigator)) return
   started = true

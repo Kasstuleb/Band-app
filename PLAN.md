@@ -148,13 +148,13 @@ same shape, so presets, drum kits and effect chains are plain JSON files.
 - [ ] Stretch: pitch correction (not built)
 
 ### Phase 3 — advanced
-- [ ] 6-operator FM synth with 80s-style presets
-- [ ] Sampler: drop audio, slice, map across keys, loop, envelope
-- [ ] Organ and string-machine instruments
-- [ ] Automation lanes for any parameter
-- [ ] MIDI learn
-- [ ] Clip-launcher view
-- [ ] MIDI file import/export
+- [x] 6-operator FM synth with 80s-style presets
+- [x] Sampler: drop audio, slice, map across keys, loop, envelope
+- [x] Organ and string-machine instruments
+- [x] Automation lanes for any parameter
+- [x] MIDI learn
+- [x] Clip-launcher view
+- [x] MIDI file import/export
 
 Each phase ends with: tests green, production build run in a real browser,
 fixes, a commit, and a report in `REPORT.md` (what works, what is rough, what

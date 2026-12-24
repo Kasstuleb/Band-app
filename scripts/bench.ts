@@ -11,6 +11,8 @@ import { defaults, type PluginDef } from '../src/engine/plugin'
 import { PLUGINS } from '../src/engine/registry'
 
 const SR = 48000
+/** npm run bench -- fm,organ  limits the plugin table to those ids and skips the engine run */
+const ONLY = (process.argv[2] ?? '').split(',').filter(Boolean)
 const session = new inspector.Session()
 session.connect()
 
@@ -62,7 +64,7 @@ async function plugins() {
   console.log('\nPlugins: 6 notes held (instruments) or a stereo signal (effects), heaviest preset\n')
   console.log('plugin'.padEnd(26) + 'preset'.padEnd(28) + '% of a core'.padStart(12) + 'garbage KB/s'.padStart(14))
   for (const def of PLUGINS) {
-    if (def.id === 'sampler') continue
+    if (def.id === 'sampler' || (ONLY.length && !ONLY.includes(def.id))) continue
     let worst = { name: '', cpu: 0, kb: 0, top: '' }
     for (const pre of def.presets.length ? def.presets : [{ name: '(default)', params: {} }]) {
       runPlugin(def, pre.params, 2) // warm up
@@ -148,5 +150,5 @@ async function engine() {
 }
 
 await plugins()
-await engine()
+if (!ONLY.length) await engine()
 session.disconnect()

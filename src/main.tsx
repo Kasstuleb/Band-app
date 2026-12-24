@@ -3,8 +3,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { host } from './audio/host'
 import { initKeyboard } from './audio/keyboard'
+import { feedMidi } from './audio/midi'
 import { loadLibrary } from './state/library'
-import { initAutosave } from './state/projects'
+import { flushSave, initAutosave } from './state/projects'
 import { store } from './state/store'
 import { ui } from './state/ui'
 import { App } from './ui/App'
@@ -40,4 +41,4 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 }
 
 // Handy for debugging and for the browser tests.
-;(window as unknown as Record<string, unknown>).__band = { host, store, ui }
+;(window as unknown as Record<string, unknown>).__band = { host, store, ui, feedMidi, flush: flushSave }
