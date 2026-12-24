@@ -22,6 +22,7 @@ export function Launcher() {
   const scenes = useProject((p) => p.scenes)
   const sig = useProject((p) => p.sigNum + '/' + p.sigDen)
   const selClip = useUI((s) => s.selClip)
+  const recording = useUI((s) => s.recording)
   const [live, setLive] = useState<Record<string, number>>({})
   const seen = useRef('')
   useFrame(() => {
@@ -64,6 +65,16 @@ export function Launcher() {
         <button type="button" className="btn small" onClick={stopAll} disabled={!Object.keys(live).length}>
           <Icon n="stop" size={16} /> Stop all clips
         </button>
+        <button
+          type="button"
+          className={`btn small write ${recording ? 'on' : ''}`}
+          aria-pressed={recording}
+          title="Record what you launch onto the timeline, so it can be edited and exported. The Record button at the top does the same."
+          onClick={() => void host.record()}
+        >
+          <span className="write-dot" />
+          {recording ? 'Stop recording' : 'Record to timeline'}
+        </button>
         <span className="toolbar-sep" />
         {sel ? (
           <>
@@ -95,7 +106,7 @@ export function Launcher() {
             />
           </>
         ) : (
-          <span className="hint">Tap a clip to start it on the next bar. Tap + to make one. Everything stays in time.</span>
+          <span className="hint">Tap a clip to start it on the next bar. Tap + to make one. Record to keep what you play on the timeline.</span>
         )}
         <span className="grow" />
         <button type="button" className="btn small" disabled={scenes >= MAX_SCENES} onClick={() => store.update((p) => void (p.scenes = Math.min(MAX_SCENES, p.scenes + 1)))}>

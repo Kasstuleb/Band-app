@@ -371,7 +371,7 @@ function Help() {
         <dt>Ctrl or ⌘ + wheel</dt>
         <dd>Zoom the timeline or the piano roll</dd>
         <dt>Clips</dt>
-        <dd>In the Clips view, tap a clip to start it on the next bar and a scene number to start a whole row.</dd>
+        <dd>In the Clips view, tap a clip to start it on the next bar and a scene number to start a whole row. Press Record there and what you launch is written to the timeline, ready to edit and export.</dd>
         <dt>Automation</dt>
         <dd>Tap the lane to add a point, drag a point to move it, double-tap a point to remove it.</dd>
         <dt>Knobs</dt>

@@ -59,6 +59,8 @@ export type ToEngine =
   | ClipsMsg
   | { t: 'rmTrack'; id: ID }
   | { t: 'play'; beat: number; rec?: boolean; countIn?: number }
+  /** start recording without stopping: launched clips keep playing and are reported from here on */
+  | { t: 'recOn' }
   | { t: 'stop' }
   | { t: 'seek'; beat: number }
   | { t: 'noteOn'; id: ID; note: number; vel: number }
@@ -74,6 +76,10 @@ export type FromEngine =
   | { t: 'recNote'; id: ID; note: number; vel: number; beat: number; on: boolean }
   | { t: 'recAudio'; id: ID; ch: Float32Array[]; n: number; beat: number; first: boolean }
   | { t: 'recEnd'; id: ID }
+  /** while recording: a track switched to a launched clip (slot >= 0) or stopped it (slot -1) at this beat */
+  | { t: 'launched'; id: ID; slot: number; beat: number }
+  /** while recording: the loop jumped from its end back to its start */
+  | { t: 'wrapped'; from: number; to: number }
   /** sent by the worklet wrapper once a second: share of real time spent rendering, 0..1 and beyond */
   | { t: 'load'; v: number }
 
@@ -306,6 +312,14 @@ export class Engine {
       case 'rmAudio':
         this.pool.delete(m.id)
         break
+      case 'recOn': {
+        if (!this.playing || this.rec) break
+        this.rec = true
+        const b = this.beat()
+        this.recStart = b
+        for (const tr of this.order) if (tr.launch) this.post({ t: 'launched', id: tr.id, slot: tr.launch.slot, beat: b })
+        break
+      }
       case 'launch': {
         const tr = this.tracks.get(m.id)
         if (!tr) break
@@ -450,6 +464,7 @@ export class Engine {
     }
     this.anchorBeat = this.loop.start
     this.since = 0
+    if (this.rec) this.post({ t: 'wrapped', from: this.loop.end, to: this.loop.start })
   }
 
   private sendTick() {
@@ -703,6 +718,7 @@ export class Engine {
     tr.offs.length = 0
     tr.launch = q.slot >= 0 ? { slot: q.slot, start: q.at } : null
     tr.queued = null
+    if (this.rec) this.post({ t: 'launched', id: tr.id, slot: q.slot >= 0 ? q.slot : -1, beat: at })
     this.win[0] = at
     this.win[1] = b1
     this.collect(tr, atIdx, since + seg)
@@ -853,6 +869,7 @@ export class Engine {
       if (q && Math.round((q.at - this.anchorBeat) * this.spb) < this.since + seg) {
         tr.launch = q.slot >= 0 ? { slot: q.slot, start: Math.max(q.at, b0) } : null
         tr.queued = null
+        if (this.rec) this.post({ t: 'launched', id: tr.id, slot: q.slot >= 0 ? q.slot : -1, beat: Math.max(q.at, b0) })
       }
       if (tr.launch) {
         const c = tr.slots[tr.launch.slot]

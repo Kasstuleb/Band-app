@@ -1139,6 +1139,47 @@ def extras(browser, BASE, SHOTS, check, band):
     band(page, f'store.update(p => {{ p.bpm = {bpm} }})')
     band(page, 'ui.set({panel: null})')
 
+    # --- clips caught on the timeline while recording
+    band(page, 'store.update(p => { p.loop.on = false; p.countIn = false; for (const t of p.tracks) { t.clips = []; t.auto = [] } p.tracks[1].slots = [{id: "sA", kind: "midi", name: "Riff", start: 0, len: 4, loop: 0, notes: [{id: "r1", start: 0, len: 1, pitch: 45, vel: 100}, {id: "r2", start: 2, len: 1, pitch: 48, vel: 100}]}, {id: "sB", kind: "midi", name: "Answer", start: 0, len: 4, loop: 0, notes: [{id: "r3", start: 1, len: 1, pitch: 52, vel: 100}]}]; p.tracks[0].slots = [{id: "sD", kind: "pattern", name: "Beat A", start: 0, len: 4, chain: [0]}] })')
+    band(page, 'host.seek(0)')
+    page.locator('.topbar .seg button', has_text='Clips').click()
+    page.wait_for_selector('.launch-grid')
+    asked = []
+    page.on('dialog', lambda d: asked.append(d.message))
+    page.get_by_role('button', name='Record to timeline').click()
+    page.wait_for_function('window.__band.ui.state.recording === true', timeout=5000)
+    time.sleep(0.3)
+    page.get_by_role('button', name='Start scene 1').click()
+    spb = 60 / bpm
+    time.sleep(spb * 4 * 2.5)
+    page.locator('.slot.filled', has_text='Answer').click()
+    time.sleep(spb * 4 * 2.2)
+    page.screenshot(path=str(SHOTS / '84-catching.png'))
+    page.locator('.launcher .toolbar .btn.write').click()
+    page.wait_for_function('window.__band.ui.state.recording === false', timeout=5000)
+    time.sleep(0.4)
+    got = band(page, 'store.project.tracks.slice(0, 2).map(t => t.clips.map(c => [c.name, c.start, Math.round(c.len * 100) / 100, c.loop || 0]).sort((a, b) => a[1] - b[1]))')
+    bass = got[1]
+    drums = got[0]
+    check('clips: Record in the Clips view writes what is launched onto the timeline', len(bass) == 2 and len(drums) == 1, json_s(got))
+    if len(bass) == 2 and len(drums) == 1:
+        check('clips: each region starts on the bar its clip started', bass[0][0] == 'Riff' and bass[0][1] == 4 and bass[1][0] == 'Answer' and bass[1][1] % 4 == 0 and bass[1][1] == bass[0][1] + bass[0][2] and drums[0][1] == 4, json_s(got))
+        check('clips: a clip that went round more than once is a region that loops', bass[0][2] >= 8 and bass[0][3] == 4, json_s(bass[0]))
+        end = band(page, 'host.beat')
+        check('clips: the last regions end where recording stopped', abs(bass[1][1] + bass[1][2] - end) < 0.3 and abs(drums[0][1] + drums[0][2] - end) < 0.3, f'stop at {end:.2f}')
+    check('clips: recording there does not ask for a microphone or arm anything new', not asked)
+    page.locator('.topbar .seg button', has_text='Tracks').click()
+    page.wait_for_selector('.clip')
+    page.screenshot(path=str(SHOTS / '85-caught.png'))
+    shown = page.evaluate("[...document.querySelectorAll('.lane .clip')].map(e => e.textContent.trim())")
+    # (the audio track is still armed with the microphone on from the takes above, so it recorded a take alongside)
+    check('clips: the caught regions show on the timeline', [x.split(' ')[0] for x in shown[:3]] == ['Beat', 'Riff', 'Answer'], json_s(shown))
+    # they are part of the song now: its length for an export reaches the end of what was played
+    send = band(page, '(() => { let e = 0; for (const t of store.project.tracks) for (const c of t.clips) e = Math.max(e, c.start + c.len); return e })()')
+    check('clips: what was played is now part of the song that gets exported', send > 12, f'song ends at beat {send:.1f}')
+    page.keyboard.press('Control+z')
+    check('clips: one undo takes the caught regions away again', band(page, 'store.project.tracks[0].clips.length + store.project.tracks[1].clips.length') == 0)
+
     check('extras: no page errors', not errs, '; '.join(errs[:3]))
     ctx.close()
 

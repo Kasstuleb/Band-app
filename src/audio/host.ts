@@ -3,6 +3,7 @@
  * node, mirrors project changes to the engine, and collects what the engine
  * reports back (position, meters, recorded notes and audio).
  */
+import { Capture, writePlayed } from '../core/capture'
 import { follows, isStretched, playProject, playTrack, stretchesNeeded } from '../core/follow'
 import { pickTake, setTake, splitTakes } from '../core/takes'
 import { audioClip, midiClip } from '../core/factory'
@@ -63,6 +64,8 @@ class Host {
   private sent: Project | null = null
   private sentTracks = new Map<ID, Track>()
   private recNotes = new Map<ID, RecNotes>()
+  /** launched clips heard while recording, to be written to the timeline */
+  private capture = new Capture()
   private stream: MediaStream | null = null
   private src: MediaStreamAudioSourceNode | null = null
   private held = new Map<number, ID>()
@@ -379,7 +382,22 @@ class Host {
       return
     }
     let p = store.project
-    if (!p.tracks.some((t) => t.arm)) {
+    // In the Clips view recording is for catching what is launched: it never asks for a microphone,
+    // and when clips are already going it starts from here without stopping them.
+    const jam = ui.state.view === 'launcher'
+    const loopNow = (beat: number) => (p.loop.on && p.loop.end > p.loop.start + 0.01 && beat < p.loop.end ? { start: p.loop.start, end: p.loop.end } : null)
+    if (jam && this.playing) {
+      this.recNotes.clear()
+      this.recAudio.clear()
+      this.capture.clear()
+      this.recStart = this.now()
+      this.recLoop = loopNow(this.recStart)
+      this.post({ t: 'recOn' })
+      this.recording = true
+      ui.set({ recording: true })
+      return
+    }
+    if (!jam && !p.tracks.some((t) => t.arm)) {
       const sel = store.track(ui.state.selTrack) ?? p.tracks.find((t) => t.kind !== 'bus')
       if (!sel || sel.kind === 'bus') {
         ui.toast('Add a track to record on first')
@@ -391,15 +409,16 @@ class Host {
       }, { undo: false })
       p = store.project
     }
-    if (p.tracks.some((t) => t.kind === 'audio' && t.arm)) {
+    if (!jam && p.tracks.some((t) => t.kind === 'audio' && t.arm)) {
       const ok = await this.enableInput()
       if (!ok) return
     }
     if (this.playing) this.post({ t: 'stop' })
     this.recNotes.clear()
     this.recAudio.clear()
+    this.capture.clear()
     this.recStart = this.beat
-    this.recLoop = p.loop.on && p.loop.end > p.loop.start + 0.01 && this.beat < p.loop.end ? { start: p.loop.start, end: p.loop.end } : null
+    this.recLoop = loopNow(this.beat)
     this.post({ t: 'play', beat: this.beat, rec: true, countIn: p.countIn ? barBeats(p) : 0 })
     this.playing = true
     this.recording = true
@@ -514,7 +533,10 @@ class Host {
         this.playing = m.playing
         this.recording = m.rec
         if (ui.state.playing !== m.playing || ui.state.recording !== m.rec) ui.set({ playing: m.playing, recording: m.rec })
-        if (wasRec && !m.rec) this.finishNotes()
+        if (wasRec && !m.rec) {
+          this.finishNotes()
+          this.finishCapture()
+        }
         break
       }
       case 'load': {
@@ -570,7 +592,22 @@ class Host {
       case 'recEnd':
         void this.finishAudio(m.id)
         break
+      case 'launched':
+        this.capture.launched(m.id, m.slot, m.beat)
+        break
+      case 'wrapped':
+        this.capture.wrapped(m.from, m.to)
+        break
     }
+  }
+
+  /** Launched clips that played while recording become regions on the timeline. */
+  private finishCapture() {
+    const played = this.capture.finish(this.beat)
+    if (!played.length) return
+    let made = 0
+    store.update((p) => void (made = writePlayed(p, played)))
+    if (made) ui.toast(`What you played is on the timeline now: ${made} region${made === 1 ? '' : 's'}. Open Tracks to see it.`, 4500)
   }
 
   /** Commit recorded notes to the project as one undo step. */
