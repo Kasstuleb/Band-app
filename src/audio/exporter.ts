@@ -5,7 +5,6 @@ import { encodeWav } from '../core/wav'
 import { projectMessages } from '../engine/engine'
 import type { RenderJob, RenderMsg } from '../engine/render.worker'
 import { safeName, saveFile } from '../state/files'
-import { store } from '../state/store'
 import { host } from './host'
 
 export interface ExportOptions {
@@ -16,12 +15,14 @@ export interface ExportOptions {
 }
 
 /** Render the open song and download the result. Resolves with the file name. */
-export function exportAudio(opts: ExportOptions): Promise<string> {
-  const p = store.project
+export async function exportAudio(opts: ExportOptions): Promise<string> {
+  // audio that follows the tempo is rendered from its stretched copies, so those must exist first
+  await host.fitsReady()
+  const p = host.playProject()
   const sr = host.ctx?.sampleRate ?? 48000
   const start = opts.range === 'loop' ? p.loop.start : 0
   const end = opts.range === 'loop' ? p.loop.end : songEnd(p)
-  if (end <= start + 0.01) return Promise.reject(new Error('There is nothing to export yet. Add a region first.'))
+  if (end <= start + 0.01) throw new Error('There is nothing to export yet. Add a region first.')
   const audio: RenderJob['audio'] = []
   for (const id of host.audioIds(p)) {
     const buf = host.buffers.get(id)
@@ -40,7 +41,7 @@ export function exportAudio(opts: ExportOptions): Promise<string> {
     tailSec: 8,
     passes: opts.what === 'mix' ? [{ name: p.name, solo: null }] : tracks.map((t, i) => ({ name: `${String(i + 1).padStart(2, '0')} ${t.name}`, solo: t.id })),
   }
-  if (!job.passes.length) return Promise.reject(new Error('No tracks with regions to export.'))
+  if (!job.passes.length) throw new Error('No tracks with regions to export.')
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('../engine/render.worker.ts', import.meta.url), { type: 'module' })
     const files: Record<string, Uint8Array> = {}

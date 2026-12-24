@@ -306,6 +306,8 @@ p {
 
 .app {
   display: grid;
+  /* one column that never grows past the window, whatever a toolbar inside would like */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100dvh;
   padding-left: env(safe-area-inset-left);
@@ -2603,4 +2605,18 @@ p {
   font-weight: 600;
   color: #fff;
   pointer-events: none;
+}
+
+/* the audio editor's toolbar is full: its texts stay on one line, and the last hint gives way first */
+.ae .toolbar .hint,
+.ae .toolbar .plugin-name {
+  white-space: nowrap;
+  flex: none;
+}
+
+.ae .toolbar .grow + .hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

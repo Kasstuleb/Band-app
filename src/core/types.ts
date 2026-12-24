@@ -48,6 +48,10 @@ export interface AudioClip extends ClipBase {
   fadeOut: number
   /** when > 0 the first `loop` seconds (from offset) repeat until `len` */
   loop: number
+  /** the tempo the audio was played at, when that is known (recordings know it) */
+  bpm?: number
+  /** follow the song's tempo: the audio is stretched to stay in time, with offset, len, loop and fades kept in the audio's own seconds */
+  follow?: boolean
   /** passes of a loop recording, all in the one audio file; `take` is the one that plays */
   takes?: Take[]
   take?: number

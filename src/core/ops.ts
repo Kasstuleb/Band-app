@@ -1,5 +1,5 @@
 /** Edit operations. Each one mutates a draft project inside store.update(). */
-import { barBeats, beatsToSec, clipBeats, patternBeats, secToBeats, uid } from './time'
+import { barBeats, beatsToSec, clipBeats, clipTempo, patternBeats, secToBeats, uid } from './time'
 import type { Clip, ID, Note, PluginState, Project, Track } from './types'
 
 export function findClip(p: Project, clipId: ID | null): { track: Track; clip: Clip; index: number } | null {
@@ -110,7 +110,7 @@ export function splitClip(p: Project, clipId: ID, beat: number): ID | null {
     right.len = len - at
     c.len = at
   } else if (c.kind === 'audio' && right.kind === 'audio') {
-    const sec = beatsToSec(at, p.bpm)
+    const sec = beatsToSec(at, clipTempo(c, p.bpm))
     right.offset = c.offset + (c.loop > 0 ? sec % c.loop : sec)
     right.len = c.len - sec
     right.fadeIn = 0.005
@@ -147,13 +147,13 @@ export function timelineBeats(p: Project, minBars = 32): number {
 
 /** Set a region's length from beats, whatever its kind. */
 export function setClipBeats(c: Clip, beats: number, bpm: number) {
-  if (c.kind === 'audio') c.len = beatsToSec(beats, bpm)
+  if (c.kind === 'audio') c.len = beatsToSec(beats, clipTempo(c, bpm))
   else c.len = beats
 }
 
 /** Keep audio regions the same length in seconds when the tempo changes (they are stored in seconds already). */
 export function audioBeats(c: Clip, bpm: number) {
-  return c.kind === 'audio' ? secToBeats(c.len, bpm) : c.len
+  return c.kind === 'audio' ? secToBeats(c.len, clipTempo(c, bpm)) : c.len
 }
 
 /** Can this region live on this track? */

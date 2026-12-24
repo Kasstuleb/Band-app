@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { host, PEAK_BUCKET } from '../audio/host'
 import { compatible, findClip, setClipBeats, timelineBeats } from '../core/ops'
-import { barBeats, beatsToSec, clipBeats, gainToFader, secToBeats, snapTo } from '../core/time'
+import { barBeats, beatsToSec, clipBeats, clipTempo, gainToFader, secToBeats, snapTo } from '../core/time'
 import type { AudioClip, Clip, Track } from '../core/types'
 import { getPlugin } from '../engine/registry'
 import { store, useProject } from '../state/store'
@@ -521,13 +521,13 @@ const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { 
               let nl = Math.max(g || 0.0625, snapTo(d.start + d.len + db, g) - d.start)
               if (c.kind === 'audio' && c.loop <= 0) {
                 const buf = host.buffers.get(c.audioId)
-                if (buf) nl = Math.min(nl, secToBeats(buf.duration - c.offset, p.bpm))
+                if (buf) nl = Math.min(nl, secToBeats(buf.duration - c.offset, clipTempo(c, p.bpm)))
               }
               setClipBeats(c, nl, p.bpm)
             } else if (c.kind === 'audio') {
               // trim the start of an audio region
               const ns = Math.min(d.start + d.len - 0.05, Math.max(0, snapTo(d.start + db, g)))
-              const secPerBeat = 60 / p.bpm
+              const secPerBeat = 60 / clipTempo(c, p.bpm)
               const shift = Math.max(-d.offset, (ns - d.start) * secPerBeat)
               c.start = d.start + shift / secPerBeat
               c.offset = d.offset + shift

@@ -3,12 +3,14 @@
  * node, mirrors project changes to the engine, and collects what the engine
  * reports back (position, meters, recorded notes and audio).
  */
+import { follows, isStretched, playProject, playTrack, stretchesNeeded } from '../core/follow'
 import { pickTake, setTake, splitTakes } from '../core/takes'
 import { audioClip, midiClip } from '../core/factory'
 import { barBeats, beatsToSec, floorTo, secToBeats, uid } from '../core/time'
 import type { ID, Note, Project, Track } from '../core/types'
 import { encodeWav } from '../core/wav'
 import { clipsMsg, songMsg, trackMsg, type FromEngine, type ToEngine } from '../engine/engine'
+import type { StretchDone, StretchJob } from '../engine/stretch.worker'
 import workletUrl from '../engine/worklet.ts?worker&url'
 import { getAudio, putAudio } from '../state/audiostore'
 import { store } from '../state/store'
@@ -125,16 +127,19 @@ class Host {
     if (!prev || orderChanged || prev.bpm !== p.bpm || prev.sigNum !== p.sigNum || prev.sigDen !== p.sigDen || prev.loop !== p.loop || prev.metro !== p.metro || prev.master !== p.master) {
       this.post(songMsg(p))
     }
+    const tempoChanged = !!prev && prev.bpm !== p.bpm
     for (const t of p.tracks) {
       const old = this.sentTracks.get(t.id)
-      if (old === t) continue
+      // a new tempo changes what must be played for audio that follows it, though the track itself did not change
+      const refit = tempoChanged && follows(t)
+      if (old === t && !refit) continue
       if (
         !old || old.inst !== t.inst || old.fx !== t.fx || old.vol !== t.vol || old.pan !== t.pan || old.mute !== t.mute || old.solo !== t.solo ||
         old.arm !== t.arm || old.monitor !== t.monitor || old.input !== t.input || old.sends !== t.sends || old.out !== t.out || old.auto !== t.auto || old.kind !== t.kind
       ) {
         this.post(trackMsg(t))
       }
-      if (!old || old.clips !== t.clips || old.patterns !== t.patterns || old.swing !== t.swing || old.slots !== t.slots) this.post(clipsMsg(t))
+      if (!old || refit || old.clips !== t.clips || old.patterns !== t.patterns || old.swing !== t.swing || old.slots !== t.slots) this.post(clipsMsg(playTrack(t, p.bpm)))
       this.sentTracks.set(t.id, t)
     }
     if (orderChanged) {
@@ -169,6 +174,92 @@ class Host {
 
   private ensureAudio(p: Project) {
     for (const id of this.audioIds(p)) if (!this.buffers.has(id) && !this.loading.has(id)) void this.loadAudio(id)
+    this.fitSoon()
+  }
+
+  // ------------------------------------------------------------------ audio that follows the tempo
+
+  /** The song as the engine plays it: regions that follow the tempo point at their stretched copies. */
+  playProject(): Project {
+    return playProject(store.project)
+  }
+
+  private fitTimer = 0
+  private fitting = new Map<ID, { resolve: () => void }[]>()
+  private fitWorker: Worker | null = null
+
+  /** Make the stretched copies the song needs, a moment after the last change (the tempo may still be moving). */
+  private fitSoon() {
+    if (stretchesNeeded(store.project).size === 0 && ![...this.buffers.keys()].some(isStretched)) return
+    window.clearTimeout(this.fitTimer)
+    this.fitTimer = window.setTimeout(() => this.fit(), 220)
+  }
+
+  private fit() {
+    const need = stretchesNeeded(store.project)
+    // copies for tempos the song has left are dropped
+    for (const id of [...this.buffers.keys()]) {
+      if (isStretched(id) && !need.has(id)) {
+        this.buffers.delete(id)
+        this.post({ t: 'rmAudio', id })
+      }
+    }
+    for (const [id, from] of need) {
+      if (this.buffers.has(id) || this.fitting.has(id)) continue
+      const src = this.buffers.get(from.audioId)
+      if (!src) continue // asked for again when the audio has loaded
+      this.fitting.set(id, [])
+      const ch: Float32Array[] = []
+      for (let c = 0; c < Math.min(2, src.numberOfChannels); c++) ch.push(src.getChannelData(c).slice())
+      if (!this.fitWorker) {
+        this.fitWorker = new Worker(new URL('../engine/stretch.worker.ts', import.meta.url), { type: 'module' })
+        this.fitWorker.onmessage = (e: MessageEvent<StretchDone>) => this.fitted(e.data)
+        this.fitWorker.onerror = (e) => {
+          console.warn('Time-stretch failed', e.message)
+          for (const [k, waiters] of this.fitting) {
+            this.fitting.delete(k)
+            waiters.forEach((w) => w.resolve())
+          }
+        }
+      }
+      if (src.duration > 30) ui.toast('Fitting audio to the tempo…', 2000)
+      this.fitWorker.postMessage({ id, ch, speed: from.ratio, sr: src.sampleRate } satisfies StretchJob, ch.map((c) => c.buffer))
+    }
+    ui.set({ fitting: this.fitting.size })
+  }
+
+  private fitted(m: StretchDone) {
+    const waiters = this.fitting.get(m.id) ?? []
+    this.fitting.delete(m.id)
+    if ('ch' in m && this.ctx) {
+      const from = m.id.slice(0, m.id.indexOf('~'))
+      const sr = this.buffers.get(from)?.sampleRate ?? this.ctx.sampleRate
+      // only keep it if the song still wants this tempo
+      if (stretchesNeeded(store.project).has(m.id) && m.ch[0].length > 0) {
+        const buf = this.ctx.createBuffer(m.ch.length, m.ch[0].length, sr)
+        for (let c = 0; c < m.ch.length; c++) buf.copyToChannel(m.ch[c] as Float32Array<ArrayBuffer>, c)
+        this.addBuffer(m.id, buf)
+      }
+    } else if ('error' in m) console.warn('Time-stretch failed', m.error)
+    waiters.forEach((w) => w.resolve())
+    ui.set({ fitting: this.fitting.size })
+  }
+
+  /** Resolves when every stretched copy the song needs at its tempo exists (used before an export). */
+  async fitsReady(): Promise<void> {
+    window.clearTimeout(this.fitTimer)
+    for (let round = 0; round < 50; round++) {
+      this.fit()
+      const need = stretchesNeeded(store.project)
+      const missing = [...need.keys()].filter((id) => !this.buffers.has(id))
+      if (!missing.length) return
+      const waits = missing.map((id) => {
+        const q = this.fitting.get(id)
+        // not started: its audio has not loaded yet
+        return q ? new Promise<void>((resolve) => q.push({ resolve })) : new Promise<void>((resolve) => window.setTimeout(resolve, 200))
+      })
+      await Promise.all(waits)
+    }
   }
 
   private async loadAudio(id: ID) {
@@ -193,6 +284,7 @@ class Host {
     this.post({ t: 'audio', id, ch, sr: buf.sampleRate }, ch.map((c) => c.buffer))
     this.bufRev++
     this.changed()
+    if (!isStretched(id)) this.fitSoon()
   }
 
   /** Decode and store a user file; returns the new audio id. */
@@ -545,6 +637,9 @@ class Host {
         if (!t) return
         const c = audioClip(startBeat, id, total - lat, 'Take')
         c.offset = lat
+        // a recording knows the tempo it was played to, so it can follow the song when the tempo changes
+        c.bpm = bpm
+        c.follow = true
         if (lp && takes.length > 1) {
           c.takes = takes
           setTake(c, pickTake(takes, beatsToSec(lp.end - lp.start, bpm)))

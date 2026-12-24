@@ -1,17 +1,28 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { host } from '../audio/host'
 import { anyClip } from '../core/ops'
-import { beatsToSec, secToBeats } from '../core/time'
+import { barBeats, beatsToSec, clipTempo, secToBeats } from '../core/time'
 import type { AudioClip, Track } from '../core/types'
 import { P } from '../engine/plugin'
 import { store, useProject } from '../state/store'
+import { useUI } from '../state/ui'
 import { splitSelectedClip } from './actions'
+import { fitToBeats, setFollow, stretchedId, stretchRatio } from '../core/follow'
 import { setTake } from '../core/takes'
 import { IconBtn, Knob, useFrame } from './controls'
 
 const GAIN = P('gain', 'Gain', -24, 12, 0, { unit: 'dB' })
 const FADE = P('fade', 'Fade', 0, 5, 0, { unit: 's' })
 const dbOf = (g: number) => (g <= 0.001 ? -24 : Math.max(-24, 20 * Math.log10(g)))
+
+/** "4 bars" when the audio is a whole number of bars at its own tempo, else its length in bars to one decimal. */
+function barsText(c: AudioClip, songBpm: number, bar: number): string {
+  const sec = c.loop > 0 ? Math.min(c.loop, c.len) : c.len
+  const bars = secToBeats(sec, c.bpm ?? songBpm) / bar
+  const whole = Math.round(bars)
+  if (whole >= 1 && Math.abs(bars - whole) < 0.02) return `${whole} bar${whole > 1 ? 's' : ''}`
+  return `${bars.toFixed(1)} bars`
+}
 
 /** Waveform view of one audio region: trim, fades, gain, loop, split. */
 export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track }) {
@@ -20,6 +31,10 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
     return c && c.kind === 'audio' ? c : null
   })
   const bpm = useProject((p) => p.bpm)
+  const songBpm = bpm
+  const sigNum = useProject((p) => p.sigNum)
+  const sigDen = useProject((p) => p.sigDen)
+  const fitting = useUI((s) => s.fitting) > 0
   const wrap = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
   const [rev, setRev] = useState(0)
@@ -129,7 +144,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
     }
     // playhead
     if (host.playing && !clipKey.startsWith('slot:')) {
-      let t = beatsToSec(host.now() - cl.start, store.project.bpm)
+      let t = beatsToSec(host.now() - cl.start, clipTempo(cl, store.project.bpm))
       if (t >= 0 && t <= cl.len) {
         if (cl.loop > 0) t %= cl.loop
         g.fillStyle = col('--play')
@@ -140,6 +155,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
 
   if (!clip) return null
   const used = clip.loop > 0 ? Math.min(clip.loop, clip.len) : clip.len
+  const bar = barBeats({ sigNum, sigDen })
 
   return (
     <div className="ae" style={{ '--c': track.color } as CSSProperties}>
@@ -171,6 +187,55 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
         </button>
         <IconBtn icon="split" label="Split at playhead" onClick={splitSelectedClip} />
         <IconBtn icon="loop" label="Loop this region when stretched" on={clip.loop > 0} onClick={() => edit((c) => void (c.loop = c.loop > 0 ? 0 : c.len))} />
+        <span className="toolbar-sep" />
+        <button
+          type="button"
+          className={`btn small ${clip.follow ? 'on' : ''}`}
+          aria-pressed={!!clip.follow}
+          title="Stretch this audio so it stays in time when the song's tempo changes. Its pitch does not change."
+          onClick={() => edit((c) => setFollow(c, !c.follow, store.project.bpm))}
+        >
+          Follow tempo
+        </button>
+        {clip.follow ? (
+          <>
+            <label className="field" title="The tempo this audio was played at">
+              <span>Its tempo</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={20}
+                max={400}
+                step={0.1}
+                aria-label="Tempo of this audio, in beats per minute"
+                value={Math.round((clip.bpm ?? songBpm) * 100) / 100}
+                onChange={(e) => {
+                  const v = Number(e.target.value)
+                  if (v >= 20 && v <= 400) edit((c) => void (c.bpm = v), 'ae-bpm')
+                }}
+              />
+            </label>
+            <label className="field" title="Say how many bars this audio is. Band works out its tempo from that.">
+              <span>It is</span>
+              <select
+                aria-label="Length of this audio in bars"
+                value=""
+                onChange={(e) => {
+                  const bars = Number(e.target.value)
+                  if (bars > 0) edit((c) => fitToBeats(c, bars * barBeats(store.project)))
+                }}
+              >
+                <option value="">{barsText(clip, songBpm, bar)}</option>
+                {[1, 2, 4, 8, 16].map((n) => (
+                  <option key={n} value={n}>
+                    {n} bar{n > 1 ? 's' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {fitting && clip.bpm && Math.abs(songBpm / clip.bpm - 1) > 0.0005 && !host.buffers.has(stretchedId(clip.audioId, stretchRatio(clip, songBpm))) ? <span className="hint">Fitting…</span> : null}
+          </>
+        ) : null}
         {clip.takes && clip.takes.length > 1 ? (
           <span className="takes" role="group" aria-label="Takes">
             <IconBtn icon="prev" label="Earlier take" disabled={(clip.take ?? 0) <= 0} onClick={() => edit((c) => setTake(c, (c.take ?? 0) - 1))} />
@@ -215,7 +280,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
                 const off = Math.min(o.offset + u - 0.02, t)
                 const shift = off - o.offset
                 c.offset = off
-                c.start = Math.max(0, o.start + secToBeats(shift, store.project.bpm))
+                c.start = Math.max(0, o.start + secToBeats(shift, clipTempo(o, store.project.bpm)))
                 if (o.loop > 0) c.loop = o.loop - shift
                 else c.len = o.len - shift
               } else if (d.k === 'r') {

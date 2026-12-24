@@ -1100,6 +1100,43 @@ def extras(browser, BASE, SHOTS, check, band):
         pk = peak_over(page, 2 + ti * 2, 0.8)
         page.locator('.transport .play').click()
         check('takes: the chosen take plays back', pk > 0.005, f'peak={pk:.3f}')
+    # --- audio that follows the tempo
+    clip = band(page, f'store.project.tracks[{ti}].clips[0]')
+    check('tempo: a recording knows its tempo and follows the song', clip.get('follow') is True and clip.get('bpm') == bpm, json_s([clip.get('follow'), clip.get('bpm')]))
+    band(page, f'ui.set({{selTrack: store.project.tracks[{ti}].id, selClip: store.project.tracks[{ti}].clips[0].id, panel: "editor"}})')
+    page.locator('.clip.audio').first.scroll_into_view_if_needed()
+    w0 = page.locator('.clip.audio').first.bounding_box()['width']
+    src = band(page, f'host.buffers.get(store.project.tracks[{ti}].clips[0].audioId).duration')
+    band(page, 'store.update(p => { p.bpm = 140 })')
+    ratio = round(140 / bpm, 4)
+    sid = f"{clip['audioId']}~{ratio:.4f}"
+    page.wait_for_function(f'window.__band.host.buffers.has("{sid}")', timeout=15000)
+    dur = band(page, f'host.buffers.get("{sid}").duration')
+    w1 = page.locator('.clip.audio').first.bounding_box()['width']
+    check('tempo: at a new tempo the region keeps its length in bars', abs(w1 - w0) < 1.5, f'{w0:.1f} px -> {w1:.1f} px')
+    check('tempo: a stretched copy of the audio is made for the new tempo', abs(dur - src / ratio) < 0.002, f'{src:.3f} s -> {dur:.3f} s at x{ratio}')
+    band(page, 'host.seek(4)')
+    page.locator('.transport .play').click()
+    time.sleep(0.6)
+    pk = peak_over(page, 2 + ti * 2, 1.0)
+    page.locator('.transport .play').click()
+    check('tempo: the stretched audio plays', pk > 0.005, f'peak={pk:.3f}')
+    page.wait_for_selector('.ae .toolbar')
+    check('tempo: the editor shows that it follows, and at which tempo', page.get_by_role('button', name='Follow tempo').get_attribute('aria-pressed') == 'true' and float(page.get_by_label('Tempo of this audio, in beats per minute').input_value()) == bpm)
+    page.screenshot(path=str(SHOTS / '83-follow.png'))
+    page.get_by_role('button', name='Follow tempo').click()
+    w2 = page.locator('.clip.audio').first.bounding_box()['width']
+    check('tempo: with following off the region keeps its seconds instead', abs(w2 - w0 * ratio) < 2 and band(page, f'store.project.tracks[{ti}].clips[0].follow') is False, f'{w0:.1f} px -> {w2:.1f} px')
+    page.get_by_role('button', name='Follow tempo').click()
+    page.get_by_label('Length of this audio in bars').select_option('2')
+    c2 = band(page, f'store.project.tracks[{ti}].clips[0]')
+    check('tempo: saying how many bars the audio is sets its tempo', abs(c2['bpm'] - 2 * 4 * 60 / c2['len']) < 0.01 and c2['follow'] is True, f"{c2['bpm']:.2f} bpm")
+    w3 = page.locator('.clip.audio').first.bounding_box()['width']
+    zoom = band(page, 'ui.state.zoom')
+    check('tempo: and the region is then that many bars long', abs(w3 - 8 * zoom) < 2, f'{w3:.1f} px for 8 beats at {zoom:.1f} px')
+    old_gone = band(page, f'new Promise(r => setTimeout(() => r(!window.__band.host.buffers.has("{sid}")), 1500))')
+    check('tempo: copies for a tempo that is no longer used are dropped', old_gone)
+    band(page, f'store.update(p => {{ p.bpm = {bpm} }})')
     band(page, 'ui.set({panel: null})')
 
     check('extras: no page errors', not errs, '; '.join(errs[:3]))

@@ -1,6 +1,7 @@
 /** What the right-click (or long-press) menus offer. */
 import { host } from '../audio/host'
 import { COLORS } from '../core/factory'
+import { setFollow } from '../core/follow'
 import { anyClip, compatible, findClip } from '../core/ops'
 import { setTake } from '../core/takes'
 import type { ID } from '../core/types'
@@ -58,6 +59,20 @@ export function clipMenu(clipId: ID, trackId: ID): CtxItem[] {
               store.update((p) => {
                 const g = findClip(p, clipId)
                 if (g && g.clip.kind !== 'pattern') g.clip.loop = g.clip.loop > 0 ? 0 : g.clip.len
+              }),
+          } as CtxItem,
+        ]
+      : []),
+    ...(c.kind === 'audio'
+      ? [
+          {
+            label: 'Follow the tempo',
+            checked: !!c.follow,
+            sep: !loops,
+            onClick: () =>
+              store.update((p) => {
+                const g = findClip(p, clipId)
+                if (g && g.clip.kind === 'audio') setFollow(g.clip, !g.clip.follow, p.bpm)
               }),
           } as CtxItem,
         ]

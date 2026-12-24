@@ -24,6 +24,8 @@ export interface UIState {
   midiInputs: string[]
   inputOn: boolean
   /** the automation lane shown under a track: trackId -> lane id */
+  /** audio files being stretched to the tempo right now */
+  fitting: number
   /** while playing, knob and fader moves are written into automation lanes */
   autoWrite: boolean
   autoLane: Record<string, string>
@@ -60,6 +62,7 @@ class UI {
     inputOn: false,
     autoLane: {},
     autoWrite: false,
+    fitting: 0,
     octave: 3,
     prompt: null,
     panelH: 340,

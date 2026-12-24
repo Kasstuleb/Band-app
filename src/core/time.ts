@@ -19,8 +19,15 @@ export const secToBeats = (s: number, bpm: number) => (s * bpm) / 60
 export const snapTo = (beat: number, grid: number) => (grid > 0 ? Math.round(beat / grid) * grid : beat)
 export const floorTo = (beat: number, grid: number) => (grid > 0 ? Math.floor(beat / grid + 1e-9) * grid : beat)
 
+/**
+ * The tempo that turns an audio region's seconds into beats: the song's, or the
+ * region's own when it follows the song (it then keeps its length in beats
+ * whatever the song's tempo is).
+ */
+export const clipTempo = (c: Clip, bpm: number) => (c.kind === 'audio' && c.follow && c.bpm ? c.bpm : bpm)
+
 /** Clip length in beats (audio clips are stored in seconds). */
-export const clipBeats = (c: Clip, bpm: number) => (c.kind === 'audio' ? secToBeats(c.len, bpm) : c.len)
+export const clipBeats = (c: Clip, bpm: number) => (c.kind === 'audio' ? secToBeats(c.len, clipTempo(c, bpm)) : c.len)
 export const clipEnd = (c: Clip, bpm: number) => c.start + clipBeats(c, bpm)
 
 /** "bar.beat.sixteenth" display, 1-based. */
