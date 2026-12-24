@@ -1,4 +1,5 @@
 import { dbDel, dbGet, dbPut } from './db'
+import { folder } from './folder'
 
 /**
  * Storage for recordings and imported audio. Uses the origin-private file
@@ -25,7 +26,48 @@ function dir(): Promise<FileSystemDirectoryHandle | null> {
   return dirP
 }
 
+/** Store audio, and copy it into the songs folder when one is in use. */
 export async function putAudio(id: string, blob: Blob): Promise<void> {
+  let kept = false
+  let failure: unknown
+  try {
+    await putLocal(id, blob)
+    kept = true
+  } catch (err) {
+    failure = err
+  }
+  const f = folder()
+  if (f) {
+    try {
+      await f.putAudio(id, blob)
+      kept = true
+    } catch (err) {
+      failure = err
+      console.warn('Could not copy audio into the folder', err)
+    }
+  }
+  if (!kept) throw failure
+}
+
+export async function getAudio(id: string): Promise<Blob | undefined> {
+  let blob: Blob | undefined
+  try {
+    blob = await getLocal(id)
+  } catch {
+    /* storage unavailable: try the folder */
+  }
+  if (blob) return blob
+  const f = folder()
+  blob = f ? await f.getAudio(id) : undefined
+  // keep a copy inside the app too, so the next start does not depend on the folder
+  if (blob) void putLocal(id, blob).catch(() => {})
+  return blob
+}
+
+/** The copy kept inside the app's own storage, whatever the folder has. */
+export const getAudioLocal = (id: string) => getLocal(id).catch(() => undefined)
+
+async function putLocal(id: string, blob: Blob): Promise<void> {
   const d = await dir()
   if (d) {
     try {
@@ -41,7 +83,7 @@ export async function putAudio(id: string, blob: Blob): Promise<void> {
   await dbPut('audio', id, blob)
 }
 
-export async function getAudio(id: string): Promise<Blob | undefined> {
+async function getLocal(id: string): Promise<Blob | undefined> {
   const d = await dir()
   if (d) {
     try {

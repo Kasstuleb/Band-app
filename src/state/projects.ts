@@ -3,10 +3,11 @@ import { migrate } from '../core/factory'
 import { uid } from '../core/time'
 import type { Project } from '../core/types'
 import { host } from '../audio/host'
-import { getAudio, persist, putAudio } from './audiostore'
+import { getAudio, getAudioLocal, persist, putAudio } from './audiostore'
 import { dbAll, dbDel, dbGet, dbPut } from './db'
 import { local } from './claude'
 import { safeName, saveFile } from './files'
+import { folder, pickCopy, setFolder, type SongFolder } from './folder'
 import { store } from './store'
 import { ui } from './ui'
 
@@ -18,23 +19,125 @@ export interface ProjectMeta {
   bpm: number
 }
 
+const meta = (p: Project): ProjectMeta => ({ id: p.id, name: p.name, modified: p.modified, tracks: p.tracks.length, bpm: p.bpm })
+
+/**
+ * Songs are kept in the app's own storage and, when a folder on the computer
+ * is in use, as files there too. `stamps` remembers the save time last written
+ * into each file, which is how a file replaced outside the app is noticed.
+ */
+let stamps: Record<string, number> = {}
+function noteStamp(id: string, modified: number | null) {
+  if (modified === null) delete stamps[id]
+  else stamps[id] = modified
+  void dbPut('kv', 'folder.stamps', stamps).catch(() => {})
+}
+let warned = false
+function folderTrouble(err: unknown) {
+  console.warn('Could not write to the songs folder', err)
+  if (warned) return
+  warned = true
+  ui.toast('Band could not write to its folder just now. Your song is still saved inside the app.', 6000)
+}
+
 export async function listProjects(): Promise<ProjectMeta[]> {
-  const all = await dbAll<Project>('projects')
-  return all.map((p) => ({ id: p.id, name: p.name, modified: p.modified, tracks: p.tracks.length, bpm: p.bpm })).sort((a, b) => b.modified - a.modified)
+  const byId = new Map<string, ProjectMeta>()
+  try {
+    for (const p of await dbAll<Project>('projects')) byId.set(p.id, meta(p))
+  } catch {
+    /* the app's own storage is unavailable: the folder may still have songs */
+  }
+  const f = folder()
+  if (f) for (const m of f.list()) if (pickCopy(byId.get(m.id), m, stamps[m.id]) === m) byId.set(m.id, m)
+  return [...byId.values()].sort((a, b) => b.modified - a.modified)
 }
 
 export async function saveProject(p: Project) {
-  await dbPut('projects', p.id, { ...p, modified: Date.now() })
+  const stamped = { ...p, modified: Date.now() }
+  let kept = false
+  let failure: unknown
+  try {
+    await dbPut('projects', p.id, stamped)
+    kept = true
+  } catch (err) {
+    failure = err
+  }
+  const f = folder()
+  if (f) {
+    try {
+      await f.save(stamped)
+      noteStamp(p.id, stamped.modified)
+      kept = true
+    } catch (err) {
+      failure = err
+      folderTrouble(err)
+    }
+  }
+  if (!kept) throw failure
   local.set('band.last', p.id)
 }
 
 export async function loadProject(id: string): Promise<Project | null> {
-  const p = await dbGet<Project>('projects', id)
+  let stored: Project | null = null
+  try {
+    stored = (await dbGet<Project>('projects', id)) ?? null
+  } catch {
+    /* fall back to the folder */
+  }
+  let onDisk: Project | null = null
+  const f = folder()
+  if (f?.has(id)) {
+    try {
+      onDisk = await f.load(id)
+    } catch (err) {
+      console.warn('Could not read the song file', err)
+    }
+  }
+  const p = pickCopy(stored, onDisk, stamps[id])
   return p ? migrate(p) : null
 }
 
-export const deleteProject = (id: string) => dbDel('projects', id)
+export async function deleteProject(id: string) {
+  await dbDel('projects', id).catch(() => {})
+  await folder()?.remove(id)
+  noteStamp(id, null)
+}
 export const lastProjectId = () => local.get('band.last')
+
+/**
+ * Start keeping songs in a folder. Songs and audio the app already holds are
+ * copied there, unless the folder has its own, newer or replaced, version.
+ * Returns how many songs were copied.
+ */
+export async function adoptFolder(f: SongFolder): Promise<number> {
+  stamps = (await dbGet<Record<string, number>>('kv', 'folder.stamps').catch(() => undefined)) ?? {}
+  setFolder(f)
+  let all: Project[] = []
+  try {
+    all = await dbAll<Project>('projects')
+  } catch {
+    /* nothing stored in the app */
+  }
+  let copied = 0
+  for (const p of all) {
+    try {
+      const disk = f.modified(p.id)
+      if (disk < 0 || (disk === stamps[p.id] && disk < p.modified)) {
+        await f.save(p)
+        noteStamp(p.id, p.modified)
+        copied++
+      }
+      for (const id of host.audioIds(p)) {
+        if (f.hasAudio(id)) continue
+        const blob = await getAudioLocal(id)
+        if (blob) await f.putAudio(id, blob)
+      }
+    } catch (err) {
+      console.warn('Could not copy a song into the folder', err)
+    }
+  }
+  return copied
+}
 
 let timer = 0
 let savedRev = -1

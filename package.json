@@ -2,7 +2,7 @@
   "name": "band-app",
   "private": true,
   "version": "0.1.0",
-  "description": "Band \u2014 a browser-based music production app (DAW). Offline-first PWA, no backend.",
+  "description": "Band — a browser-based music production app (DAW). Offline-first PWA, no backend.",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -26,6 +26,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.2.9",
     "typescript": "~7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

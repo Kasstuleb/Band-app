@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { host } from '../audio/host'
 import { formatPos } from '../core/time'
+import { claudeRuntime } from '../state/claude'
 import { pickFile } from '../state/files'
 import { exportProject, flushSave, importProject, openProject } from '../state/projects'
 import { saveItem } from '../state/library'
@@ -165,7 +166,7 @@ export function TopBar() {
       sep: true,
       onClick: async () => {
         await flushSave()
-        if (await exportProject(store.project)) ui.toast('Song file saved to your downloads')
+        if ((await exportProject(store.project)) && !claudeRuntime()) ui.toast('Song file saved to your downloads')
       },
     },
     {

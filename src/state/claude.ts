@@ -4,8 +4,6 @@
  * downloads started by the page) and the viewer offers "capabilities" in their
  * place. Everything here does nothing when the app runs as an ordinary page.
  */
-import { ui } from './ui'
-
 interface Runtime {
   use(name: string): Promise<unknown>
 }
@@ -45,80 +43,4 @@ export const local = {
       /* not available here */
     }
   },
-}
-
-// ------------------------------------------------------------------ desktop app
-
-interface Install {
-  state(): Promise<'available' | 'installed' | 'unavailable'>
-  request(): Promise<'installed' | 'cancelled' | 'unavailable' | 'failed'>
-  open?(): Promise<'opened' | 'cancelled' | 'unavailable' | 'failed'>
-}
-interface Desktop {
-  install?: Install
-  window?: unknown
-  app?: { dock?: { setIcon(pngDataUrl: string): Promise<unknown> } }
-}
-
-let desktop: Desktop | null = null
-
-/** The app icon as a PNG data URL, with the margin Dock icons have. */
-function dockIcon(): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.onload = () => {
-      const c = document.createElement('canvas')
-      c.width = c.height = 256
-      const g = c.getContext('2d')
-      if (!g) return reject(new Error('no canvas'))
-      g.drawImage(img, 22, 22, 212, 212)
-      resolve(c.toDataURL('image/png'))
-    }
-    img.onerror = () => reject(new Error('icon did not load'))
-    img.src = new URL('./icon-512.png', document.baseURI).href
-  })
-}
-
-/** Find out whether Claude can install this page as a desktop app, and give that app its icon. */
-export async function initDesktop() {
-  const d = await capability<Desktop>('desktop', 70000)
-  if (!d) return
-  desktop = d
-  if (d.app?.dock) {
-    dockIcon()
-      .then((url) => d.app!.dock!.setIcon(url))
-      .catch((err) => console.warn('Could not set the app icon', err))
-  }
-  if (d.window) {
-    // this is the installed app's own window: nothing to offer
-    ui.set({ install: 'inside' })
-    return
-  }
-  try {
-    const st = await d.install?.state()
-    ui.set({ install: st === 'available' || st === 'installed' ? st : 'none' })
-  } catch {
-    /* leave the button hidden */
-  }
-}
-
-/** Ask Claude to install Band as a desktop app. Must be called from a click. */
-export async function installApp() {
-  const inst = desktop?.install
-  if (!inst) return
-  try {
-    if (ui.state.install === 'installed') {
-      if (inst.open) await inst.open()
-      else ui.toast('Band is already installed. Open it from your Dock or Launchpad.', 5000)
-      return
-    }
-    const r = await inst.request()
-    if (r === 'installed') {
-      ui.set({ install: 'installed' })
-      ui.toast('Band is being installed as an app. It will appear in your Dock.', 6000)
-    } else if (r !== 'cancelled') ui.toast('Claude could not install the app from here. Try “Install as app” in the artifact’s menu.', 6000)
-  } catch (err) {
-    console.warn(err)
-    ui.toast('Claude could not install the app from here. Try “Install as app” in the artifact’s menu.', 6000)
-  }
 }

@@ -15,8 +15,8 @@ How things were checked:
 - **Benchmark** (`npm run bench`): CPU cost and garbage produced per plugin
   and for a 16-track song.
 
-Where it stands after phase 3: all three phases are built. 109 unit tests
-and 105 browser checks pass. Not built: pitch correction (the stretch goal).
+Where it stands after phase 3: all three phases are built. 133 unit tests
+and 119 browser checks pass. Not built: pitch correction (the stretch goal).
 Not verified: anything that needs ears, an iPad, or real MIDI and audio
 hardware (see the next list).
 
@@ -249,14 +249,41 @@ also drawing the screen.
 The build also runs inside Claude's artifact viewer, which is a sandboxed
 frame, and the Claude desktop app can install an artifact as a Mac app.
 
-- **Checked** in an emulation of that viewer: the app starts, the audio
-  engine runs and plays, and saving a file brings up Claude's save dialog.
-- **Not checked:** the installed desktop window itself, the "Install Band as
-  an app" button (it only appears in the Claude desktop app), and recording
-  from a microphone there. The emulation does not cover these.
-- **Limits there:** no offline start, no MIDI keyboards (the frame forbids
-  Web MIDI), WAV and MIDI exports arrive inside a zip because the viewer
-  only saves certain file types, and songs sit in storage that the viewer
-  does not promise to keep. The app says so on its start screen in that mode.
-- **Missing:** saving songs as ordinary files in a folder on the Mac, which
-  the installed app could do and which would remove the storage worry.
+### Works
+
+| Area | State | Checked by |
+| --- | --- | --- |
+| Starts, plays and saves files inside Claude's viewer | Works | an emulation of the viewer: app starts, audio engine runs, Claude's save dialog appears |
+| In the installed app: songs, audio and library as files in `~/Music/Band`, after one permission | Works **against a stand-in for Claude's file access, not the real desktop app** | 24 unit tests with an in-memory file system and database; 14 browser checks that drive the whole app with the stand-in |
+| Songs the app already held are copied into the folder; later saves go to both | Works, same caveat | unit tests, browser |
+| A song renamed in the app renames its file; a deleted one goes to the Trash | Works, same caveat | unit tests, browser |
+| With the app's own storage empty, songs and their audio are listed, opened and played from the folder | Works, same caveat | browser (a fresh profile given only the folder) |
+| A file restored from a backup wins over the newer copy inside the app; an edit made while the folder was unavailable is copied over when it returns | Works, same caveat | unit tests |
+| Exports as plain `.wav`, `.mid` and `.band` files in the folder, shown in the Finder | Works, same caveat | browser |
+
+### Not checked
+
+- **Anything in the real installed app.** The file code was written from
+  Claude's published description of its desktop interface and tested against
+  a stand-in built from the same description. If the real thing differs, the
+  app falls back to keeping songs inside itself and says so; it should not
+  lose anything, but this is the least proven part of the whole project.
+- The "Install Band as an app" button, the Dock icon and recording from a
+  microphone there.
+- Large recordings. Audio is written in 4 MB pieces, but Claude limits how
+  big a file an app may read back in one go and the limit is not published.
+  A long take that exceeds it would still be in the folder, and inside the
+  app, but could not be re-read from the folder alone.
+
+### Limits
+
+- No offline start and no MIDI keyboards inside Claude (the frame forbids
+  both).
+- Claude asks for the file permission again after every new version of the
+  app.
+- The permission Claude offers is broad: it is described to the person as
+  letting the app run programs and change files. Band uses it only to read
+  and write inside `~/Music/Band`.
+- Audio is never deleted from the folder, so `Audio` grows as you record.
+- A song is its `.json` file plus the files in `Audio` it refers to. To hand
+  someone a single file, use "Save a copy as file".

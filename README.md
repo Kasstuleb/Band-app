@@ -69,13 +69,32 @@ copy as file** to keep backups or move a song to another device.
 
 The same build also runs as a Claude artifact, and the Claude desktop app can
 install an artifact as an app with its own window and Dock icon. Band notices
-when it is running there and adapts:
+when it is running there and adapts.
 
-- Files are saved through Claude's own save dialog. WAV and MIDI files arrive
-  inside a zip, and songs as `.band.zip` (which opens again as it is).
+**In the installed app** Band can keep your music as ordinary files. Click
+**Keep my songs in a folder on this Mac** on the start screen (or in
+Settings). Claude asks once whether Band may use files on the computer; Band
+only reads and writes inside `~/Music/Band`:
+
+```
+Music/Band/
+  Songs/      one .json file per song
+  Audio/      recordings and audio files the songs use
+  Library/    your presets, effect chains and templates
+  Exports/    WAV, MIDI and song files you export, as plain files
+```
+
+Songs already in the app are copied there. From then on every save goes to
+the file as well, a deleted song goes to the Trash, and a file you restore
+from a backup is picked up the next time the app starts. Claude asks for the
+permission again after each new version of the app; until you answer, songs
+are kept inside the app and copied over afterwards.
+
+**Limits inside Claude, installed or not:**
+
 - It does not start offline, and MIDI keyboards cannot be used.
-- Songs are stored by Claude's viewer on that device and are not guaranteed
-  to last. Save a copy as a file for anything you want to keep.
+- Without the folder, songs are stored by Claude's viewer and are not
+  guaranteed to last, and exported WAV and MIDI files arrive inside a zip.
 
 The GitHub Pages install has none of these limits.
 

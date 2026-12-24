@@ -2418,3 +2418,19 @@ p {
   padding: 0 12px 0 8px;
   gap: 6px;
 }
+
+/* the start screen's second column: buttons and notes need air between them */
+.start-cols section > .btn,
+.start-cols section > .hint {
+  margin-top: 10px;
+}
+
+.start-cols section > h2 + .hint,
+.start-cols section > h2 + .btn {
+  margin-top: 0;
+}
+
+.start-cols section > .hint .btn {
+  margin-left: 6px;
+  vertical-align: middle;
+}

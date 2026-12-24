@@ -1,6 +1,7 @@
 /** Saving and picking files without a backend. */
 import { zipSync } from 'fflate'
 import { capability, claudeRuntime } from './claude'
+import { FOLDER_LABEL, folder } from './folder'
 import { ui } from './ui'
 
 interface Downloads {
@@ -21,10 +22,23 @@ export function viewerFileName(name: string): { name: string; wrap: boolean } {
 /**
  * Hand a file to the person. In a browser this is an ordinary download. Inside
  * the Claude viewer the page may not download, so the viewer's own save is
- * used; it asks first and may be declined. Resolves true when the file was
- * handed over.
+ * used; it asks first and may be declined. In the installed app with a songs
+ * folder the file is written there. Resolves true when the file was handed
+ * over; inside Claude this function also says so on screen.
  */
 export async function saveFile(data: Blob, name: string): Promise<boolean> {
+  const f = folder()
+  if (f) {
+    // the installed app with a folder: a plain file there, whatever its type
+    try {
+      const path = await f.exportFile(name, data)
+      ui.toast(`Saved in ${FOLDER_LABEL} ▸ Exports`, 5000)
+      void f.reveal(path).catch(() => {})
+      return true
+    } catch (err) {
+      console.warn('Could not write the export into the folder', err)
+    }
+  }
   if (claudeRuntime()) {
     const dl = await capability<Downloads>('downloads')
     if (dl) {
@@ -32,6 +46,7 @@ export async function saveFile(data: Blob, name: string): Promise<boolean> {
         const out = viewerFileName(name)
         const body = out.wrap ? new Blob([zipSync({ [name]: new Uint8Array(await data.arrayBuffer()) }, { level: 0 }) as Uint8Array<ArrayBuffer>]) : data
         await dl.save({ filename: out.name, data: body })
+        ui.toast(`Saved ${out.name}`)
         return true
       } catch (err) {
         const code = (err as { code?: string } | null)?.code

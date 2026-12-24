@@ -5,7 +5,9 @@ import { COLORS, migrate, newPlugin, TEMPLATES } from '../core/factory'
 import { uid } from '../core/time'
 import type { Project } from '../core/types'
 import { instruments } from '../engine/registry'
-import { claudeRuntime, installApp } from '../state/claude'
+import { claudeRuntime } from '../state/claude'
+import { installApp, openPermissions, revealFolder, useFolder } from '../state/desktop'
+import { FOLDER_LABEL } from '../state/folder'
 import { pickFile } from '../state/files'
 import { deleteItem, exportItem, importItems, useLibrary } from '../state/library'
 import { deleteProject, importProject, lastProjectId, listProjects, loadProject, openProject, type ProjectMeta } from '../state/projects'
@@ -87,8 +89,10 @@ function TemplateTiles() {
 
 function ProjectList({ limit }: { limit?: number }) {
   const [list, setList] = useState<ProjectMeta[] | null>(null)
+  const folderState = useUI((s) => s.folder)
   const refresh = () => listProjects().then(setList, () => setList([]))
-  useEffect(() => void refresh(), [])
+  // the list is read again when the songs folder comes into use
+  useEffect(() => void refresh(), [folderState])
   if (!list) return null
   if (!list.length) return <p className="hint">Songs you make are saved on this device and listed here.</p>
   return (
@@ -105,7 +109,7 @@ function ProjectList({ limit }: { limit?: number }) {
             icon="trash"
             label={`Delete ${m.name}`}
             onClick={async () => {
-              if (await askConfirm(`Delete “${m.name}” from this device? This cannot be undone.`)) {
+              if (await askConfirm(folderState === 'on' ? `Delete “${m.name}”? Its file moves to the Trash.` : `Delete “${m.name}” from this device? This cannot be undone.`)) {
                 await deleteProject(m.id)
                 void refresh()
               }
@@ -132,6 +136,7 @@ const openFile = async () => {
 export function Start() {
   const last = lastProjectId()
   const install = useUI((s) => s.install)
+  const folderState = useUI((s) => s.folder)
   const inClaude = !!claudeRuntime()
   const pads = useRef(
     ['x...x...x...x...', '....x.......x...', 'x.x.x.x.x.x.x.xx', '..x...x..x....x.'].map((r) => [...r].map((c) => c === 'x')),
@@ -173,12 +178,48 @@ export function Start() {
                 <Icon n="export" /> {install === 'installed' ? 'Open the Band app' : 'Install Band as an app'}
               </button>
             ) : null}
-            {inClaude ? <p className="hint">Songs made here are kept by Claude on this device and may not last for ever. Use the menu’s “Save a copy as file” for anything you want to keep.</p> : null}
+            <FolderNote state={folderState} inClaude={inClaude} />
           </section>
         </div>
       </div>
     </div>
   )
+}
+
+/** On the start screen: where songs are kept, and the way to keep them as files in the installed app. */
+function FolderNote({ state, inClaude }: { state: 'none' | 'ask' | 'denied' | 'on' | 'error'; inClaude: boolean }) {
+  if (state === 'on') {
+    return (
+      <p className="hint">
+        Your songs are files in {FOLDER_LABEL} on this Mac.{' '}
+        <button type="button" className="btn small" onClick={revealFolder}>
+          Show in Finder
+        </button>
+      </p>
+    )
+  }
+  if (state === 'ask') {
+    return (
+      <>
+        <button type="button" className="btn" onClick={() => void useFolder(true)}>
+          <Icon n="folder" /> Keep my songs in a folder on this Mac
+        </button>
+        <p className="hint">Claude will ask whether Band may use files on this computer. Band only reads and writes inside {FOLDER_LABEL}. Until then, songs are kept inside the app and may not last for ever.</p>
+      </>
+    )
+  }
+  if (state === 'denied') {
+    return (
+      <>
+        <button type="button" className="btn" onClick={() => void openPermissions()}>
+          <Icon n="folder" /> Allow file access…
+        </button>
+        <p className="hint">File access is switched off, so songs are kept inside the app and may not last for ever. Allow it to keep them as files in {FOLDER_LABEL}.</p>
+      </>
+    )
+  }
+  if (!inClaude) return null
+  return <p className="hint">{state === 'error' ? `Band could not use ${FOLDER_LABEL}. ` : ''}Songs made here are kept by Claude on this device and may not last for ever. Use the menu’s “Save a copy as file” for anything you want to keep.</p>
 }
 
 function Settings() {
@@ -196,6 +237,7 @@ function Settings() {
     return () => window.clearInterval(iv)
   }, [])
   const install = useUI((s) => s.install)
+  const folderState = useUI((s) => s.folder)
   const inClaude = !!claudeRuntime()
   const ctx = host.ctx
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone
@@ -227,8 +269,36 @@ function Settings() {
         </dd>
         <dt>Storage</dt>
         <dd>
-          {usage || 'Songs and recordings are kept on this device.'}
-          {inClaude ? ' Inside Claude this storage is not guaranteed to last: save a copy as a file for anything you want to keep.' : ''}
+          {folderState === 'on' ? (
+            <>
+              Songs, recordings and presets are kept as files in {FOLDER_LABEL} on this Mac.{' '}
+              <button type="button" className="btn small" onClick={revealFolder}>
+                Show in Finder
+              </button>
+            </>
+          ) : (
+            <>
+              {usage || 'Songs and recordings are kept on this device.'}
+              {inClaude ? ' Inside Claude this storage is not guaranteed to last.' : ''}
+              {folderState === 'ask' ? (
+                <>
+                  {' '}
+                  <button type="button" className="btn small" onClick={() => void useFolder(true)}>
+                    Keep my songs in a folder on this Mac
+                  </button>
+                </>
+              ) : folderState === 'denied' ? (
+                <>
+                  {' '}
+                  <button type="button" className="btn small" onClick={() => void openPermissions()}>
+                    Allow file access…
+                  </button>
+                </>
+              ) : inClaude ? (
+                ' Save a copy as a file for anything you want to keep.'
+              ) : null}
+            </>
+          )}
         </dd>
         <dt>Installed</dt>
         <dd>

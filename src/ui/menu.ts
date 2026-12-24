@@ -43,7 +43,7 @@ export async function exportMidiFile() {
     return
   }
   const ok = await saveFile(new Blob([exportMidi(p) as BlobPart], { type: 'audio/midi' }), safeName(p.name) + '.mid')
-  if (ok) ui.toast(claudeRuntime() ? 'MIDI file saved (inside a zip)' : 'MIDI file saved to your downloads')
+  if (ok && !claudeRuntime()) ui.toast('MIDI file saved to your downloads')
 }
 
 export const EXTRA_MENU: MenuItem[] = [

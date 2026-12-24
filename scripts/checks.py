@@ -228,6 +228,7 @@ def run(page, ctx, browser, BASE, SHOTS, check, band, errors):
     phase3(page, SHOTS, check, band)
     touch(browser, BASE, SHOTS, check, band)
     sixteen(browser, BASE, check, band)
+    desktop(browser, BASE, SHOTS, check, band)
 
 def phase2(page, SHOTS, check, band):
     """Recording, audio editing, effects, buses, export."""
@@ -733,6 +734,156 @@ def sixteen(browser, BASE, check, band):
     bpm = ((b1 - b0) % 16) / (t1 - t0) * 60
     under = f', underruns reported by the browser: {u1[0] - u0[0]} ({(u1[1] - u0[1]) * 1000:.0f} ms)' if u0 and u1 else ''
     check('16 tracks play in real time in the audio thread', avg < 0.9 and pk > 0.02 and abs(bpm - 112) < 3, f'load avg {avg * 100:.0f}%, max {max(loads) * 100:.0f}% on this machine{under}')
+    ctx.close()
+
+# A stand-in for what Claude's desktop app gives an installed artifact: file access behind a
+# permission, the Trash, "show in Finder" and the Dock icon. Files live in memory and can be
+# handed to the next page load, like a folder that outlives the app's own storage.
+FAKE_DESKTOP = """
+(() => {
+  const seed = window.__seed || { files: {}, perm: 'prompt' }
+  const files = new Map(Object.entries(seed.files).map(([k, v]) => [k, Uint8Array.from(atob(v), (c) => c.charCodeAt(0))]))
+  const dirs = new Set()
+  const enc = new TextEncoder(), dec = new TextDecoder()
+  let perm = seed.perm
+  const log = { trashed: [], shown: [], icon: 0, asked: 0 }
+  const no = (p) => new Error('ENOENT: no such file or directory, ' + p)
+  const need = () => { if (perm !== 'granted') throw new Error('EPERM: not allowed') }
+  const bytes = (d) => (typeof d === 'string' ? enc.encode(d) : d.slice())
+  const fs = {
+    async readFile(p, e) { need(); const f = files.get(p); if (!f) throw no(p); return e ? dec.decode(f) : f.slice() },
+    async writeFile(p, d) { need(); files.set(p, bytes(d)) },
+    async appendFile(p, d) { need(); const o = files.get(p) || new Uint8Array(0), a = bytes(d), n = new Uint8Array(o.length + a.length); n.set(o); n.set(a, o.length); files.set(p, n) },
+    async readdir(p) { need(); return [...files.keys()].filter((k) => k.startsWith(p + '/') && !k.slice(p.length + 1).includes('/')).map((k) => ({ name: k.slice(p.length + 1), isFile: true, isDirectory: false })) },
+    async exists(p) { need(); return files.has(p) || dirs.has(p) },
+    async mkdir(p) { need(); dirs.add(p) },
+    async rename(a, b) { need(); const f = files.get(a); if (!f) throw no(a); files.delete(a); files.set(b, f) },
+  }
+  const desktop = {
+    window: {},
+    install: { state: async () => 'installed' },
+    app: { dock: { setIcon: async (url) => { if (String(url).startsWith('data:image/png')) log.icon++; return { written: true } } } },
+    permissions: {
+      state: async () => perm,
+      request: async () => { log.asked++; perm = 'granted'; return { 'full-access': perm } },
+      manage: async () => {},
+    },
+    fs,
+    shell: { trashItem: async (p) => { files.delete(p); log.trashed.push(p) }, showItemInFolder: async (p) => { log.shown.push(p) } },
+  }
+  window.__desk = {
+    files, log,
+    names: (dir) => [...files.keys()].filter((k) => k.startsWith(dir + '/')).map((k) => k.slice(dir.length + 1)).sort(),
+    text: (p) => (files.has(p) ? dec.decode(files.get(p)) : null),
+    dump: () => Object.fromEntries([...files].map(([k, v]) => { let s = ''; for (let i = 0; i < v.length; i += 8192) s += String.fromCharCode.apply(null, v.subarray(i, i + 8192)); return [k, btoa(s)] })),
+  }
+  window.claude = { use: async (name) => (name === 'desktop' ? desktop : null) }
+})()
+"""
+
+def desktop(browser, BASE, SHOTS, check, band):
+    """The app as installed from Claude, with a stand-in for Claude's file access: songs as files in a folder."""
+    import json
+    R = '~/Music/Band'
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 820})
+    ctx.add_init_script(FAKE_DESKTOP)
+    page = ctx.new_page()
+    errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE)
+    page.wait_for_selector('.start h1')
+    page.wait_for_function('window.__band.ui.state.folder === "ask"', timeout=8000)
+    page.screenshot(path=str(SHOTS / '60-desktop-start.png'))
+    check('installed app: offers to keep songs in a folder, and has set its Dock icon', page.get_by_role('button', name='Keep my songs in a folder on this Mac').count() == 1 and page.evaluate('window.__desk.log.icon') >= 1)
+    check('installed app: no service worker and no install button inside its own window', page.evaluate('navigator.serviceWorker.controller === null') and page.get_by_role('button', name='Install Band as an app').count() == 0)
+    # make a song first, so there is something to move
+    page.get_by_role('button', name='Synth pop').click()
+    page.wait_for_function('window.__band.host.node !== null', timeout=15000)
+    time.sleep(1.5)
+    check('installed app: before permission, nothing is written to disk', page.evaluate('window.__desk.files.size') == 0)
+    band(page, 'ui.set({dialog: "settings"})')
+    page.locator('.dialog').get_by_role('button', name='Keep my songs in a folder on this Mac').click()
+    page.wait_for_function('window.__band.ui.state.folder === "on"', timeout=8000)
+    names = page.evaluate(f'window.__desk.names("{R}/Songs")')
+    check('folder: asking once copies the songs the app already had', page.evaluate('window.__desk.log.asked') == 1 and names == ['Synth pop.json'], json_s(names))
+    check('folder: it explains itself', 'Band keeps your music in this folder' in (page.evaluate(f'window.__desk.text("{R}/About this folder.txt")') or ''))
+    time.sleep(0.3)
+    page.screenshot(path=str(SHOTS / '61-desktop-settings.png'))
+    page.keyboard.press('Escape')
+    band(page, 'ui.set({dialog: null})')
+    # edits reach the file
+    band(page, 'store.update(p => { p.bpm = 97 })')
+    page.wait_for_function(f'JSON.parse(window.__desk.text("{R}/Songs/Synth pop.json")).project.bpm === 97', timeout=5000)
+    check('folder: an edit is in the song file a moment later', True)
+    page.locator('.song-name').fill('Night drive')
+    page.wait_for_function(f'window.__desk.names("{R}/Songs").join() === "Night drive.json"', timeout=5000)
+    check('folder: renaming the song renames its file', page.evaluate('window.__desk.log.trashed.length') == 0)
+    # exports are real files
+    page.get_by_role('button', name='Song menu').click()
+    page.get_by_role('menuitem', name='Export MIDI file').click()
+    page.wait_for_function(f'window.__desk.names("{R}/Exports").length === 1', timeout=5000)
+    ex = page.evaluate(f'window.__desk.names("{R}/Exports")')
+    head = page.evaluate(f'String.fromCharCode(...window.__desk.files.get("{R}/Exports/" + window.__desk.names("{R}/Exports")[0]).subarray(0, 4))')
+    shown = page.evaluate('window.__desk.log.shown')
+    check('folder: a MIDI export is a plain .mid file in Exports, shown in the Finder', ex == ['Night drive.mid'] and head == 'MThd' and shown == [f'{R}/Exports/Night drive.mid'], json_s([ex, head, shown]))
+    # audio: a sampler sound
+    wav = SHOTS / 'hits.wav'
+    make_wav(wav)
+    page.get_by_role('button', name='+ Add track').click()
+    page.locator('.dialog .tile', has_text='Sampler').click()
+    page.wait_for_selector('.smp-empty')
+    with page.expect_file_chooser() as fc:
+        page.get_by_role('button', name='Load an audio file…').click()
+    fc.value.set_files(str(wav))
+    page.wait_for_function(f'window.__desk.names("{R}/Audio").length === 1', timeout=8000)
+    au = page.evaluate(f'window.__desk.names("{R}/Audio")')
+    check('folder: audio the song uses is a file in Audio', len(au) == 1 and au[0].endswith('.wav'), json_s(au))
+    page.wait_for_function(f'JSON.parse(window.__desk.text("{R}/Songs/Night drive.json")).project.tracks.length === 5', timeout=5000)
+    band(page, 'window.__band.flush()')
+    time.sleep(0.5)
+    dump = page.evaluate('window.__desk.dump()')
+    ctx.close()
+
+    # --- a fresh start where the app's own storage is empty but the folder is still there
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 820})
+    ctx.add_init_script('window.__seed = ' + json.dumps({'files': dump, 'perm': 'granted'}))
+    ctx.add_init_script(FAKE_DESKTOP)
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE)
+    page.wait_for_selector('.start h1')
+    page.wait_for_function('window.__band.ui.state.folder === "on"', timeout=8000)
+    page.wait_for_selector('.project-open')
+    listed = page.locator('.project-open strong').all_inner_texts()
+    page.screenshot(path=str(SHOTS / '62-desktop-restart.png'))
+    check('folder: with the app storage gone, the song is still listed from its file', listed == ['Night drive'] and page.evaluate('window.__desk.log.asked') == 0, json_s(listed))
+    page.locator('.project-open').first.click()
+    page.wait_for_function('window.__band.host.node !== null', timeout=15000)
+    page.wait_for_function('window.__band.host.buffers.size >= 1', timeout=8000)
+    p = band(page, '[store.project.name, store.project.bpm, store.project.tracks.length]')
+    check('folder: it opens with its edits and its audio', p == ['Night drive', 97, 5], json_s(p))
+    band(page, 'host.noteOn(store.project.tracks[4].id, 60, 110)')
+    pk = peak_over(page, 2 + 4 * 2, 0.6)
+    band(page, 'host.noteOff(store.project.tracks[4].id, 60)')
+    check('folder: the sampler sound read from the folder plays', pk > 0.02, f'peak={pk:.3f}')
+    # delete from the start screen of a new launch: the file goes to the Trash
+    dump = page.evaluate('window.__desk.dump()')
+    ctx.close()
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 820})
+    ctx.add_init_script('window.__seed = ' + json.dumps({'files': dump, 'perm': 'granted'}))
+    ctx.add_init_script(FAKE_DESKTOP)
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE)
+    page.wait_for_selector('.project-open')
+    page.get_by_role('button', name='Delete Night drive').click()
+    page.wait_for_selector('.prompt-title')
+    asks = page.locator('.prompt-title').inner_text()
+    page.locator('.dialog').get_by_role('button', name='Delete').click()
+    page.wait_for_function('window.__desk.log.trashed.length === 1', timeout=5000)
+    tr = page.evaluate('window.__desk.log.trashed')
+    check('folder: deleting a song says where it goes and moves its file to the Trash', 'Trash' in asks and tr == [f'{R}/Songs/Night drive.json'] and page.locator('.project-open').count() == 0, json_s([asks, tr]))
+    check('installed app: no page errors', not errs, '; '.join(errs[:3]))
     ctx.close()
 
 def peak_over(page, index, seconds):

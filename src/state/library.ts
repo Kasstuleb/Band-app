@@ -3,6 +3,7 @@ import { uid } from '../core/time'
 import type { PluginState, Project } from '../core/types'
 import { dbAll, dbDel, dbPut } from './db'
 import { safeName, saveFile } from './files'
+import { folder } from './folder'
 
 /** Things the user saved for reuse: presets (and drum kits), effect chains, song templates. */
 export interface LibItem {
@@ -25,11 +26,25 @@ const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 
 export async function loadLibrary() {
+  let list: LibItem[] = []
   try {
-    items = (await dbAll<LibItem>('library')).sort((a, b) => a.name.localeCompare(b.name))
+    list = await dbAll<LibItem>('library')
   } catch {
-    items = []
+    /* the app's own storage is unavailable */
   }
+  const f = folder()
+  if (f) {
+    try {
+      const onDisk = await f.listItems<LibItem>()
+      const ids = new Set(onDisk.map((i) => i.id))
+      // what the folder does not have yet is copied there
+      for (const it of list) if (!ids.has(it.id)) await f.saveItem(it).catch(() => {})
+      list = [...onDisk, ...list.filter((i) => !ids.has(i.id))]
+    } catch (err) {
+      console.warn('Could not read the library folder', err)
+    }
+  }
+  items = list.sort((a, b) => a.name.localeCompare(b.name))
   emit()
 }
 
@@ -45,14 +60,32 @@ export function useLibrary(): LibItem[] {
 
 export async function saveItem(item: Omit<LibItem, 'id' | 'created'> & { id?: string }) {
   const full: LibItem = { ...item, id: item.id ?? uid(), created: Date.now() }
-  await dbPut('library', full.id, full)
+  let kept = false
+  let failure: unknown
+  try {
+    await dbPut('library', full.id, full)
+    kept = true
+  } catch (err) {
+    failure = err
+  }
+  const f = folder()
+  if (f) {
+    try {
+      await f.saveItem(full)
+      kept = true
+    } catch (err) {
+      failure = err
+    }
+  }
+  if (!kept) throw failure
   items = [...items.filter((i) => i.id !== full.id), full].sort((a, b) => a.name.localeCompare(b.name))
   emit()
   return full
 }
 
 export async function deleteItem(id: string) {
-  await dbDel('library', id)
+  await dbDel('library', id).catch(() => {})
+  await folder()?.removeItem(id)
   items = items.filter((i) => i.id !== id)
   emit()
 }

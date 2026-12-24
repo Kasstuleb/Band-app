@@ -33,6 +33,8 @@ export interface UIState {
   panelH: number
   /** as a Claude artifact: can it be installed as a desktop app ('inside' = this is that app's window) */
   install: 'none' | 'available' | 'installed' | 'inside'
+  /** in the installed app: songs kept as files in a folder ('ask' = permission not given yet) */
+  folder: 'none' | 'ask' | 'denied' | 'on' | 'error'
 }
 
 type Listener = () => void
@@ -59,6 +61,7 @@ class UI {
     prompt: null,
     panelH: 340,
     install: 'none',
+    folder: 'none',
   }
   private listeners = new Set<Listener>()
   private toastTimer = 0
