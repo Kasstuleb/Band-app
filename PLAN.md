@@ -137,15 +137,15 @@ same shape, so presets, drum kits and effect chains are plain JSON files.
 - [x] Tests: timing, scheduling, loop wrap, swing, undo; 16-track render benchmark
 
 ### Phase 2 — recording and effects
-- [ ] Record from mic / interface, live waveform, latency compensation
-- [ ] Audio region editing: trim, split, fade, loop, gain
-- [ ] Effects: EQ, compressor, gate, limiter, chorus, phaser, flanger, tremolo,
+- [x] Record from mic / interface, live waveform, latency compensation
+- [x] Audio region editing: trim, split, fade, loop, gain
+- [x] Effects: EQ, compressor, gate, limiter, chorus, phaser, flanger, tremolo,
       tape delay, plate reverb, spring reverb, overdrive, fuzz, bitcrusher
-- [ ] Guitar/bass amp: amp models + cabinet simulation
-- [ ] One-click vocal chains (high-pass, de-esser, compression, EQ, doubler, reverb)
-- [ ] Sends, buses, per-track effect chains with drag reordering, saved chains
-- [ ] Export mixdown and stems as WAV (offline render)
-- [ ] Stretch: pitch correction
+- [x] Guitar/bass amp: amp models + cabinet simulation
+- [x] One-click vocal chains (high-pass, de-esser, compression, EQ, doubler, reverb)
+- [x] Sends, buses, per-track effect chains with drag reordering, saved chains
+- [x] Export mixdown and stems as WAV (offline render)
+- [ ] Stretch: pitch correction (not built)
 
 ### Phase 3 — advanced
 - [ ] 6-operator FM synth with 80s-style presets

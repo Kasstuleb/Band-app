@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { host } from '../audio/host'
 import { initMidi, midiSupported } from '../audio/midi'
-import { COLORS, migrate, TEMPLATES } from '../core/factory'
+import { COLORS, migrate, newPlugin, TEMPLATES } from '../core/factory'
 import { uid } from '../core/time'
 import type { Project } from '../core/types'
 import { instruments } from '../engine/registry'
@@ -257,9 +257,35 @@ function AddTrack() {
           <strong>Audio</strong>
           <span>Record a microphone, guitar or bass, or drop in audio files.</span>
         </button>
-        <button type="button" className="tile" style={{ '--c': COLORS[7] } as CSSProperties} onClick={() => addPlainTrack('bus')}>
-          <strong>Bus</strong>
-          <span>A shared effect, such as one reverb that several tracks send to.</span>
+        <button
+          type="button"
+          className="tile"
+          style={{ '--c': COLORS[7] } as CSSProperties}
+          onClick={() => {
+            addPlainTrack('bus', [newPlugin('plate', 'Send (all wet)')], 'Reverb')
+            ui.set({ view: 'mixer', panel: null })
+            ui.toast('Turn up the Reverb knob on any track to send it there', 5000)
+          }}
+        >
+          <strong>Reverb bus</strong>
+          <span>One shared reverb. Each track gets a knob for how much to send to it.</span>
+        </button>
+        <button
+          type="button"
+          className="tile"
+          style={{ '--c': COLORS[4] } as CSSProperties}
+          onClick={() => {
+            addPlainTrack('bus', [newPlugin('tapedelay', 'Warm echo', )].map((p) => ({ ...p, params: { ...p.params, mix: 1 } })), 'Echo')
+            ui.set({ view: 'mixer', panel: null })
+            ui.toast('Turn up the Echo knob on any track to send it there', 5000)
+          }}
+        >
+          <strong>Echo bus</strong>
+          <span>One shared tape echo for the tracks that send to it.</span>
+        </button>
+        <button type="button" className="tile" style={{ '--c': COLORS[5] } as CSSProperties} onClick={() => addPlainTrack('bus')}>
+          <strong>Empty bus</strong>
+          <span>A group or shared effect chain of your own. Route tracks to it in the mixer.</span>
         </button>
       </div>
     </Dialog>

@@ -283,6 +283,7 @@ class Host {
       if (!ok) return
     }
     if (this.playing) this.post({ t: 'stop' })
+    if (p.loop.on && p.tracks.some((t) => t.kind === 'audio' && t.arm)) ui.toast('Looping is paused while audio is being recorded')
     this.recNotes.clear()
     this.recAudio.clear()
     this.recStart = this.beat

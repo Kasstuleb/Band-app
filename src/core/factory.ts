@@ -1,5 +1,6 @@
 import { defaults } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
+import { chain } from './chains'
 import { barBeats, DRUM_VOICES, uid } from './time'
 import { PROJECT_VERSION, type AudioClip, type MidiClip, type Note, type Pattern, type PatternClip, type PluginState, type Project, type Track } from './types'
 
@@ -238,6 +239,62 @@ export const TEMPLATES: Template[] = [
       stab.clips = [midiClip(0, 16, sn, 'Stabs')]
       stab.vol = 0.85
       p.tracks = [dr, bass, stab]
+      return withLoop(p, 4)
+    },
+  },
+  {
+    id: 'songwriter',
+    name: 'Singer-songwriter',
+    desc: 'A vocal track and a guitar track with their effects ready, a shared reverb, and a soft beat to play along to.',
+    build() {
+      const p = newProject('New song')
+      p.bpm = 96
+      const reverb = newTrack('bus', 'Reverb', 5)
+      reverb.fx = [newPlugin('plate', 'Send (all wet)')]
+      const vocal = newTrack('audio', 'Vocal', 6)
+      vocal.fx = chain('Vocal: clear and present')
+      vocal.sends = [{ bus: reverb.id, level: 0.2 }]
+      const guitar = newTrack('audio', 'Guitar', 2)
+      guitar.fx = chain('Guitar: clean chime')
+      guitar.sends = [{ bus: reverb.id, level: 0.15 }]
+      const dr = instTrack('drums', 'Vintage Rhythm Box', 'Drums', 0)
+      dr.vol = 0.7
+      dr.patterns = [drawPattern('A', { kick: 'x.....x.x.......', rim: '....x.......x...', shk: 'x.x.x.x.x.x.x.x.' }), newPattern('B'), newPattern('C'), newPattern('D')]
+      dr.clips = [patternClip(0, 16, [0])]
+      const keys = instTrack('polysynth', 'Soft Analog Keys', 'Keys', 1)
+      p.tracks = [vocal, guitar, keys, dr, reverb]
+      p.metro = true
+      return withLoop(p, 4)
+    },
+  },
+  {
+    id: 'band',
+    name: 'Band recording',
+    desc: 'Crunch guitar, bass through an amp, a vocal chain and a drum machine. Plug in and press record.',
+    build() {
+      const p = newProject('New song')
+      p.bpm = 120
+      const reverb = newTrack('bus', 'Reverb', 5)
+      reverb.fx = [newPlugin('plate', 'Send (all wet)')]
+      const guitar = newTrack('audio', 'Guitar', 0)
+      guitar.fx = chain('Guitar: crunch rhythm')
+      const lead = newTrack('audio', 'Lead guitar', 1)
+      lead.fx = chain('Guitar: singing lead')
+      const bass = newTrack('audio', 'Bass', 2)
+      bass.fx = chain('Bass: tight and round')
+      const vocal = newTrack('audio', 'Vocal', 6)
+      vocal.fx = chain('Vocal: clear and present')
+      vocal.sends = [{ bus: reverb.id, level: 0.2 }]
+      const dr = instTrack('drums', 'Club Punch Kit', 'Drums', 3)
+      dr.patterns = [
+        drawPattern('A', { kick: 'X.....x.x.x.....', snare: '....X.......X...', chat: 'x.x.x.x.x.x.x.x.' }),
+        drawPattern('B', { kick: 'X.....x.x.x.....', snare: '....X.......X.xx', chat: 'x.x.x.x.x.x.x...', cym: '................' }),
+        newPattern('C'),
+        newPattern('D'),
+      ]
+      dr.clips = [patternClip(0, 16, [0, 0, 0, 1])]
+      dr.fx = chain('Drums: punchy')
+      p.tracks = [guitar, lead, bass, vocal, dr, reverb]
       return withLoop(p, 4)
     },
   },

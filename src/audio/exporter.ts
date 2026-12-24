@@ -1,0 +1,75 @@
+/** Mixdown and stem export: renders in a Worker, then saves WAV files. */
+import { zipSync } from 'fflate'
+import { songEnd } from '../core/time'
+import { encodeWav } from '../core/wav'
+import { projectMessages } from '../engine/engine'
+import type { RenderJob, RenderMsg } from '../engine/render.worker'
+import { safeName, saveFile } from '../state/files'
+import { store } from '../state/store'
+import { host } from './host'
+
+export interface ExportOptions {
+  what: 'mix' | 'stems'
+  range: 'song' | 'loop'
+  bits: 16 | 24
+  onProgress: (fraction: number) => void
+}
+
+/** Render the open song and download the result. Resolves with the file name. */
+export function exportAudio(opts: ExportOptions): Promise<string> {
+  const p = store.project
+  const sr = host.ctx?.sampleRate ?? 48000
+  const start = opts.range === 'loop' ? p.loop.start : 0
+  const end = opts.range === 'loop' ? p.loop.end : songEnd(p)
+  if (end <= start + 0.01) return Promise.reject(new Error('There is nothing to export yet. Add a region first.'))
+  const audio: RenderJob['audio'] = []
+  for (const id of host.audioIds(p)) {
+    const buf = host.buffers.get(id)
+    if (!buf) continue
+    const ch: Float32Array[] = []
+    for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) ch.push(buf.getChannelData(c))
+    audio.push({ id, ch, sr: buf.sampleRate })
+  }
+  const tracks = p.tracks.filter((t) => t.kind !== 'bus' && !t.mute && t.clips.length)
+  const job: RenderJob = {
+    sr,
+    setup: projectMessages(p),
+    audio,
+    start,
+    end,
+    tailSec: 8,
+    passes: opts.what === 'mix' ? [{ name: p.name, solo: null }] : tracks.map((t, i) => ({ name: `${String(i + 1).padStart(2, '0')} ${t.name}`, solo: t.id })),
+  }
+  if (!job.passes.length) return Promise.reject(new Error('No tracks with regions to export.'))
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('../engine/render.worker.ts', import.meta.url), { type: 'module' })
+    const files: Record<string, Uint8Array> = {}
+    worker.onerror = (e) => {
+      worker.terminate()
+      reject(new Error(e.message || 'The export failed'))
+    }
+    worker.onmessage = (e: MessageEvent<RenderMsg>) => {
+      const m = e.data
+      if (m.t === 'progress') opts.onProgress(m.done)
+      else if (m.t === 'pass') files[safeName(m.name) + '.wav'] = new Uint8Array(encodeWav(m.ch, sr, opts.bits))
+      else if (m.t === 'error') {
+        worker.terminate()
+        reject(new Error(m.message))
+      } else if (m.t === 'done') {
+        worker.terminate()
+        const names = Object.keys(files)
+        let name: string
+        if (opts.what === 'mix') {
+          name = names[0]
+          saveFile(new Blob([files[name] as Uint8Array<ArrayBuffer>], { type: 'audio/wav' }), name)
+        } else {
+          name = safeName(p.name) + ' stems.zip'
+          saveFile(new Blob([zipSync(files, { level: 0 }) as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), name)
+        }
+        opts.onProgress(1)
+        resolve(name)
+      }
+    }
+    worker.postMessage(job)
+  })
+}

@@ -89,3 +89,60 @@ laptop or iPad (`npm run bench`):
 Nothing on the phase 1 list is absent. Things a user might expect that are
 not there: tempo and signature changes within a song, note copy and paste,
 region colours, track reordering by drag, track duplication.
+
+---
+
+## Phase 2 — recording and effects
+
+### Works
+
+| Area | State | Checked by |
+| --- | --- | --- |
+| Recording from a microphone or interface into an audio track; live waveform while recording; choice of input device and of input 1, 2, 1+2 or stereo | Works with Chrome's test microphone | browser (records, region appears at the record position, plays back) |
+| Latency compensation: recordings are shifted earlier by the delay the browser reports, plus a manual trim in milliseconds | Works as designed; **the right trim value depends on the hardware and was not measured on a real interface** | browser (region offset), by reading the code |
+| Input monitoring through the track's effects (for playing a guitar through the amp) | Written; needs real hardware to judge the delay | — |
+| Audio regions: trim both ends, split, fade in and out, loop, gain, normalize; waveform editor and on the timeline | Works | browser (split, normalize, fade drag), unit test (split) |
+| Audio files: drop onto the timeline or add from the track panel | Written, decoding is the browser's | — |
+| 17 effects: equalizer, compressor, gate, limiter, de-esser, chorus, phaser, flanger, tremolo, doubler, tape delay, plate reverb, spring reverb, overdrive, fuzz, bitcrusher, amp | Work | 32 effect tests: each preset stays bounded and falls silent; behaviour tests for what each effect is supposed to do (EQ curve, compression ratio, gate, ceiling, echo time and tempo sync, reverb length, harmonics, bit depth, tremolo rate) |
+| Guitar and bass amp: 4 amp models, tone stack, 4 cabinets or direct | Works | effect tests |
+| One-click chains (14), including four vocal chains in the order high-pass, de-esser, compression, EQ, doubler, reverb | Work | unit test, browser |
+| Per-track effect chains: add, remove, bypass, reorder by drag or with the arrows, Simple / Advanced per effect, presets per effect | Work | browser |
+| Save, export, import your own chains | Save works; export and import share the preset code path | browser (save) |
+| Sends and buses: reverb bus, echo bus, empty bus; send knob per bus on every track; route a track to a bus; master effects | Work | unit test (send feeds bus, tail continues), browser |
+| Export: mixdown as WAV (16 or 24 bit), whole song or loop range, with reverb tails; stems as one WAV per track in a zip | Works | browser (file is opened and checked: channels, length, level) |
+| Two recording templates: singer-songwriter, band | Build | unit test |
+
+### Performance
+
+With three effects on every one of the 16 tracks and a plate reverb on the
+master, the song from phase 1 still renders about 5 times faster than real
+time on the same slow core. No effect costs more than 1 % of that core, and
+none produces garbage in the audio path.
+
+### Rough
+
+- **Pitch correction is not built.** It was the stretch goal and it did not
+  fit.
+- The amp, overdrive and fuzz oversample only 2 times with a simple filter.
+  At high gain on high notes some aliasing will be audible.
+- The amp is mono: a stereo source comes out the same on both sides.
+- The cabinets are filter curves, not measured impulse responses.
+- The spring reverb is a dispersion model with 32 all-pass sections per
+  spring. It has the character, not the detail, of a real tank.
+- Looping is switched off while an audio track records (there are no takes).
+- Stems are rendered one track at a time, so a 16-track export takes 16
+  passes. Each stem includes its sends and the master effects, so a limiter
+  on the master reacts to each stem alone, not to the mix.
+- Recordings are kept as 24-bit WAV in browser storage. Long sessions use a
+  lot of it, and the browser decides how much there is.
+- There is no latency calibration (play a click, record it, measure). You set
+  the trim by ear.
+- Imported audio plays at its original speed whatever the song tempo; there
+  is no time-stretching.
+- No gain-reduction meters on the compressor, gate or de-esser.
+
+### Missing
+
+- Pitch correction (stretch goal).
+- Time-stretch and tempo matching for audio.
+- Take lanes and comping.

@@ -1,0 +1,329 @@
+/** Overdrive, fuzz, bitcrusher, and the guitar/bass amp with cabinet. */
+import { Biquad, OnePole } from '../dsp/dsp'
+import { Base, E, P, type ParamDef, type PluginDef, type PluginDSP, type Preset } from '../plugin'
+
+const pr = (name: string, params: Record<string, number>): Preset => ({ name, params })
+const PCT = { unit: '%' }
+
+/** Arguments for shape(): [gain, bias, output gain]. */
+const W = new Float64Array(3)
+
+/**
+ * Wave-shape a buffer in place at twice the sample rate (linear up-sampling,
+ * triangular down-sampling) to tame aliasing a little.
+ * mode 0: soft, tube-like saturation. mode 1: hard clip with a cubic knee.
+ * st[o], st[o + 1] hold the previous input and output.
+ */
+function shape(buf: Float32Array, from: number, to: number, st: Float64Array, o: number, mode: number) {
+  const g = W[0]
+  const bias = W[1]
+  const out = W[2]
+  let px = st[o]
+  let py = st[o + 1]
+  // output for zero input, so the bias adds no DC
+  let z = bias
+  z = mode === 0 ? (z < -3 ? -1 : z > 3 ? 1 : (z * (27 + z * z)) / (27 + 9 * z * z)) : z < -1 ? -1 : z > 1 ? 1 : 1.5 * z - 0.5 * z * z * z
+  for (let i = from; i < to; i++) {
+    const x = buf[i] * g
+    let a = (x + px) * 0.5 + bias
+    let b = x + bias
+    px = x
+    if (mode === 0) {
+      a = a < -3 ? -1 : a > 3 ? 1 : (a * (27 + a * a)) / (27 + 9 * a * a)
+      b = b < -3 ? -1 : b > 3 ? 1 : (b * (27 + b * b)) / (27 + 9 * b * b)
+    } else {
+      a = a < -1 ? -1 : a > 1 ? 1 : 1.5 * a - 0.5 * a * a * a
+      b = b < -1 ? -1 : b > 1 ? 1 : 1.5 * b - 0.5 * b * b * b
+    }
+    a -= z
+    b -= z
+    buf[i] = (0.25 * py + 0.5 * a + 0.25 * b) * out
+    py = b
+  }
+  st[o] = px < 1e-20 && px > -1e-20 ? 0 : px
+  st[o + 1] = py < 1e-20 && py > -1e-20 ? 0 : py
+}
+
+// ---------------------------------------------------------------- overdrive and fuzz
+
+const odParams: ParamDef[] = [
+  P('drive', 'Drive', 0, 1, 0.5, { ...PCT, macro: 'Drive' }),
+  P('tone', 'Tone', 0, 1, 0.5, { ...PCT, macro: 'Tone' }),
+  P('level', 'Level', 0, 1, 0.7, { ...PCT, macro: 'Level' }),
+]
+const fuzzParams: ParamDef[] = [
+  P('drive', 'Fuzz', 0, 1, 0.7, { ...PCT, macro: 'Fuzz' }),
+  P('bias', 'Sputter', 0, 1, 0.15, { ...PCT, macro: 'Sputter' }),
+  P('tone', 'Tone', 0, 1, 0.5, { ...PCT, macro: 'Tone' }),
+  P('level', 'Level', 0, 1, 0.6, { ...PCT, macro: 'Level' }),
+]
+
+class Drive extends Base implements PluginDSP {
+  private sr: number
+  private fuzz: boolean
+  private hpL = new Biquad()
+  private hpR = new Biquad()
+  private lpL = new OnePole()
+  private lpR = new OnePole()
+  private dcL = new OnePole()
+  private dcR = new OnePole()
+  private st = new Float64Array(4)
+  /** [gain, bias, output] */
+  private c = new Float64Array(3)
+  constructor(sr: number, fuzz: boolean) {
+    super(fuzz ? fuzzParams : odParams)
+    this.sr = sr
+    this.fuzz = fuzz
+    this.dcL.setFreq(25, sr)
+    this.dcR.setFreq(25, sr)
+  }
+  process(L: Float32Array, R: Float32Array, from: number, to: number) {
+    const c = this.c
+    if (this.dirty) {
+      const p = this.p
+      const sr = this.sr
+      this.dirty = false
+      const d = p.drive
+      if (this.fuzz) {
+        c[0] = 8 + d * d * 380
+        c[1] = -p.bias * 0.75
+        c[2] = p.level * p.level * 0.55
+        this.hpL.set('hp', 60, 0.707, 0, sr)
+        this.hpR.set('hp', 60, 0.707, 0, sr)
+      } else {
+        c[0] = 1.5 + d * d * 70
+        c[1] = 0.12
+        c[2] = (p.level * p.level * 1.1) / (1 + d * 0.6)
+        this.hpL.set('hp', 180, 0.6, 0, sr)
+        this.hpR.set('hp', 180, 0.6, 0, sr)
+      }
+      const f = 900 * Math.pow(10, p.tone)
+      this.lpL.setFreq(f, sr)
+      this.lpR.setFreq(f, sr)
+    }
+    this.hpL.run(L, from, to)
+    this.hpR.run(R, from, to)
+    const mode = this.fuzz ? 1 : 0
+    W[0] = c[0]
+    W[1] = c[1]
+    W[2] = c[2]
+    shape(L, from, to, this.st, 0, mode)
+    shape(R, from, to, this.st, 2, mode)
+    this.lpL.lp(L, from, to)
+    this.lpR.lp(R, from, to)
+    this.dcL.hp(L, from, to)
+    this.dcR.hp(R, from, to)
+  }
+}
+
+export const overdrive: PluginDef = {
+  id: 'overdrive',
+  name: 'Overdrive',
+  kind: 'fx',
+  cat: 'Drive',
+  desc: 'Smooth, tube-like breakup that keeps the mids.',
+  params: odParams,
+  presets: [pr('Warm push', { drive: 0.25, tone: 0.45 }), pr('Classic drive', {}), pr('Hot lead', { drive: 0.85, tone: 0.6, level: 0.6 }), pr('Dark and thick', { drive: 0.6, tone: 0.2 })],
+  create: (sr) => new Drive(sr, false),
+}
+
+export const fuzz: PluginDef = {
+  id: 'fuzz',
+  name: 'Fuzz',
+  kind: 'fx',
+  cat: 'Drive',
+  desc: 'Square, buzzing sixties-style distortion. Turn up Sputter for a dying-battery gate.',
+  params: fuzzParams,
+  presets: [pr('Classic fuzz', {}), pr('Velcro', { drive: 0.9, bias: 0.7, tone: 0.6 }), pr('Woolly', { drive: 0.6, bias: 0.05, tone: 0.15 }), pr('Buzz saw', { drive: 1, bias: 0.3, tone: 0.9, level: 0.5 })],
+  create: (sr) => new Drive(sr, true),
+}
+
+// ---------------------------------------------------------------- bitcrusher
+
+const crushParams: ParamDef[] = [
+  P('bits', 'Bits', 1, 16, 8, { int: true, macro: 'Bits' }),
+  P('rate', 'Sample rate', 500, 48000, 12000, { curve: 'exp', unit: 'Hz', macro: 'Sample rate' }),
+  P('mix', 'Mix', 0, 1, 1, { ...PCT, macro: 'Mix' }),
+]
+
+class Crusher extends Base implements PluginDSP {
+  private sr: number
+  /** [inc, levels, mix] and state [3] phase, [4] held L, [5] held R */
+  private c = new Float64Array(6)
+  constructor(sr: number) {
+    super(crushParams)
+    this.sr = sr
+    this.c[3] = 1
+  }
+  process(L: Float32Array, R: Float32Array, from: number, to: number) {
+    const c = this.c
+    if (this.dirty) {
+      this.dirty = false
+      c[0] = Math.min(1, this.p.rate / this.sr)
+      c[1] = Math.pow(2, Math.round(this.p.bits) - 1)
+      c[2] = this.p.mix
+    }
+    const inc = c[0], lv = c[1], mix = c[2]
+    let ph = c[3], hl = c[4], hr = c[5]
+    for (let i = from; i < to; i++) {
+      ph += inc
+      if (ph >= 1) {
+        ph -= 1
+        const a = L[i] * lv
+        const b = R[i] * lv
+        hl = ((a + (a < 0 ? -0.5 : 0.5)) | 0) / lv
+        hr = ((b + (b < 0 ? -0.5 : 0.5)) | 0) / lv
+      }
+      L[i] += (hl - L[i]) * mix
+      R[i] += (hr - R[i]) * mix
+    }
+    c[3] = ph
+    c[4] = hl
+    c[5] = hr
+  }
+}
+
+export const bitcrusher: PluginDef = {
+  id: 'bitcrusher',
+  name: 'Bitcrusher',
+  kind: 'fx',
+  cat: 'Drive',
+  desc: 'Fewer bits and a lower sample rate: early samplers, game consoles, broken radios.',
+  params: crushParams,
+  presets: [pr('Early sampler', { bits: 12, rate: 22000 }), pr('8-bit console', { bits: 8, rate: 11000 }), pr('Lo-fi dust', { bits: 10, rate: 8000, mix: 0.6 }), pr('Destroyed', { bits: 3, rate: 3500 })],
+  create: (sr) => new Crusher(sr),
+}
+
+// ---------------------------------------------------------------- amp and cabinet
+
+const MODELS = ['Clean sparkle', 'Crunch', 'Lead stack', 'Bass tube']
+const CABS = ['1x12 open', '2x12', '4x12 closed', 'Bass 1x15', 'Direct (no cabinet)']
+const ampParams: ParamDef[] = [
+  E('model', 'Amp', MODELS, 1, { group: 'Amp', macro: 'Amp' }),
+  P('gain', 'Gain', 0, 1, 0.5, { ...PCT, group: 'Amp', macro: 'Gain' }),
+  P('bass', 'Bass', 0, 1, 0.5, { ...PCT, group: 'Tone', macro: 'Bass' }),
+  P('mid', 'Middle', 0, 1, 0.5, { ...PCT, group: 'Tone', macro: 'Middle' }),
+  P('treble', 'Treble', 0, 1, 0.5, { ...PCT, group: 'Tone', macro: 'Treble' }),
+  P('presence', 'Presence', 0, 1, 0.4, { ...PCT, group: 'Tone' }),
+  E('cab', 'Cabinet', CABS, 1, { group: 'Cabinet', macro: 'Cabinet' }),
+  P('master', 'Volume', 0, 1, 0.6, { ...PCT, group: 'Amp', macro: 'Volume' }),
+]
+
+/** Cabinets as filter curves: [type, frequency, Q, gain dB] per band. */
+const CAB_CURVES: [Parameters<Biquad['set']>[0], number, number, number][][] = [
+  [['hp', 75, 0.7, 0], ['peak', 110, 1.5, 3], ['peak', 450, 1, -2.5], ['peak', 2800, 1.4, 5], ['lp', 5200, 0.8, 0], ['lp', 6500, 0.7, 0]],
+  [['hp', 85, 0.7, 0], ['peak', 120, 1.6, 4], ['peak', 500, 1, -3], ['peak', 3200, 1.3, 4.5], ['lp', 5000, 0.9, 0], ['lp', 6000, 0.7, 0]],
+  [['hp', 95, 0.9, 0], ['peak', 125, 1.8, 6], ['peak', 420, 1, -4], ['peak', 2500, 1.5, 5], ['lp', 4500, 1, 0], ['lp', 5500, 0.7, 0]],
+  [['hp', 40, 0.8, 0], ['peak', 80, 1.2, 4], ['peak', 300, 0.8, -2], ['peak', 1800, 1, 3], ['lp', 3500, 0.8, 0], ['lp', 4500, 0.7, 0]],
+]
+
+/**
+ * Amp: tight high-pass, a voicing filter, one or two saturating gain stages,
+ * a bass / middle / treble / presence tone stack, a soft power stage, then
+ * the cabinet. Mono in, the same signal on both sides out (as a real amp is).
+ */
+class Amp extends Base implements PluginDSP {
+  private sr: number
+  private m = new Float32Array(128)
+  private hp = new Biquad()
+  private voice = new Biquad()
+  private dc1 = new OnePole()
+  private dc2 = new OnePole()
+  private tone = [new Biquad(), new Biquad(), new Biquad(), new Biquad()]
+  private cab = [new Biquad(), new Biquad(), new Biquad(), new Biquad(), new Biquad(), new Biquad()]
+  private top = new OnePole()
+  private st = new Float64Array(6)
+  /** [gain 1, bias 1, gain 2, bias 2, output] */
+  private c = new Float64Array(5)
+  private two = false
+  private cabOn = true
+  constructor(sr: number) {
+    super(ampParams)
+    this.sr = sr
+    this.dc1.setFreq(35, sr)
+    this.dc2.setFreq(35, sr)
+  }
+  private update() {
+    const p = this.p
+    const sr = this.sr
+    const c = this.c
+    this.dirty = false
+    const model = Math.round(p.model)
+    const g = p.gain
+    this.hp.set('hp', [70, 100, 130, 35][model], 0.707, 0, sr)
+    if (model === 0) this.voice.set('hs', 3000, 0.7, 3, sr)
+    else if (model === 1) this.voice.set('peak', 800, 0.7, 5, sr)
+    else if (model === 2) this.voice.set('peak', 750, 0.8, 9, sr)
+    else this.voice.set('ls', 90, 0.7, 3, sr)
+    c[0] = [1 + g * 6, 2 + g * g * 40, 4 + g * g * 150, 1 + g * g * 14][model]
+    c[1] = [0.05, 0.12, 0.1, 0.08][model]
+    c[2] = [1, 1.5 + g * 3, 3 + g * 8, 1][model]
+    c[3] = [0, -0.1, -0.2, 0][model]
+    this.two = model === 1 || model === 2
+    const comp = [1.6 / (1 + g * 1.5), 0.9 / (1 + g), 0.7 / (1 + g * 0.6), 1.5 / (1 + g * 1.5)][model]
+    c[4] = p.master * p.master * 1.6 * comp
+    this.tone[0].set('ls', model === 3 ? 90 : 130, 0.7, (p.bass - 0.5) * 24, sr)
+    this.tone[1].set('peak', model === 3 ? 500 : 650, 0.7, (p.mid - 0.5) * 20, sr)
+    this.tone[2].set('hs', 3200, 0.7, (p.treble - 0.5) * 24, sr)
+    this.tone[3].set('peak', 4200, 0.9, p.presence * 8, sr)
+    this.top.setFreq(model === 2 ? 6500 : 9000, sr)
+    const cab = Math.round(p.cab)
+    this.cabOn = cab < CAB_CURVES.length
+    if (this.cabOn) CAB_CURVES[cab].forEach((b, i) => this.cab[i].set(b[0], b[1], b[2], b[3], sr))
+  }
+  process(L: Float32Array, R: Float32Array, from: number, to: number) {
+    if (this.dirty) this.update()
+    const n = to - from
+    const m = this.m
+    const c = this.c
+    for (let i = 0; i < n; i++) m[i] = (L[from + i] + R[from + i]) * 0.5
+    this.hp.run(m, 0, n)
+    this.voice.run(m, 0, n)
+    W[0] = c[0]
+    W[1] = c[1]
+    W[2] = 1
+    shape(m, 0, n, this.st, 0, 0)
+    this.dc1.hp(m, 0, n)
+    if (this.two) {
+      W[0] = c[2]
+      W[1] = c[3]
+      shape(m, 0, n, this.st, 2, 0)
+      this.dc2.hp(m, 0, n)
+    }
+    for (let k = 0; k < 4; k++) if (!this.tone[k].flat) this.tone[k].run(m, 0, n)
+    // power stage: a little more squash
+    W[0] = 1.3
+    W[1] = 0
+    W[2] = 0.85
+    shape(m, 0, n, this.st, 4, 0)
+    this.top.lp(m, 0, n)
+    if (this.cabOn) for (let k = 0; k < 6; k++) this.cab[k].run(m, 0, n)
+    const out = c[4]
+    for (let i = 0; i < n; i++) {
+      const x = m[i] * out
+      L[from + i] = x
+      R[from + i] = x
+    }
+  }
+}
+
+export const amp: PluginDef = {
+  id: 'amp',
+  name: 'Guitar and Bass Amp',
+  kind: 'fx',
+  cat: 'Drive',
+  desc: 'Four amps, clean to high gain, with a tone stack and four speaker cabinets.',
+  params: ampParams,
+  presets: [
+    pr('Clean chime', { model: 0, gain: 0.35, mid: 0.45, treble: 0.6, presence: 0.5, cab: 0 }),
+    pr('Edge of breakup', { model: 0, gain: 0.85, treble: 0.55, cab: 0 }),
+    pr('Crunch rhythm', { model: 1, gain: 0.5, cab: 1 }),
+    pr('Classic rock', { model: 1, gain: 0.75, mid: 0.6, cab: 2 }),
+    pr('Lead stack', { model: 2, gain: 0.6, mid: 0.55, cab: 2 }),
+    pr('Heavy', { model: 2, gain: 0.9, bass: 0.6, mid: 0.35, treble: 0.6, cab: 2 }),
+    pr('Bass round', { model: 3, gain: 0.3, bass: 0.55, cab: 3 }),
+    pr('Bass growl', { model: 3, gain: 0.8, mid: 0.6, cab: 3 }),
+    pr('Direct crunch', { model: 1, gain: 0.5, cab: 4 }),
+  ],
+  create: (sr) => new Amp(sr),
+}

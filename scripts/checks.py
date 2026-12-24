@@ -212,7 +212,150 @@ def run(page, ctx, browser, BASE, SHOTS, check, band, errors):
     ctx.set_offline(False)
     man = page.evaluate('fetch(document.querySelector("link[rel=manifest]").href).then(r => r.json())')
     check('manifest is installable (name, icons, standalone, relative start_url)', man['display'] == 'standalone' and man['start_url'] == './' and len(man['icons']) >= 3)
+    phase2(page, SHOTS, check, band)
     touch(browser, BASE, SHOTS, check, band)
+
+def phase2(page, SHOTS, check, band):
+    """Recording, audio editing, effects, buses, export."""
+    import io, wave, zipfile
+    band(page, 'store.update(p => { p.countIn = false; p.loop.on = false }, {undo:false})')
+    # --- audio track + microphone (Chrome's fake device plays a beep)
+    page.get_by_role('button', name='+ Add track').click()
+    page.locator('.tile', has_text='Record a microphone').click()
+    ti = band(page, 'store.project.tracks.findIndex(t => t.kind === "audio")')
+    check('audio track added', ti >= 0)
+    page.get_by_role('button', name='Turn on microphone / interface').click()
+    page.wait_for_function('window.__band.ui.state.inputOn === true', timeout=8000)
+    check('microphone input turns on', True)
+    page.screenshot(path=str(SHOTS / '30-audio-input.png'))
+    band(page, 'host.seek(4)')
+    page.locator('.transport .rec').click()
+    time.sleep(1.2)
+    page.screenshot(path=str(SHOTS / '31-recording.png'))
+    live = band(page, f'(host.recAudio.get(store.project.tracks[{ti}].id) || {{frames: 0}}).frames')
+    check('audio arrives while recording (live waveform data)', live > 10000, f'{live} frames')
+    time.sleep(1.6)
+    page.locator('.transport .rec').click()
+    page.wait_for_function(f'window.__band.store.project.tracks[{ti}].clips.length === 1', timeout=8000)
+    clip = band(page, f'store.project.tracks[{ti}].clips[0]')
+    check('recording becomes an audio region at the record position', clip['kind'] == 'audio' and abs(clip['start'] - 4) < 0.05 and 2.0 < clip['len'] < 4.0, f"start={clip['start']:.2f} len={clip['len']:.2f}s offset={clip['offset']:.3f}s")
+    pk = band(page, f'(() => {{ const b = host.buffers.get(store.project.tracks[{ti}].clips[0].audioId); const d = b.getChannelData(0); let p = 0; for (let i = 0; i < d.length; i += 7) p = Math.max(p, Math.abs(d[i])); return p }})()')
+    check('the recording contains sound', pk > 0.01, f'peak={pk:.3f}')
+    # it plays back
+    band(page, 'host.seek(4)')
+    page.locator('.transport .play').click()
+    pk = peak_over(page, 2 + ti * 2, 2.2)
+    page.locator('.transport .play').click()
+    check('the recorded region plays back', pk > 0.005, f'peak={pk:.3f}')
+    # --- audio editor: split, gain
+    page.locator('.clip.audio').first.click()
+    page.locator('.tab', has_text='Editor').click()
+    page.wait_for_selector('.ae-body canvas')
+    time.sleep(0.3)
+    page.screenshot(path=str(SHOTS / '32-audio-editor.png'))
+    band(page, 'host.seek(5.5)')
+    page.locator('.ae').get_by_role('button', name='Split at playhead').click()
+    n = band(page, f'store.project.tracks[{ti}].clips.length')
+    cl = band(page, f'store.project.tracks[{ti}].clips.map(c => [+c.start.toFixed(2), +c.len.toFixed(2), +c.offset.toFixed(2)])')
+    check('split makes two regions that continue the same audio', n == 2 and abs(cl[1][0] - 5.5) < 0.01 and cl[1][2] > cl[0][2], str(cl))
+    page.locator('.ae').get_by_role('button', name='Normalize').click()
+    g = band(page, 'store.project.tracks.flatMap(t => t.clips).filter(c => c.kind === "audio").map(c => c.gain)')
+    check('normalize changes the gain', any(abs(x - 1) > 0.01 for x in g), str([round(x, 2) for x in g]))
+    # fade handle drag
+    box = page.locator('.ae-body canvas').bounding_box()
+    f0 = band(page, 'store.project.tracks.flatMap(t => t.clips).find(c => c.id === ui.state.selClip).fadeIn')
+    sel = band(page, '(() => { const c = store.project.tracks.flatMap(t => t.clips).find(c => c.id === ui.state.selClip); const b = host.buffers.get(c.audioId); return [c.offset, b.duration] })()')
+    fx = box['x'] + 8 + (sel[0] / sel[1]) * (box['width'] - 16)
+    page.mouse.move(fx + 2, box['y'] + 8)
+    page.mouse.down()
+    page.mouse.move(fx + 90, box['y'] + 8, steps=6)
+    page.mouse.up()
+    f1 = band(page, 'store.project.tracks.flatMap(t => t.clips).find(c => c.id === ui.state.selClip).fadeIn')
+    check('dragging the fade handle sets a fade-in', f1 > f0 + 0.05, f'{f0:.3f} -> {f1:.3f} s')
+
+    # --- effects: add, chain, reorder, bypass
+    page.locator('.tab', has_text='Effects').click()
+    page.wait_for_selector('.fx')
+    page.locator('.fx .toolbar select').first.select_option('tapedelay')
+    check('an effect can be added', band(page, f'store.project.tracks[{ti}].fx.map(f => f.type)') == ['tapedelay'])
+    page.locator('.fx .toolbar select').nth(1).select_option('Vocal: clear and present')
+    types = band(page, f'store.project.tracks[{ti}].fx.map(f => f.type)')
+    check('one-click vocal chain: high-pass, de-esser, compressor, EQ, doubler, reverb', types == ['eq', 'deesser', 'compressor', 'eq', 'doubler', 'plate'], str(types))
+    page.screenshot(path=str(SHOTS / '33-effects-chain.png'))
+    page.get_by_role('button', name='Move later').first.click()
+    check('effects can be reordered', band(page, f'store.project.tracks[{ti}].fx.map(f => f.type)')[:2] == ['deesser', 'eq'])
+    page.keyboard.press('Control+z')
+    page.get_by_role('button', name='Bypass Compressor').click()
+    check('bypass', band(page, f'store.project.tracks[{ti}].fx[2].bypass') is True)
+    page.locator('.fx-title', has_text='Plate Reverb').click()
+    time.sleep(0.2)
+    page.screenshot(path=str(SHOTS / '34-effect-open.png'))
+    # drag-reorder with the grip (make room so nothing scrolls mid-drag)
+    page.locator('.fx-title', has_text='Plate Reverb').click()
+    band(page, 'ui.set({panelH: 560})')
+    time.sleep(0.2)
+    src = page.locator('.fx-grip').nth(4)
+    dst = page.locator('.fx-slot').nth(0)
+    src.drag_to(dst)
+    order = band(page, f'store.project.tracks[{ti}].fx.map(f => f.type)')
+    check('effects reorder by dragging', order[0] == 'doubler', str(order))
+    page.keyboard.press('Control+z')
+    band(page, 'ui.set({panelH: 340})')
+    # save the chain
+    page.get_by_role('button', name='Save chain…').click()
+    page.get_by_role('textbox', name='Name this effect chain').fill('My vocal')
+    page.get_by_role('button', name='Save', exact=True).click()
+    time.sleep(0.3)
+    check('a chain can be saved', page.locator('.fx .toolbar select').nth(1).locator('option', has_text='My vocal').count() == 1)
+
+    # --- send bus
+    page.get_by_role('button', name='Tracks', exact=True).click()
+    page.get_by_role('button', name='+ Add track').click()
+    page.locator('.tile', has_text='Reverb bus').click()
+    page.wait_for_selector('.mixer .strip.bus')
+    bi = band(page, 'store.project.tracks.findIndex(t => t.kind === "bus")')
+    k = page.get_by_role('slider', name='Reverb').first.bounding_box()
+    page.mouse.move(k['x'] + k['width'] / 2, k['y'] + k['height'] / 2)
+    page.mouse.down()
+    page.mouse.move(k['x'] + k['width'] / 2, k['y'] - 80, steps=6)
+    page.mouse.up()
+    send = band(page, 'store.project.tracks[0].sends')
+    check('send knob sets a send level to the bus', len(send) == 1 and send[0]['level'] > 0.2, str(send))
+    time.sleep(0.2)
+    page.screenshot(path=str(SHOTS / '35-mixer-bus.png'))
+    band(page, 'host.seek(0)')
+    page.locator('.transport .play').click()
+    pk = peak_over(page, 2 + bi * 2, 1.5)
+    page.locator('.transport .play').click()
+    check('the bus receives the send (reverb sounds)', pk > 0.003, f'peak={pk:.4f}')
+
+    # --- export: mixdown
+    page.get_by_role('button', name='Song menu').click()
+    page.get_by_role('menuitem', name='Export audio').click()
+    with page.expect_download(timeout=120000) as dl:
+        page.get_by_role('button', name='Export WAV').click()
+    w = wave.open(str(dl.value.path()), 'rb')
+    frames = w.readframes(w.getnframes())
+    mx = 0
+    step = w.getsampwidth() * w.getnchannels()
+    for i in range(0, len(frames) - step, step * 97):
+        mx = max(mx, abs(int.from_bytes(frames[i:i + w.getsampwidth()], 'little', signed=True)))
+    full = 2 ** (w.getsampwidth() * 8 - 1)
+    secs = w.getnframes() / w.getframerate()
+    want = band(page, '(() => { const p = store.project; let e = 0; for (const t of p.tracks) for (const c of t.clips) e = Math.max(e, c.start + (c.kind === "audio" ? c.len * p.bpm / 60 : c.len)); return e * 60 / p.bpm })()')
+    check('mixdown exports a stereo WAV of the whole song with a tail', w.getnchannels() == 2 and w.getsampwidth() == 3 and want <= secs <= want + 8.5 and 0.05 < mx / full <= 1.0, f'{dl.value.suggested_filename}: {secs:.1f}s (song {want:.1f}s), {w.getframerate()} Hz, peak {mx / full:.2f}')
+    # --- export: stems
+    page.get_by_role('button', name='Song menu').click()
+    page.get_by_role('menuitem', name='Export audio').click()
+    page.get_by_role('button', name='Each track').click()
+    with page.expect_download(timeout=240000) as dl:
+        page.get_by_role('button', name='Export stems').click()
+    z = zipfile.ZipFile(str(dl.value.path()))
+    names = z.namelist()
+    expect = band(page, 'store.project.tracks.filter(t => t.kind !== "bus" && !t.mute && t.clips.length).length')
+    ok = len(names) == expect and all(n.endswith('.wav') for n in names)
+    lens = [wave.open(io.BytesIO(z.read(n))).getnframes() for n in names]
+    check('stems export one WAV per track in a zip', ok and min(lens) > 48000, f'{names}')
 
 def touch(browser, BASE, SHOTS, check, band):
     """The same app driven by touch at iPad size."""
@@ -249,6 +392,14 @@ def touch(browser, BASE, SHOTS, check, band):
     page.screenshot(path=str(SHOTS / '21-ipad-stepseq.png'))
     check('touch: no page errors', not errs, '; '.join(errs[:3]))
     ctx.close()
+
+def peak_over(page, index, seconds):
+    """Highest meter reading of a channel pair over a stretch of time."""
+    return page.evaluate('''([index, ms]) => new Promise((resolve) => {
+        const h = window.__band.host; let pk = 0
+        const iv = setInterval(() => { pk = Math.max(pk, h.peaks[index] || 0, h.peaks[index + 1] || 0) }, 12)
+        setTimeout(() => { clearInterval(iv); resolve(pk) }, ms)
+    })''', [index, int(seconds * 1000)])
 
 def json_s(x):
     import json

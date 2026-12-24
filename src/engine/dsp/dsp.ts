@@ -158,12 +158,11 @@ export type BiquadType = 'lp' | 'hp' | 'bp' | 'peak' | 'ls' | 'hs' | 'notch' | '
 
 /** RBJ biquad, transposed direct form II. */
 export class Biquad {
-  b0 = 1
-  b1 = 0
-  b2 = 0
-  a1 = 0
-  a2 = 0
+  /** coefficients [b0, b1, b2, a1, a2] */
+  c = new Float64Array([1, 0, 0, 0, 0])
   s = new Float64Array(2)
+  /** true when the filter is a pass-through (zero gain) and can be skipped */
+  flat = true
   set(type: BiquadType, f: number, q: number, gainDb: number, sr: number) {
     f = clamp(f, 10, sr * 0.49)
     const w = (TAU * f) / sr
@@ -210,19 +209,22 @@ export class Biquad {
       }
     }
     const inv = 1 / a0
-    this.b0 = b0 * inv
-    this.b1 = b1 * inv
-    this.b2 = b2 * inv
-    this.a1 = a1 * inv
-    this.a2 = a2 * inv
+    const c = this.c
+    c[0] = b0 * inv
+    c[1] = b1 * inv
+    c[2] = b2 * inv
+    c[3] = a1 * inv
+    c[4] = a2 * inv
+    this.flat = (type === 'peak' || type === 'ls' || type === 'hs') && Math.abs(gainDb) < 0.01
   }
   /** Filter buf[from..to) in place. */
   run(buf: Float32Array | Float64Array, from: number, to: number) {
-    const b0 = this.b0
-    const b1 = this.b1
-    const b2 = this.b2
-    const a1 = this.a1
-    const a2 = this.a2
+    const c = this.c
+    const b0 = c[0]
+    const b1 = c[1]
+    const b2 = c[2]
+    const a1 = c[3]
+    const a2 = c[4]
     const s = this.s
     let z1 = s[0]
     let z2 = s[1]
@@ -244,8 +246,9 @@ export class Biquad {
   mag(f: number, sr: number): number {
     const w = (TAU * f) / sr
     const c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w)
-    const nr = this.b0 + this.b1 * c1 + this.b2 * c2, ni = -(this.b1 * s1 + this.b2 * s2)
-    const dr = 1 + this.a1 * c1 + this.a2 * c2, di = -(this.a1 * s1 + this.a2 * s2)
+    const c = this.c
+    const nr = c[0] + c[1] * c1 + c[2] * c2, ni = -(c[1] * s1 + c[2] * s2)
+    const dr = 1 + c[3] * c1 + c[4] * c2, di = -(c[3] * s1 + c[4] * s2)
     return Math.sqrt((nr * nr + ni * ni) / (dr * dr + di * di))
   }
 }
@@ -253,16 +256,16 @@ export class Biquad {
 /** Zero-delay state-variable filter (trapezoidal). Stable under fast modulation. */
 export class SVF {
   s = new Float64Array(2)
-  g = 0.1
-  k = 1.4
+  /** [g, k] */
+  c = new Float64Array([0.1, 1.4])
   set(fc: number, q: number, sr: number) {
-    this.g = Math.tan((Math.PI * clamp(fc, 16, sr * 0.45)) / sr)
-    this.k = 1 / Math.max(q, 0.3)
+    this.c[0] = Math.tan((Math.PI * clamp(fc, 16, sr * 0.45)) / sr)
+    this.c[1] = 1 / Math.max(q, 0.3)
   }
   /** Filter in place. mode: 0 low-pass, 1 band-pass, 2 high-pass. */
   run(buf: Float32Array | Float64Array, from: number, to: number, mode: number) {
-    const g = this.g
-    const k = this.k
+    const g = this.c[0]
+    const k = this.c[1]
     const a1 = 1 / (1 + g * (g + k))
     const a2 = g * a1
     const a3 = g * a2
@@ -288,13 +291,13 @@ export class SVF {
 
 /** One-pole low-pass / high-pass. */
 export class OnePole {
-  s = new Float64Array(1)
-  a = 1
+  /** [state, coefficient] */
+  s = new Float64Array([0, 1])
   setFreq(f: number, sr: number) {
-    this.a = 1 - Math.exp((-TAU * clamp(f, 1, sr * 0.49)) / sr)
+    this.s[1] = 1 - Math.exp((-TAU * clamp(f, 1, sr * 0.49)) / sr)
   }
   lp(buf: Float32Array | Float64Array, from: number, to: number) {
-    const a = this.a
+    const a = this.s[1]
     let z = this.s[0]
     for (let i = from; i < to; i++) {
       z += (buf[i] - z) * a
@@ -303,7 +306,7 @@ export class OnePole {
     this.s[0] = z < 1e-20 && z > -1e-20 ? 0 : z
   }
   hp(buf: Float32Array | Float64Array, from: number, to: number) {
-    const a = this.a
+    const a = this.s[1]
     let z = this.s[0]
     for (let i = from; i < to; i++) {
       const x = buf[i]
@@ -346,10 +349,8 @@ export class Limiter {
   private w = 0
   private bw = 0
   private minAge = 0
-  private rel: number
-  /** [envelope, sliding minimum, box sum, lowest gain of the last call] */
-  private st = new Float64Array(4)
-  ceiling = 0.97
+  /** [envelope, sliding minimum, box sum, lowest gain of the last call, release coefficient, ceiling] */
+  private st = new Float64Array(6)
   constructor(sr: number, lookaheadMs = 1.5, releaseMs = 120) {
     this.n = Math.max(8, Math.round((sr * lookaheadMs) / 1000))
     this.dl = new Float32Array(this.n)
@@ -359,10 +360,17 @@ export class Limiter {
     this.st[1] = 1
     this.st[2] = this.n
     this.st[3] = 1
-    this.rel = Math.exp(-1 / ((releaseMs / 1000) * sr))
+    this.st[4] = Math.exp(-1 / ((releaseMs / 1000) * sr))
+    this.st[5] = 0.97
   }
   setRelease(ms: number, sr: number) {
-    this.rel = Math.exp(-1 / ((ms / 1000) * sr))
+    this.st[4] = Math.exp(-1 / ((ms / 1000) * sr))
+  }
+  get ceiling(): number {
+    return this.st[5]
+  }
+  set ceiling(v: number) {
+    this.st[5] = v
   }
   /** lowest gain applied in the last process() call (1 = no reduction) */
   get gr(): number {
@@ -370,13 +378,13 @@ export class Limiter {
   }
   process(L: Float32Array, R: Float32Array, from: number, to: number) {
     const n = this.n
-    const c = this.ceiling
-    const rel = this.rel
     const gains = this.gains
     const box = this.box
     const dlb = this.dl
     const drb = this.dr
     const st = this.st
+    const rel = st[4]
+    const c = st[5]
     let env = st[0]
     let min = st[1]
     let sum = st[2]

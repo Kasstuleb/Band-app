@@ -1,9 +1,34 @@
+import { tapedelay } from './effects/delay'
+import { amp, bitcrusher, fuzz, overdrive } from './effects/drive'
+import { compressor, deesser, eq, gate, limiter } from './effects/dynamics'
+import { chorus, doubler, flanger, phaser, tremolo } from './effects/modulation'
+import { plate, spring } from './effects/reverb'
 import { drums } from './instruments/drums'
 import { polysynth } from './instruments/polysynth'
 import type { PluginDef } from './plugin'
 
 /** Every instrument and effect. Add a module here and it appears in the app. */
-export const PLUGINS: PluginDef[] = [polysynth, drums]
+export const PLUGINS: PluginDef[] = [
+  polysynth,
+  drums,
+  eq,
+  compressor,
+  gate,
+  limiter,
+  deesser,
+  chorus,
+  phaser,
+  flanger,
+  tremolo,
+  doubler,
+  tapedelay,
+  plate,
+  spring,
+  overdrive,
+  fuzz,
+  bitcrusher,
+  amp,
+]
 
 const byId = new Map<string, PluginDef>()
 for (const p of PLUGINS) byId.set(p.id, p)

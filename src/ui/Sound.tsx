@@ -9,8 +9,8 @@ import { pickFile } from '../state/files'
 import { deleteItem, exportItem, importItems, saveItem, useLibrary, type LibItem } from '../state/library'
 import { store, useProject } from '../state/store'
 import { askConfirm, askText, ui, useUI } from '../state/ui'
-import { applyPreset, auditionKind, setParam } from './actions'
-import { CHAIN_PRESETS } from './chains'
+import { applyPreset, auditionKind, importAudioFile, setParam } from './actions'
+import { CHAIN_PRESETS } from '../core/chains'
 import { Choice, Icon, IconBtn, Knob, Seg } from './controls'
 import { SamplerEditor } from './SamplerEditor'
 
@@ -201,6 +201,18 @@ function AudioInput({ track }: { track: Track }) {
   }
   return (
     <div className="audio-in">
+      <div className="form-row">
+        <button
+          type="button"
+          className="btn"
+          onClick={async () => {
+            for (const f of await pickFile('audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.aif,.aiff', true)) await importAudioFile(f, f.name, track.id)
+          }}
+        >
+          <Icon n="import" /> Add an audio file at the playhead…
+        </button>
+        <span className="hint">You can also drop audio files onto the timeline.</span>
+      </div>
       <h3>Recording on “{track.name}”</h3>
       <p className="hint">Turn the input on, press the red dot on the track, then press record. Use headphones so the microphone does not pick up the speakers.</p>
       <div className="form-row">
