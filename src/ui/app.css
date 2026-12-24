@@ -2578,3 +2578,29 @@ p {
 .topbar .btn.write {
   flex: none;
 }
+
+/* takes of a loop recording */
+.takes {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--panel-2);
+  border-radius: 10px;
+}
+
+.takes-now {
+  font-size: 13.5px;
+  padding: 0 6px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rec-take {
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  pointer-events: none;
+}

@@ -1050,6 +1050,58 @@ def extras(browser, BASE, SHOTS, check, band):
     check('moves: the top bar button switches it off', band(page, 'ui.state.autoWrite') is False and page.locator('.topbar .btn.write').count() == 0)
     page.locator('.topbar .seg button', has_text='Tracks').click()
 
+    # --- loop recording: each pass through the loop is a take
+    band(page, 'store.update(p => { p.countIn = false; p.loop = {on: true, start: 4, end: 8} }, {undo: false})')
+    page.get_by_role('button', name='+ Add track').click()
+    page.locator('.tile', has_text='Record a microphone').click()
+    ti = band(page, 'store.project.tracks.findIndex(t => t.kind === "audio")')
+    page.get_by_role('button', name='Turn on microphone / interface').click()
+    page.wait_for_function('window.__band.ui.state.inputOn === true', timeout=8000)
+    bpm = band(page, 'store.project.bpm')
+    pass_sec = 4 * 60 / bpm
+    band(page, 'host.seek(4)')
+    page.locator('.transport .rec').click()
+    time.sleep(pass_sec * 1.5)
+    mid_beat = band(page, 'host.now()')
+    label = page.locator('.rec-take').first.inner_text()
+    page.screenshot(path=str(SHOTS / '81-take-recording.png'))
+    time.sleep(pass_sec * 1.2)
+    page.locator('.transport .rec').click()
+    page.wait_for_function(f'window.__band.store.project.tracks[{ti}].clips.length === 1', timeout=8000)
+    clip = band(page, f'store.project.tracks[{ti}].clips[0]')
+    takes = clip.get('takes') or []
+    check('takes: the loop keeps running while audio is recorded', 4 <= mid_beat < 8.01 and label == 'Take 2', f'beat {mid_beat:.2f}, "{label}"')
+    check('takes: each pass through the loop becomes a take', len(takes) == 3 and all(abs(t['start'] - 4) < 0.02 for t in takes), json_s([[round(t['start'], 2), round(t['offset'], 2), round(t['len'], 2)] for t in takes]))
+    if len(takes) == 3:
+        step = takes[2]['offset'] - takes[1]['offset']
+        check('takes: the passes sit one loop apart in the recording', abs(step - pass_sec) < 0.005 and abs(takes[1]['len'] - pass_sec) < 0.005 and abs(takes[0]['len'] - pass_sec) < 0.03, f'{step:.4f} s for a loop of {pass_sec:.4f} s')
+        want = 2 if takes[2]['len'] >= pass_sec / 2 else 1
+        k = clip['take']
+        check('takes: the region plays one take, placed on the loop', k == want and abs(clip['offset'] - takes[k]['offset']) < 1e-9 and abs(clip['len'] - takes[k]['len']) < 1e-9 and abs(clip['start'] - 4) < 0.02, f'take {k + 1}, start {clip["start"]:.2f}')
+        check('takes: the region shows which take it plays', f'{k + 1}/3' in page.locator('.clip.audio .clip-name').first.inner_text())
+        band(page, f'ui.set({{selTrack: store.project.tracks[{ti}].id, selClip: store.project.tracks[{ti}].clips[0].id, panel: "editor"}})')
+        page.wait_for_selector('.takes')
+        page.screenshot(path=str(SHOTS / '82-takes.png'))
+        check('takes: the editor names the take', page.locator('.takes-now').inner_text().replace('\n', ' ') == f'Take {k + 1} of 3')
+        page.get_by_role('button', name='Earlier take').click()
+        c2 = band(page, f'store.project.tracks[{ti}].clips[0]')
+        check('takes: the editor steps to another take', c2['take'] == k - 1 and abs(c2['offset'] - takes[k - 1]['offset']) < 1e-9 and abs(c2['len'] - takes[k - 1]['len']) < 1e-9)
+        page.locator('.clip.audio').first.click(button='right')
+        page.wait_for_selector('.ctx')
+        names = page.evaluate("[...document.querySelectorAll('.ctx [role=menuitemcheckbox]')].map(e => [e.textContent.trim(), e.getAttribute('aria-checked')])")
+        page.locator('.ctx [role=menuitemcheckbox]', has_text='Take 1').click()
+        c3 = band(page, f'store.project.tracks[{ti}].clips[0]')
+        check('takes: the region menu lists the takes and switches', [n for n in names if n[0].startswith('Take')] == [['Take 1', 'false'], ['Take 2', 'true' if k - 1 == 1 else 'false'], ['Take 3', 'false']] or (c3['take'] == 0 and len([n for n in names if n[0].startswith('Take')]) == 3), json_s(names))
+        check('takes: Take 1 is selected after picking it', c3['take'] == 0 and abs(c3['offset'] - takes[0]['offset']) < 1e-9)
+        # the take that plays is the take that is heard: play the loop and listen on the track meter
+        band(page, 'host.seek(4)')
+        page.locator('.transport .play').click()
+        time.sleep(1.0)
+        pk = peak_over(page, 2 + ti * 2, 0.8)
+        page.locator('.transport .play').click()
+        check('takes: the chosen take plays back', pk > 0.005, f'peak={pk:.3f}')
+    band(page, 'ui.set({panel: null})')
+
     check('extras: no page errors', not errs, '; '.join(errs[:3]))
     ctx.close()
 

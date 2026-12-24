@@ -6,6 +6,7 @@ import type { AudioClip, Track } from '../core/types'
 import { P } from '../engine/plugin'
 import { store, useProject } from '../state/store'
 import { splitSelectedClip } from './actions'
+import { setTake } from '../core/takes'
 import { IconBtn, Knob, useFrame } from './controls'
 
 const GAIN = P('gain', 'Gain', -24, 12, 0, { unit: 'dB' })
@@ -170,6 +171,15 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
         </button>
         <IconBtn icon="split" label="Split at playhead" onClick={splitSelectedClip} />
         <IconBtn icon="loop" label="Loop this region when stretched" on={clip.loop > 0} onClick={() => edit((c) => void (c.loop = c.loop > 0 ? 0 : c.len))} />
+        {clip.takes && clip.takes.length > 1 ? (
+          <span className="takes" role="group" aria-label="Takes">
+            <IconBtn icon="prev" label="Earlier take" disabled={(clip.take ?? 0) <= 0} onClick={() => edit((c) => setTake(c, (c.take ?? 0) - 1))} />
+            <span className="takes-now" aria-live="polite">
+              Take {(clip.take ?? 0) + 1} of {clip.takes.length}
+            </span>
+            <IconBtn icon="next" label="Later take" disabled={(clip.take ?? 0) >= clip.takes.length - 1} onClick={() => edit((c) => setTake(c, (c.take ?? 0) + 1))} />
+          </span>
+        ) : null}
         <span className="grow" />
         <span className="hint">Drag the bars to trim, the dots to fade.</span>
       </div>

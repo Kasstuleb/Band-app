@@ -174,7 +174,6 @@ export class Engine {
   // transport
   playing = false
   rec = false
-  private audioRec = false
   private recStart = 0
   private countInEnd = -Infinity
   private anchorBeat = 0
@@ -280,8 +279,6 @@ export class Engine {
         this.rec = !!m.rec
         this.recStart = m.beat
         this.countInEnd = ci > 0 ? m.beat : -Infinity
-        this.audioRec = false
-        if (this.rec) for (const tr of this.order) if (tr.kind === 'audio' && tr.arm) this.audioRec = true
         break
       }
       case 'stop':
@@ -356,7 +353,6 @@ export class Engine {
       tr.autoPan = -2
     }
     this.rec = false
-    this.audioRec = false
     this.countInEnd = -Infinity
   }
 
@@ -424,7 +420,7 @@ export class Engine {
     while (done < n) {
       let seg = n - done
       let endIdx = -1
-      if (this.playing && this.loop.on && !this.audioRec && this.loop.end > this.loop.start + 0.01) {
+      if (this.playing && this.loop.on && this.loop.end > this.loop.start + 0.01) {
         endIdx = Math.round((this.loop.end - this.anchorBeat) * this.spb)
         const left = endIdx - this.since
         if (left > 0 && left < seg) seg = left
@@ -866,7 +862,8 @@ export class Engine {
       }
     }
     if (!inL) return
-    const recNow = this.rec && this.playing && tr.arm && b0 >= this.recStart - 1e-6
+    // once a recording has begun it runs on without a gap, also when the loop jumps back to before the place it began
+    const recNow = this.rec && this.playing && tr.arm && (tr.recL !== null || b0 >= this.recStart - 1e-6)
     if (!tr.monitor && !recNow) return
     const r = inR ?? inL
     const mode = tr.input
@@ -884,7 +881,8 @@ export class Engine {
         l = inL[off + i]
         rr = r[off + i]
       } else {
-        l = rr = mode === 1 ? inL[off + i] : mode === 2 ? r[off + i] : inL[off + i] + (inR ? inR[off + i] : 0)
+        // the mono mix is the average of the two inputs: a mono microphone arrives on both, and a plain sum would double it
+        l = rr = mode === 1 ? inL[off + i] : mode === 2 ? r[off + i] : inR ? (inL[off + i] + inR[off + i]) * 0.5 : inL[off + i]
       }
       if (tr.monitor) {
         tr.L[off + i] += l

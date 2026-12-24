@@ -62,7 +62,9 @@ function tick() {
       moves.delete(k)
       continue
     }
-    write(m)
+    // While the control is moving, its own moves do the writing, and the lane runs straight from one to the next.
+    // These extra writes are for a control that is held still: they keep what was there from coming back under it.
+    if (t - m.movedAt >= 110) write(m)
   }
   if (!moves.size) {
     window.clearInterval(timer)

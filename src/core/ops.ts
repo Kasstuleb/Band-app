@@ -116,6 +116,11 @@ export function splitClip(p: Project, clipId: ID, beat: number): ID | null {
     right.fadeIn = 0.005
     c.len = sec
     c.fadeOut = 0.005
+    // each half is now its own piece of one take
+    delete c.takes
+    delete c.take
+    delete right.takes
+    delete right.take
   }
   f.track.clips.push(right)
   return right.id

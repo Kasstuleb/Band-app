@@ -3,6 +3,7 @@
  * node, mirrors project changes to the engine, and collects what the engine
  * reports back (position, meters, recorded notes and audio).
  */
+import { pickTake, setTake, splitTakes } from '../core/takes'
 import { audioClip, midiClip } from '../core/factory'
 import { barBeats, beatsToSec, floorTo, secToBeats, uid } from '../core/time'
 import type { ID, Note, Project, Track } from '../core/types'
@@ -47,6 +48,8 @@ class Host {
   private warned = 0
   buffers = new Map<ID, AudioBuffer>()
   recStart = 0
+  /** the loop that was on when recording began: each pass through it becomes a take */
+  recLoop: { start: number; end: number } | null = null
   recAudio = new Map<ID, RecAudio>()
   /** extra recording latency compensation set by the user, ms */
   latencyMs = Number(local.get('band.latency') ?? 0)
@@ -222,7 +225,7 @@ class Host {
     if (!this.playing) return this.beat
     const p = store.project
     let b = this.beat + (((performance.now() - this.tickAt) / 1000) * p.bpm) / 60
-    if (p.loop.on && !this.audioRecording() && this.beat < p.loop.end && b >= p.loop.end) b = p.loop.start + (b - p.loop.end)
+    if (p.loop.on && this.beat < p.loop.end && b >= p.loop.end) b = p.loop.start + (b - p.loop.end)
     return b
   }
 
@@ -277,10 +280,6 @@ class Host {
     this.changed()
   }
 
-  private audioRecording() {
-    return this.recording && store.project.tracks.some((t) => t.kind === 'audio' && t.arm)
-  }
-
   async record() {
     if (!this.node) return
     if (this.recording) {
@@ -305,10 +304,10 @@ class Host {
       if (!ok) return
     }
     if (this.playing) this.post({ t: 'stop' })
-    if (p.loop.on && p.tracks.some((t) => t.kind === 'audio' && t.arm)) ui.toast('Looping is paused while audio is being recorded')
     this.recNotes.clear()
     this.recAudio.clear()
     this.recStart = this.beat
+    this.recLoop = p.loop.on && p.loop.end > p.loop.start + 0.01 && this.beat < p.loop.end ? { start: p.loop.start, end: p.loop.end } : null
     this.post({ t: 'play', beat: this.beat, rec: true, countIn: p.countIn ? barBeats(p) : 0 })
     this.playing = true
     this.recording = true
@@ -534,15 +533,29 @@ class Host {
       const buf = this.ctx.createBuffer(nc, r.frames, sr)
       for (let c = 0; c < nc; c++) buf.copyToChannel(data[c] as Float32Array<ArrayBuffer>, c)
       this.addBuffer(id, buf)
-      const lat = Math.min(this.latency(), r.frames / sr / 2)
+      const total = r.frames / sr
+      const lat = Math.min(this.latency(), total / 2)
       const startBeat = Math.max(r.beat, this.recStart)
+      const lp = this.recLoop
+      const bpm = store.project.bpm
+      const takes = lp ? splitTakes(total, lat, startBeat, lp, bpm) : []
+      let made = ''
       store.update((p) => {
         const t = p.tracks.find((x) => x.id === trackId)
         if (!t) return
-        const c = audioClip(startBeat, id, r.frames / sr - lat, 'Take')
+        const c = audioClip(startBeat, id, total - lat, 'Take')
         c.offset = lat
+        if (lp && takes.length > 1) {
+          c.takes = takes
+          setTake(c, pickTake(takes, beatsToSec(lp.end - lp.start, bpm)))
+        }
         t.clips.push(c)
+        made = c.id
       })
+      if (takes.length > 1) {
+        if (ui.state.selTrack === trackId) ui.set({ selClip: made })
+        ui.toast(`${takes.length} takes recorded. Pick the one to keep in the region’s menu or in the editor.`, 4500)
+      }
       try {
         await putAudio(id, new Blob([encodeWav(data, sr, 24)], { type: 'audio/wav' }))
       } catch (err) {

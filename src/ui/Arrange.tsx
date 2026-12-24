@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { host, PEAK_BUCKET } from '../audio/host'
 import { compatible, findClip, setClipBeats, timelineBeats } from '../core/ops'
-import { barBeats, clipBeats, faderToGain, gainToFader, secToBeats, snapTo } from '../core/time'
+import { barBeats, beatsToSec, clipBeats, gainToFader, secToBeats, snapTo } from '../core/time'
 import type { AudioClip, Clip, Track } from '../core/types'
 import { getPlugin } from '../engine/registry'
 import { store, useProject } from '../state/store'
@@ -408,17 +408,33 @@ const TrackRow = memo(function TrackRow({ track, index, zoom, bpm, selected, sel
 function RecOverlay({ track, zoom, bpm }: { track: Track; zoom: number; bpm: number }) {
   const ref = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
+  const lab = useRef<HTMLSpanElement>(null)
   useFrame(() => {
     const el = ref.current
     if (!el) return
     const now = host.now()
-    const start = host.recStart
+    const rec = host.recAudio.get(track.id)
+    let start = host.recStart
+    // While looping, each pass is a take of its own: show the one being recorded now.
+    let skip = 0
+    let pass = 0
+    const lp = host.recLoop
+    if (lp && rec && host.ctx) {
+      const sec = rec.frames / host.ctx.sampleRate
+      const first = beatsToSec(lp.end - rec.beat, bpm)
+      const len = beatsToSec(lp.end - lp.start, bpm)
+      if (sec > first && len > 0) {
+        pass = 1 + Math.floor((sec - first) / len)
+        skip = first + (pass - 1) * len
+        start = lp.start
+      }
+    }
     const w = Math.max(0, (now - start) * zoom)
     el.style.left = start * zoom + 'px'
     el.style.width = w + 'px'
     el.style.display = now >= start ? 'block' : 'none'
+    if (lab.current) lab.current.textContent = pass > 0 ? `Take ${pass + 1}` : ''
     const c = cv.current
-    const rec = host.recAudio.get(track.id)
     if (!c || !rec || !host.ctx) return
     const cw = Math.min(2000, Math.max(1, Math.round(w)))
     if (c.width !== cw) c.width = cw
@@ -427,13 +443,15 @@ function RecOverlay({ track, zoom, bpm }: { track: Track; zoom: number; bpm: num
     g.fillStyle = '#fff'
     const pxPerBucket = (secToBeats(PEAK_BUCKET / host.ctx.sampleRate, bpm) * zoom * cw) / Math.max(1, w)
     const mid = c.height / 2
-    for (let i = 0; i < rec.peaks.length; i += 2) {
-      const x = (i / 2) * pxPerBucket
+    const from = Math.floor((skip * host.ctx.sampleRate) / PEAK_BUCKET) * 2
+    for (let i = from; i < rec.peaks.length; i += 2) {
+      const x = ((i - from) / 2) * pxPerBucket
       g.fillRect(x, mid - rec.peaks[i + 1] * mid, Math.max(1, pxPerBucket), Math.max(1, (rec.peaks[i + 1] - rec.peaks[i]) * mid))
     }
   })
   return (
     <div className="rec-overlay" ref={ref}>
+      <span className="rec-take" ref={lab} />
       <canvas ref={cv} height={ROW_H - 8} />
     </div>
   )
@@ -536,6 +554,7 @@ const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { 
     >
       <div className="clip-name">
         {clip.name}
+        {clip.kind === 'audio' && clip.takes && clip.takes.length > 1 ? ` ${(clip.take ?? 0) + 1}/${clip.takes.length}` : ''}
         {clip.kind !== 'pattern' && clip.loop > 0 ? ' ↻' : ''}
       </div>
       <ClipPreview clip={clip} track={track} width={width} bpm={bpm} />

@@ -2,6 +2,7 @@
 import { host } from '../audio/host'
 import { COLORS } from '../core/factory'
 import { anyClip, compatible, findClip } from '../core/ops'
+import { setTake } from '../core/takes'
 import type { ID } from '../core/types'
 import { pickFile } from '../state/files'
 import { store } from '../state/store'
@@ -61,7 +62,22 @@ export function clipMenu(clipId: ID, trackId: ID): CtxItem[] {
           } as CtxItem,
         ]
       : []),
-    { label: 'Copy to a clip slot', icon: 'grid', sep: !loops, onClick: sendSelectedToLauncher },
+    // a loop recording: which pass to keep
+    ...(c.kind === 'audio' && c.takes && c.takes.length > 1
+      ? c.takes.slice(0, 12).map(
+          (_, i): CtxItem => ({
+            label: `Take ${i + 1}`,
+            checked: (c.take ?? 0) === i,
+            sep: i === 0,
+            onClick: () =>
+              store.update((p) => {
+                const g = findClip(p, clipId)
+                if (g && g.clip.kind === 'audio') setTake(g.clip, i)
+              }),
+          }),
+        )
+      : []),
+    { label: 'Copy to a clip slot', icon: 'grid', sep: !loops || (c.kind === 'audio' && !!c.takes && c.takes.length > 1), onClick: sendSelectedToLauncher },
     { label: 'Delete', icon: 'trash', hint: '⌫', danger: true, sep: true, onClick: deleteSelectedClip },
   ]
 }

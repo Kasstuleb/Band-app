@@ -48,6 +48,19 @@ export interface AudioClip extends ClipBase {
   fadeOut: number
   /** when > 0 the first `loop` seconds (from offset) repeat until `len` */
   loop: number
+  /** passes of a loop recording, all in the one audio file; `take` is the one that plays */
+  takes?: Take[]
+  take?: number
+}
+
+/** One pass of a loop recording. */
+export interface Take {
+  /** beat on the timeline where this pass began */
+  start: number
+  /** seconds into the audio file */
+  offset: number
+  /** seconds */
+  len: number
 }
 
 export type Clip = MidiClip | PatternClip | AudioClip

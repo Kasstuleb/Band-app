@@ -41,6 +41,8 @@ const PATHS: Record<string, string> = {
   redo: 'M15 5l5.5 5.5L15 16v-4H9.5a3.5 3.5 0 0 0 0 7H14v2H9.5a5.5 5.5 0 0 1 0-11H15z',
   plus: 'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z',
   minus: 'M5 11h14v2H5z',
+  prev: 'M14.5 6 16 7.4 11.4 12l4.6 4.6-1.5 1.4-6-6z',
+  next: 'M9.5 6 8 7.4l4.6 4.6L8 16.6 9.5 18l6-6z',
   trash: 'M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7zm4 2v8h1.5v-8zm2.5 0v8H14v-8z',
   split: 'M11 3h2v18h-2zM4 8l4 4-4 4zM20 8v8l-4-4z',
   copy: 'M8 3h11v13h-2V5H8zM5 7h10v14H5zm2 2v10h6V9z',
