@@ -1,0 +1,542 @@
+import { DRUM_NOTES, DRUM_VOICES } from '../../core/time'
+import { SVF, TAU } from '../dsp/dsp'
+import { Base, E, P, type ParamDef, type PluginDef, type PluginDSP, type Preset } from '../plugin'
+
+/** Parameter id prefixes, same order as DRUM_VOICES. */
+export const DRUM_IDS = ['kick', 'snare', 'clap', 'rim', 'chat', 'ohat', 'ltom', 'mtom', 'htom', 'bell', 'cym', 'shk']
+const CHARS = ['Deep analog', 'Punchy', 'Vintage box']
+
+const MACROS: Record<string, string> = {
+  kick_tune: 'Kick tune',
+  kick_decay: 'Kick length',
+  snare_tone: 'Snare snap',
+  snare_decay: 'Snare length',
+  chat_decay: 'Hat length',
+  ohat_decay: 'Open hat length',
+}
+
+const params: ParamDef[] = [
+  E('char', 'Character', CHARS, 0, { group: 'Kit', macro: 'Character' }),
+  P('drive', 'Drive', 0, 1, 0, { unit: '%', group: 'Kit', macro: 'Drive' }),
+  P('vol', 'Volume', 0, 1, 0.8, { unit: '%', group: 'Kit', macro: 'Volume' }),
+]
+DRUM_IDS.forEach((id, i) => {
+  const group = DRUM_VOICES[i]
+  const m = (k: string) => (MACROS[`${id}_${k}`] ? { macro: MACROS[`${id}_${k}`] } : {})
+  params.push(
+    P(`${id}_lvl`, 'Level', 0, 1, 0.8, { unit: '%', group }),
+    P(`${id}_tune`, 'Tune', -12, 12, 0, { unit: 'st', group, ...m('tune') }),
+    P(`${id}_decay`, 'Decay', 0, 1, 0.5, { unit: '%', group, ...m('decay') }),
+    P(`${id}_tone`, 'Tone', 0, 1, 0.5, { unit: '%', group, ...m('tone') }),
+    P(`${id}_pan`, 'Pan', -1, 1, 0, { group }),
+  )
+})
+
+const METAL = [205.3, 304.4, 369.6, 522.7, 540, 800]
+const dec = (seconds: number, sr: number) => Math.exp(-1 / (seconds * sr))
+
+// Scratch buffers shared by all voices (one voice renders at a time).
+const D = new Float64Array(128) // the voice's output for this run
+const N = new Float64Array(128)
+const N2 = new Float64Array(128)
+const SEED = new Int32Array([0x7a5c11])
+
+/** Fill buf[0..n) with white noise. */
+function noise(buf: Float64Array, n: number) {
+  let s = SEED[0]
+  for (let i = 0; i < n; i++) {
+    s ^= s << 13
+    s ^= s >>> 17
+    s ^= s << 5
+    buf[i] = s / 2147483648
+  }
+  SEED[0] = s
+}
+
+/** A drum voice renders n samples into D. State lives in `st` (see dsp.ts for why). */
+abstract class DV {
+  active = false
+  sr: number
+  st = new Float64Array(12)
+  constructor(sr: number) {
+    this.sr = sr
+  }
+  /** vel 0..1, tr = tuning ratio, decay/tone 0..1, c = kit character 0..2 */
+  abstract trig(vel: number, tr: number, decay: number, tone: number, c: number): void
+  abstract run(n: number): void
+  choke() {}
+}
+
+class Kick extends DV {
+  // st: 0 phase, 1 base inc, 2 sweep inc, 3 sweep decay, 4 amp, 5 amp decay, 6 click, 7 click decay, 8 drive
+  trig(vel: number, tr: number, decay: number, tone: number, c: number) {
+    const sr = this.sr
+    const st = this.st
+    const f0 = [48, 55, 62][c] * tr
+    st[0] = 0
+    st[1] = f0 / sr
+    st[2] = (f0 * [2.2, 5.5, 3][c] * (0.5 + tone)) / sr
+    st[3] = dec([0.045, 0.022, 0.03][c], sr)
+    st[4] = vel
+    st[5] = dec([0.25, 0.14, 0.1][c] + decay * [1.1, 0.45, 0.3][c], sr)
+    st[6] = vel * tone * [0.25, 0.6, 0.35][c]
+    st[7] = dec(0.0015, sr)
+    st[8] = [1.2, 2.2, 1][c]
+    this.active = true
+  }
+  run(n: number) {
+    const st = this.st
+    let ph = st[0], sweep = st[2], amp = st[4], click = st[6]
+    const inc = st[1], sDec = st[3], aDec = st[5], cDec = st[7], drive = st[8]
+    noise(N, n)
+    for (let i = 0; i < n; i++) {
+      ph += inc + sweep
+      sweep *= sDec
+      if (ph >= 1) ph -= 1
+      let x = (Math.sin(TAU * ph) * amp + click * N[i]) * drive
+      click *= cDec
+      amp *= aDec
+      x = x < -3 ? -1 : x > 3 ? 1 : (x * (27 + x * x)) / (27 + 9 * x * x)
+      D[i] = x
+    }
+    st[0] = ph
+    st[2] = sweep
+    st[4] = amp
+    st[6] = click
+    if (amp < 0.0004) this.active = false
+  }
+}
+
+class Snare extends DV {
+  // st: 0 p1, 1 p2, 2 i1, 3 i2, 4 body, 5 body decay, 6 noise amp, 7 noise decay, 8 sweep, 9 sweep decay, 10 noise gain
+  f = new SVF()
+  mode = 2
+  trig(vel: number, tr: number, decay: number, tone: number, c: number) {
+    const sr = this.sr
+    const st = this.st
+    const f1 = [185, 200, 240][c] * tr
+    st[0] = st[1] = 0
+    st[2] = f1 / sr
+    st[3] = (f1 * [1.78, 1.6, 1.5][c]) / sr
+    st[4] = vel * (1 - tone * 0.55) * 0.7
+    st[5] = dec([0.09, 0.07, 0.05][c], sr)
+    st[6] = vel * (0.35 + tone * 0.75)
+    st[7] = dec(0.05 + decay * [0.3, 0.25, 0.15][c], sr)
+    st[8] = c === 1 ? 0.7 : 0.25
+    st[9] = dec(0.012, sr)
+    st[10] = c === 2 ? 1.6 : 1
+    this.mode = c === 2 ? 1 : 2
+    this.f.set([1800, 2600, 3200][c] * (0.8 + tone * 0.5), c === 2 ? 0.9 : 0.6, sr)
+    this.active = true
+  }
+  run(n: number) {
+    const st = this.st
+    noise(N, n)
+    this.f.run(N, 0, n, this.mode)
+    let p1 = st[0], p2 = st[1], body = st[4], nz = st[6], sweep = st[8]
+    const i1 = st[2], i2 = st[3], bDec = st[5], nDec = st[7], sDec = st[9], ng = st[10]
+    for (let i = 0; i < n; i++) {
+      const m = 1 + sweep
+      sweep *= sDec
+      p1 += i1 * m
+      if (p1 >= 1) p1 -= 1
+      p2 += i2 * m
+      if (p2 >= 1) p2 -= 1
+      let x = ((Math.sin(TAU * p1) + 0.6 * Math.sin(TAU * p2)) * body + N[i] * ng * nz) * 1.4
+      body *= bDec
+      nz *= nDec
+      x = x < -3 ? -1 : x > 3 ? 1 : (x * (27 + x * x)) / (27 + 9 * x * x)
+      D[i] = x
+    }
+    st[0] = p1
+    st[1] = p2
+    st[4] = body
+    st[6] = nz
+    st[8] = sweep
+    if (body < 0.0004 && nz < 0.0004) this.active = false
+  }
+}
+
+class Clap extends DV {
+  // st: 0 burst env, 1 burst decay, 2 tail, 3 tail decay, 4 amp, 5 highs
+  t = 0
+  burst = 0
+  f = new SVF()
+  h = new SVF()
+  trig(vel: number, tr: number, decay: number, tone: number, c: number) {
+    const sr = this.sr
+    const st = this.st
+    this.f.set([1100, 1300, 900][c] * tr, 1.6, sr)
+    this.h.set(3000, 0.7, sr)
+    this.burst = Math.round(0.0105 * sr)
+    st[0] = 1
+    st[1] = dec(0.0035, sr)
+    st[2] = 1
+    st[3] = dec(0.05 + decay * 0.4, sr)
+    st[4] = vel
+    st[5] = tone * 0.6
+    this.t = 0
+    this.active = true
+  }
+  run(n: number) {
+    const st = this.st
+    noise(N, n)
+    for (let i = 0; i < n; i++) N2[i] = N[i]
+    this.f.run(N, 0, n, 1)
+    this.h.run(N2, 0, n, 2)
+    let be = st[0], tail = st[2], t = this.t
+    const bDec = st[1], tDec = st[3], amp = st[4], hi = st[5], burst = this.burst
+    const end = burst * 3
+    for (let i = 0; i < n; i++) {
+      let env: number
+      if (t < end) {
+        if (t % burst === 0) be = 1
+        env = be
+        be *= bDec
+      } else {
+        env = tail * 0.8
+        tail *= tDec
+      }
+      t++
+      D[i] = (N[i] * 2.2 + N2[i] * hi) * env * amp
+    }
+    st[0] = be
+    st[2] = tail
+    this.t = t
+    if (tail < 0.0004) this.active = false
+  }
+}
+
+class Rim extends DV {
+  // st: 0 p1, 1 p2, 2 i1, 3 i2, 4 amp, 5 amp decay, 6 click, 7 click decay, 8 hi, 9 lo
+  trig(vel: number, tr: number, decay: number, tone: number, c: number) {
+    const sr = this.sr
+    const st = this.st
+    st[0] = st[1] = 0
+    st[2] = ([1667, 1800, 820][c] * tr) / sr
+    st[3] = ([455, 520, 410][c] * tr) / sr
+    st[4] = vel
+    st[5] = dec(0.006 + decay * 0.035, sr)
+    st[6] = vel * 0.5
+    st[7] = dec(0.0008, sr)
+    st[8] = 0.4 + tone * 0.8
+    st[9] = 1.1 - tone * 0.6
+    this.active = true
+  }
+  run(n: number) {
+    const st = this.st
+    noise(N, n)
+    let p1 = st[0], p2 = st[1], amp = st[4], click = st[6]
+    const i1 = st[2], i2 = st[3], aDec = st[5], cDec = st[7], hi = st[8], lo = st[9]
+    for (let i = 0; i < n; i++) {
+      p1 += i1
+      if (p1 >= 1) p1 -= 1
+      p2 += i2
+      if (p2 >= 1) p2 -= 1
+      let x = ((Math.sin(TAU * p1) * hi + Math.sin(TAU * p2) * lo) * amp + click * N[i]) * 1.8
+      amp *= aDec
+      click *= cDec
+      x = x < -3 ? -1 : x > 3 ? 1 : (x * (27 + x * x)) / (27 + 9 * x * x)
+      D[i] = x * 0.8
+    }
+    st[0] = p1
+    st[1] = p2
+    st[4] = amp
+    st[6] = click
+    if (amp < 0.0004) this.active = false
+  }
+}
+
+/** Six detuned squares (the classic metallic cluster) plus noise, high-passed. Used for hats and cymbal. */
+class Metal extends DV {
+  // st: 0 amp, 1 amp decay, 2 metal mix, 3 noise mix, 4 burst, 5 burst decay
+  ph = new Float64Array(6)
+  inc = new Float64Array(6)
+  f = new SVF()
+  open: boolean
+  cym: boolean
+  constructor(sr: number, open: boolean, cym = false) {
+    super(sr)
+    this.open = open
+    this.cym = cym
+  }
+  trig(vel: number, tr: number, decay: number, tone: number, c: number) {
+    const sr = this.sr
+    const st = this.st
+    const k = tr * [1, 1.12, 0.92][c] * (this.cym ? 0.82 : 1)
+    for (let i = 0; i < 6; i++) this.inc[i] = Math.min(0.45, (METAL[i] * k * (this.cym && i % 2 ? 1.5 : 1)) / sr)
+    st[2] = [1, 0.5, 0.25][c] / 6
+    st[3] = [0.15, 0.7, 0.9][c]
+    this.f.set((this.cym ? 3500 : 6000) + tone * 4500, 0.9, sr)
+    st[0] = vel
+    const t = this.cym ? 0.25 + decay * 1.1 : this.open ? 0.12 + decay * 0.9 : 0.015 + decay * 0.11
+    st[1] = dec(t * [1, 0.8, 0.6][c], sr)
+    st[4] = this.cym ? vel * 0.6 : 0
+    st[5] = dec(0.03, sr)
+    this.active = true
+  }
+  choke() {
+    if (this.active) this.st[1] = dec(0.004, this.sr)
+  }
+  run(n: number) {
+    const st = this.st
+    const ph = this.ph
+    const inc = this.inc
+    const mm = st[2], nm = st[3]
+    noise(N, n)
+    for (let i = 0; i < n; i++) N[i] *= nm
+    for (let k = 0; k < 6; k++) {
+      let p = ph[k]
+      const d = inc[k]
+      for (let i = 0; i < n; i++) {
+        p += d
+        if (p >= 1) p -= 1
+        N[i] += p < 0.5 ? mm : -mm
+      }
+      ph[k] = p
+    }
+    this.f.run(N, 0, n, 2)
+    let amp = st[0], burst = st[4]
+    const aDec = st[1], bDec = st[5]
+    for (let i = 0; i < n; i++) {
+      D[i] = N[i] * (amp + burst) * 0.9
+      amp *= aDec
+      burst *= bDec
+    }
+    st[0] = amp
+    st[4] = burst
+    if (amp < 0.0003) this.active = false
+  }
+}
+
+class Tom extends DV {
+  // st: 0 phase, 1 base inc, 2 sweep inc, 3 sweep decay, 4 amp, 5 amp decay, 6 noise, 7 noise decay
+  base: number
+  constructor(sr: number, base: number) {
+    super(sr)
+    this.base = base
+  }
+  trig(vel: number, tr: number, decay: number, tone: number, c: number) {
+    const sr = this.sr
+    const st = this.st
+    const f0 = this.base * tr * [1, 1.1, 1.25][c]
+    st[0] = 0
+    st[1] = f0 / sr
+    st[2] = (f0 * (0.4 + tone * 1.2)) / sr
+    st[3] = dec(0.05, sr)
+    st[4] = vel
+    st[5] = dec(0.12 + decay * [0.7, 0.45, 0.3][c], sr)
+    st[6] = vel * [0.04, 0.2, 0.1][c]
+    st[7] = dec(0.02, sr)
+    this.active = true
+  }
+  run(n: number) {
+    const st = this.st
+    noise(N, n)
+    let ph = st[0], sweep = st[2], amp = st[4], nz = st[6]
+    const inc = st[1], sDec = st[3], aDec = st[5], nDec = st[7]
+    for (let i = 0; i < n; i++) {
+      ph += inc + sweep
+      sweep *= sDec
+      if (ph >= 1) ph -= 1
+      D[i] = Math.sin(TAU * ph) * amp + N[i] * nz
+      amp *= aDec
+      nz *= nDec
+    }
+    st[0] = ph
+    st[2] = sweep
+    st[4] = amp
+    st[6] = nz
+    if (amp < 0.0004) this.active = false
+  }
+}
+
+class Bell extends DV {
+  // st: 0 p1, 1 p2, 2 i1, 3 i2, 4 fast, 5 fast decay, 6 slow, 7 slow decay
+  f = new SVF()
+  trig(vel: number, tr: number, decay: number, tone: number, c: number) {
+    const sr = this.sr
+    const st = this.st
+    st[2] = ([540, 560, 587][c] * tr) / sr
+    st[3] = ([800, 845, 845][c] * tr) / sr
+    this.f.set(1100 * tr * (0.7 + tone * 0.9), 1.8, sr)
+    st[4] = vel * 0.6
+    st[6] = vel * 0.4
+    st[5] = dec(0.012, sr)
+    st[7] = dec(0.05 + decay * 0.4, sr)
+    this.active = true
+  }
+  run(n: number) {
+    const st = this.st
+    let p1 = st[0], p2 = st[1]
+    const i1 = st[2], i2 = st[3]
+    for (let i = 0; i < n; i++) {
+      p1 += i1
+      if (p1 >= 1) p1 -= 1
+      p2 += i2
+      if (p2 >= 1) p2 -= 1
+      const raw = (p1 < 0.5 ? 0.5 : -0.5) + (p2 < 0.5 ? 0.5 : -0.5)
+      N[i] = raw
+      N2[i] = raw
+    }
+    st[0] = p1
+    st[1] = p2
+    this.f.run(N, 0, n, 1)
+    let fast = st[4], slow = st[6]
+    const fDec = st[5], sDec = st[7]
+    for (let i = 0; i < n; i++) {
+      D[i] = (N[i] * 1.3 + N2[i] * 0.15) * (fast + slow)
+      fast *= fDec
+      slow *= sDec
+    }
+    st[4] = fast
+    st[6] = slow
+    if (slow < 0.0004) this.active = false
+  }
+}
+
+class Shaker extends DV {
+  // st: 0 amp, 1 amp decay, 2 jingle level, 3 jingle phase, 4 jingle inc
+  t = 0
+  att = 1
+  f = new SVF()
+  b = new SVF()
+  trig(vel: number, tr: number, decay: number, tone: number, c: number) {
+    const sr = this.sr
+    const st = this.st
+    const fc = (4500 + tone * 5000) * tr
+    this.f.set(fc, 1.2, sr)
+    this.b.set(fc, 1.2, sr)
+    this.att = Math.max(1, Math.round([0.004, 0.008, 0.002][c] * sr))
+    st[0] = vel
+    st[1] = dec(0.02 + decay * 0.14, sr)
+    st[2] = c === 2 ? 0.35 : 0
+    st[4] = (7300 * tr) / sr
+    this.t = 0
+    this.active = true
+  }
+  run(n: number) {
+    const st = this.st
+    noise(N, n)
+    const jing = st[2]
+    if (jing > 0) {
+      let p = st[3]
+      const d = st[4]
+      for (let i = 0; i < n; i++) {
+        p += d
+        if (p >= 1) p -= 1
+        N[i] += p < 0.5 ? jing : -jing
+      }
+      st[3] = p
+    }
+    for (let i = 0; i < n; i++) N2[i] = N[i]
+    this.f.run(N, 0, n, 2)
+    this.b.run(N2, 0, n, 1)
+    let amp = st[0], t = this.t
+    const aDec = st[1], att = this.att
+    for (let i = 0; i < n; i++) {
+      let env = amp
+      if (t < att) env *= t / att
+      else amp *= aDec
+      t++
+      D[i] = (N[i] + N2[i]) * 0.6 * env
+    }
+    st[0] = amp
+    this.t = t
+    if (amp < 0.0004) this.active = false
+  }
+}
+
+const NOTE_MAP: Record<number, number> = { 35: 0, 40: 1, 44: 4, 43: 6, 47: 7, 50: 8, 51: 10, 57: 10, 54: 11, 69: 11, 82: 11 }
+DRUM_NOTES.forEach((n, i) => (NOTE_MAP[n] = i))
+
+class Drums extends Base implements PluginDSP {
+  private voices: DV[]
+  private gl = new Float64Array(12)
+  private gr = new Float64Array(12)
+  constructor(sr: number) {
+    super(params)
+    this.voices = [
+      new Kick(sr), new Snare(sr), new Clap(sr), new Rim(sr),
+      new Metal(sr, false), new Metal(sr, true),
+      new Tom(sr, 82), new Tom(sr, 122), new Tom(sr, 172),
+      new Bell(sr), new Metal(sr, true, true), new Shaker(sr),
+    ]
+  }
+  noteOn(note: number, vel: number) {
+    const i = NOTE_MAP[note]
+    if (i === undefined) return
+    const id = DRUM_IDS[i]
+    const p = this.p
+    const v = vel / 127
+    const lvl = p[id + '_lvl']
+    const pan = ((p[id + '_pan'] + 1) * Math.PI) / 4
+    this.gl[i] = Math.cos(pan) * Math.SQRT2 * lvl * lvl
+    this.gr[i] = Math.sin(pan) * Math.SQRT2 * lvl * lvl
+    if (i === 4) this.voices[5].choke()
+    this.voices[i].trig(v * v * 0.6 + v * 0.4, Math.pow(2, p[id + '_tune'] / 12), p[id + '_decay'], p[id + '_tone'], Math.round(p.char))
+  }
+  noteOff() {}
+  allOff() {
+    for (const v of this.voices) v.active = false
+  }
+  process(L: Float32Array, R: Float32Array, from: number, to: number) {
+    const n = to - from
+    let any = false
+    for (let k = 0; k < 12; k++) {
+      const v = this.voices[k]
+      if (!v.active) continue
+      any = true
+      v.run(n)
+      const gl = this.gl[k]
+      const gr = this.gr[k]
+      for (let i = 0; i < n; i++) {
+        const x = D[i]
+        L[from + i] += x * gl
+        R[from + i] += x * gr
+      }
+    }
+    if (!any) return
+    const p = this.p
+    const vg = p.vol * p.vol * 0.9
+    if (p.drive > 0) {
+      const dg = 1 + p.drive * 5
+      const post = vg / Math.sqrt(dg)
+      for (let i = from; i < to; i++) {
+        let x = L[i] * dg
+        x = x < -3 ? -1 : x > 3 ? 1 : (x * (27 + x * x)) / (27 + 9 * x * x)
+        L[i] = x * post
+        x = R[i] * dg
+        x = x < -3 ? -1 : x > 3 ? 1 : (x * (27 + x * x)) / (27 + 9 * x * x)
+        R[i] = x * post
+      }
+    } else {
+      for (let i = from; i < to; i++) {
+        L[i] *= vg
+        R[i] *= vg
+      }
+    }
+  }
+}
+
+const kit = (name: string, o: Record<string, number>): Preset => ({ name, cat: 'Kit', params: o })
+
+const presets: Preset[] = [
+  kit('Deep Analog Kit', { char: 0, kick_decay: 0.55, kick_tone: 0.4, snare_tone: 0.5, snare_decay: 0.45, chat_decay: 0.3, ohat_decay: 0.5, clap_decay: 0.45, bell_lvl: 0.6, cym_lvl: 0.55, shk_lvl: 0.6, ltom_pan: -0.35, htom_pan: 0.35, chat_pan: 0.15, ohat_pan: 0.15 }),
+  kit('Club Punch Kit', { char: 1, kick_decay: 0.45, kick_tone: 0.7, snare_tone: 0.65, snare_decay: 0.45, chat_decay: 0.25, chat_tone: 0.6, ohat_decay: 0.45, clap_decay: 0.35, clap_tone: 0.6, cym_lvl: 0.5, shk_lvl: 0.55, bell_lvl: 0.55, ltom_pan: -0.35, htom_pan: 0.35, chat_pan: 0.12, ohat_pan: 0.12 }),
+  kit('Vintage Rhythm Box', { char: 2, kick_decay: 0.3, kick_tone: 0.35, snare_tone: 0.45, snare_decay: 0.3, chat_decay: 0.3, chat_tone: 0.35, ohat_decay: 0.35, clap_decay: 0.3, rim_tone: 0.4, bell_lvl: 0.55, cym_lvl: 0.45, cym_decay: 0.35, shk_lvl: 0.7, drive: 0.12 }),
+  kit('Long Boom Kit', { char: 0, kick_tune: -3, kick_decay: 0.9, kick_tone: 0.3, snare_tune: -2, snare_decay: 0.6, chat_decay: 0.2, ohat_decay: 0.7, clap_decay: 0.65, cym_lvl: 0.5, shk_lvl: 0.5 }),
+  kit('Tight Dance Kit', { char: 1, kick_tune: 1, kick_decay: 0.25, kick_tone: 0.85, snare_tune: 2, snare_decay: 0.3, snare_tone: 0.75, chat_decay: 0.12, chat_tone: 0.75, ohat_decay: 0.3, clap_decay: 0.25, drive: 0.2, cym_lvl: 0.45 }),
+  kit('Dusty Lo-Fi Kit', { char: 2, kick_tune: -2, kick_decay: 0.45, snare_tune: -3, snare_decay: 0.4, snare_tone: 0.35, chat_tune: -4, chat_tone: 0.2, ohat_tune: -4, ohat_tone: 0.2, drive: 0.4, vol: 0.72, cym_lvl: 0.4, shk_lvl: 0.6 }),
+]
+
+export const drums: PluginDef = {
+  id: 'drums',
+  name: 'Drum Machine',
+  kind: 'inst',
+  cat: 'Drums',
+  desc: 'Twelve synthesized drum voices in three characters: deep analog, punchy, vintage rhythm box.',
+  params,
+  presets,
+  create: (sr) => new Drums(sr),
+}

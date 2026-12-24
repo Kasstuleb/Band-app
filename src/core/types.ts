@@ -1,0 +1,144 @@
+/** The project data model. Everything here is plain JSON. Time is in beats (quarter notes) unless noted. */
+
+export type ID = string
+
+export interface Note {
+  id: ID
+  /** start, relative to the clip start */
+  start: number
+  len: number
+  pitch: number
+  /** 1..127 */
+  vel: number
+}
+
+interface ClipBase {
+  id: ID
+  name: string
+  /** position on the timeline in beats (ignored for launcher slots) */
+  start: number
+}
+
+export interface MidiClip extends ClipBase {
+  kind: 'midi'
+  /** length in beats */
+  len: number
+  notes: Note[]
+  /** when > 0 the first `loop` beats repeat until `len` */
+  loop: number
+}
+
+export interface PatternClip extends ClipBase {
+  kind: 'pattern'
+  len: number
+  /** indices into track.patterns, played in order and repeated */
+  chain: number[]
+}
+
+export interface AudioClip extends ClipBase {
+  kind: 'audio'
+  audioId: ID
+  /** played length in seconds */
+  len: number
+  /** start offset into the audio file, seconds */
+  offset: number
+  /** linear gain */
+  gain: number
+  fadeIn: number
+  fadeOut: number
+  /** when > 0 the first `loop` seconds (from offset) repeat until `len` */
+  loop: number
+}
+
+export type Clip = MidiClip | PatternClip | AudioClip
+
+/** A drum pattern: lanes[voice][step] = velocity (0 = off). One step is a 16th note. */
+export interface Pattern {
+  id: ID
+  name: string
+  steps: number
+  lanes: number[][]
+}
+
+export interface PluginState {
+  id: ID
+  type: string
+  params: Record<string, number>
+  bypass: boolean
+  /** name of the preset last loaded (display only) */
+  preset: string
+  /** advanced view open */
+  adv: boolean
+  /** non-numeric state, e.g. sampler zones */
+  data?: unknown
+}
+
+export interface Send {
+  bus: ID
+  level: number
+}
+
+export interface AutoPoint {
+  /** beats */
+  t: number
+  /** normalized 0..1 */
+  v: number
+}
+
+export interface AutoLane {
+  id: ID
+  /** 'mix:vol' | 'mix:pan' | `${pluginId}:${paramId}` */
+  target: string
+  points: AutoPoint[]
+  on: boolean
+}
+
+export interface Track {
+  id: ID
+  name: string
+  kind: 'inst' | 'audio' | 'bus'
+  color: string
+  inst: PluginState | null
+  fx: PluginState[]
+  clips: Clip[]
+  patterns: Pattern[]
+  /** 0..1 swing for pattern clips */
+  swing: number
+  /** linear gain, 1 = 0 dB */
+  vol: number
+  /** -1..1 */
+  pan: number
+  mute: boolean
+  solo: boolean
+  arm: boolean
+  monitor: boolean
+  /** 0 = inputs 1+2 summed, 1 = input 1, 2 = input 2, 3 = stereo */
+  input: number
+  sends: Send[]
+  /** bus id, or null for master */
+  out: ID | null
+  auto: AutoLane[]
+  /** clip-launcher slots */
+  slots: (Clip | null)[]
+}
+
+export interface Project {
+  id: ID
+  name: string
+  v: number
+  bpm: number
+  sigNum: number
+  sigDen: number
+  loop: { on: boolean; start: number; end: number }
+  metro: boolean
+  countIn: boolean
+  tracks: Track[]
+  master: { vol: number; fx: PluginState[]; limiter: boolean }
+  scenes: number
+  /** MIDI learn map: "cc74" -> "trackId|pluginId|paramId" (pluginId 'mix' for vol/pan) */
+  midiMap: Record<string, string>
+  created: number
+  modified: number
+}
+
+export const PROJECT_VERSION = 1

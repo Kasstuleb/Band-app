@@ -1,0 +1,549 @@
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { host, PEAK_BUCKET } from '../audio/host'
+import { findClip, setClipBeats, timelineBeats } from '../core/ops'
+import { barBeats, clipBeats, faderToGain, gainToFader, secToBeats, snapTo } from '../core/time'
+import type { AudioClip, Clip, Track } from '../core/types'
+import { getPlugin } from '../engine/registry'
+import { store, useProject } from '../state/store'
+import { ui, useUI } from '../state/ui'
+import { addRegion, deleteSelectedClip, duplicateSelectedClip, selectClip, selectTrack, splitSelectedClip } from './actions'
+import { AutoLaneView } from './Automation'
+import { Fader, IconBtn, Meter, useDoubleTap, useFrame } from './controls'
+
+/** Width of the track header column. */
+function headWidth() {
+  return window.innerWidth < 720 ? 150 : 248
+}
+function useHeadW(): number {
+  const [w, setW] = useState(headWidth)
+  useEffect(() => {
+    const f = () => setW(headWidth())
+    window.addEventListener('resize', f)
+    return () => window.removeEventListener('resize', f)
+  }, [])
+  return w
+}
+const ROW_H = 78
+const AUTO_H = 64
+
+const SNAPS: [string, number][] = [
+  ['Off', 0],
+  ['Bar', -1],
+  ['1/4', 1],
+  ['1/8', 0.5],
+  ['1/16', 0.25],
+  ['1/32', 0.125],
+  ['1/8 triplet', 1 / 3],
+  ['1/16 triplet', 1 / 6],
+]
+
+/** The snap grid in beats (the "Bar" option follows the time signature). */
+export function snapBeats(): number {
+  const s = ui.state.snap
+  return s < 0 ? barBeats(store.project) : s
+}
+
+export function Arrange() {
+  const tracks = useProject((p) => p.tracks)
+  const bpm = useProject((p) => p.bpm)
+  const sigNum = useProject((p) => p.sigNum)
+  const sigDen = useProject((p) => p.sigDen)
+  const zoom = useUI((s) => s.zoom)
+  const selTrack = useUI((s) => s.selTrack)
+  const selClip = useUI((s) => s.selClip)
+  const autoLane = useUI((s) => s.autoLane)
+  const recording = useUI((s) => s.recording)
+  const HEAD_W = useHeadW()
+  const scroll = useRef<HTMLDivElement>(null)
+  const playhead = useRef<HTMLDivElement>(null)
+  const bar = (sigNum * 4) / sigDen
+  const total = useMemo(() => timelineBeats(store.project), [tracks, bpm, bar])
+
+  useFrame(() => {
+    const b = host.now()
+    const el = playhead.current
+    if (el) el.style.transform = `translateX(${(b * zoom).toFixed(1)}px)`
+    const sc = scroll.current
+    if (sc && host.playing) {
+      const x = b * zoom
+      const view = sc.clientWidth - HEAD_W
+      if (x < sc.scrollLeft || x > sc.scrollLeft + view - 24) sc.scrollLeft = Math.max(0, x - 40)
+    }
+  })
+
+  const onWheel = (e: React.WheelEvent) => {
+    if (!e.ctrlKey && !e.metaKey) return
+    ui.set({ zoom: Math.min(160, Math.max(6, zoom * (e.deltaY < 0 ? 1.12 : 0.89))) })
+  }
+
+  const bg: CSSProperties = {
+    backgroundImage: `linear-gradient(90deg, var(--line-strong) 1px, transparent 1px), linear-gradient(90deg, var(--line-soft) 1px, transparent 1px)`,
+    backgroundSize: `${bar * zoom}px 100%, ${(zoom >= 14 ? 4 / sigDen : bar) * zoom}px 100%`,
+  }
+
+  return (
+    <div className="arr">
+      <ArrToolbar />
+      <div className="arr-scroll" ref={scroll} onWheel={onWheel}>
+        <div className="arr-grid" style={{ width: HEAD_W + total * zoom, '--head': HEAD_W + 'px' } as CSSProperties}>
+          <div className="arr-row ruler-row">
+            <div className="arr-corner">
+              <button type="button" className="btn small" onClick={() => ui.set({ dialog: 'addTrack' })}>
+                + Add track
+              </button>
+            </div>
+            <Ruler total={total} zoom={zoom} bar={bar} />
+          </div>
+          {tracks.map((t, i) => (
+            <TrackRow key={t.id} track={t} index={i} zoom={zoom} bpm={bpm} selected={t.id === selTrack} selClip={selClip} bg={bg} lane={autoLane[t.id]} recording={recording} />
+          ))}
+          {tracks.length === 0 ? (
+            <div className="arr-empty">
+              <p>No tracks yet.</p>
+              <button type="button" className="btn primary" onClick={() => ui.set({ dialog: 'addTrack' })}>
+                Add a track
+              </button>
+            </div>
+          ) : null}
+          <div className="playhead" ref={playhead} style={{ left: HEAD_W }} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ArrToolbar() {
+  const selClip = useUI((s) => s.selClip)
+  const selTrack = useUI((s) => s.selTrack)
+  const snap = useUI((s) => s.snap)
+  const zoom = useUI((s) => s.zoom)
+  const clip = useProject((p) => findClip(p, selClip)?.clip ?? null)
+  const track = useProject((p) => p.tracks.find((t) => t.id === selTrack))
+  return (
+    <div className="toolbar">
+      <button type="button" className="btn small" disabled={!track || track.kind !== 'inst'} onClick={() => track && addRegion(track.id)} title="Add an empty region at the playhead">
+        + Region
+      </button>
+      <span className="toolbar-sep" />
+      {clip ? (
+        <>
+          <input
+            className="clip-name-input"
+            aria-label="Region name"
+            value={clip.name}
+            onChange={(e) =>
+              store.update(
+                (p) => {
+                  const f = findClip(p, clip.id)
+                  if (f) f.clip.name = e.target.value
+                },
+                { key: 'clip-name' },
+              )
+            }
+          />
+          <IconBtn icon="split" label="Split at playhead" onClick={splitSelectedClip} />
+          <IconBtn icon="copy" label="Duplicate" onClick={duplicateSelectedClip} />
+          {clip.kind !== 'pattern' ? (
+            <IconBtn
+              icon="loop"
+              label="Loop region"
+              on={clip.loop > 0}
+              onClick={() =>
+                store.update((p) => {
+                  const f = findClip(p, clip.id)
+                  if (f && f.clip.kind !== 'pattern') f.clip.loop = f.clip.loop > 0 ? 0 : f.clip.len
+                })
+              }
+            />
+          ) : null}
+          <IconBtn icon="trash" label="Delete region" onClick={deleteSelectedClip} />
+        </>
+      ) : (
+        <span className="hint">Double-tap an empty spot on a track to make a region. Drag in the ruler to loop.</span>
+      )}
+      <span className="grow" />
+      <label className="field">
+        <span>Snap</span>
+        <select value={snap} onChange={(e) => ui.set({ snap: Number(e.target.value) })}>
+          {SNAPS.map(([l, v]) => (
+            <option key={l} value={v}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </label>
+      <IconBtn icon="minus" label="Zoom out" onClick={() => ui.set({ zoom: Math.max(6, zoom / 1.3) })} />
+      <IconBtn icon="plus" label="Zoom in" onClick={() => ui.set({ zoom: Math.min(160, zoom * 1.3) })} />
+    </div>
+  )
+}
+
+function Ruler({ total, zoom, bar }: { total: number; zoom: number; bar: number }) {
+  const loop = useProject((p) => p.loop)
+  const drag = useRef<{ x0: number; b0: number; moved: boolean } | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
+  const beatAt = (clientX: number) => {
+    const r = ref.current!.getBoundingClientRect()
+    return Math.max(0, (clientX - r.left) / zoom)
+  }
+  const bars = Math.ceil(total / bar)
+  const every = Math.max(1, Math.ceil(44 / (bar * zoom)))
+  const marks = []
+  for (let b = 0; b < bars; b += every) {
+    marks.push(
+      <span key={b} className="ruler-mark" style={{ left: b * bar * zoom }}>
+        {b + 1}
+      </span>,
+    )
+  }
+  return (
+    <div
+      className="ruler"
+      ref={ref}
+      style={{ width: total * zoom, backgroundSize: `${bar * zoom}px 100%` }}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag.current = { x0: e.clientX, b0: beatAt(e.clientX), moved: false }
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current
+        if (!d) return
+        if (!d.moved && Math.abs(e.clientX - d.x0) < 6) return
+        d.moved = true
+        const g = snapBeats() || 0.25
+        const a = snapTo(d.b0, g)
+        const b = snapTo(beatAt(e.clientX), g)
+        if (a === b) return
+        store.update((p) => void (p.loop = { on: true, start: Math.min(a, b), end: Math.max(a, b) }), { key: 'loop-drag' })
+      }}
+      onPointerUp={(e) => {
+        const d = drag.current
+        drag.current = null
+        store.commit()
+        if (d && !d.moved) host.seek(snapTo(beatAt(e.clientX), snapBeats()))
+      }}
+    >
+      {marks}
+      <div className={`loop-band ${loop.on ? 'on' : ''}`} style={{ left: loop.start * zoom, width: Math.max(0, (loop.end - loop.start) * zoom) }} />
+    </div>
+  )
+}
+
+interface RowProps {
+  track: Track
+  index: number
+  zoom: number
+  bpm: number
+  selected: boolean
+  selClip: string | null
+  bg: CSSProperties
+  lane: string | undefined
+  recording: boolean
+}
+
+const TrackRow = memo(function TrackRow({ track, index, zoom, bpm, selected, selClip, bg, lane, recording }: RowProps) {
+  const [renaming, setRenaming] = useState(false)
+  const set = (fn: (t: Track) => void, key?: string, undo = true) =>
+    store.update(
+      (p) => {
+        const t = p.tracks.find((x) => x.id === track.id)
+        if (t) fn(t)
+      },
+      { key, undo },
+    )
+  const laneRef = useRef<HTMLDivElement>(null)
+  const dbl = useDoubleTap((e) => {
+    if (e.target !== laneRef.current) return
+    const r = laneRef.current!.getBoundingClientRect()
+    addRegion(track.id, (e.clientX - r.left) / zoom)
+  })
+  const def = track.inst ? getPlugin(track.inst.type) : null
+  const sub = track.kind === 'audio' ? 'Audio' : track.kind === 'bus' ? 'Bus' : (track.inst?.preset || def?.name || '')
+  const autoLane = lane ? track.auto.find((a) => a.id === lane) : undefined
+  return (
+    <div className={`arr-row ${selected ? 'sel' : ''}`} style={{ '--c': track.color, height: ROW_H + (autoLane ? AUTO_H : 0) } as CSSProperties}>
+      <div className="track-head" onPointerDown={() => selectTrack(track.id)}>
+        <div className="track-strip" />
+        <div className="track-title">
+          {renaming ? (
+            <input
+              autoFocus
+              className="rename"
+              defaultValue={track.name}
+              onBlur={(e) => {
+                const v = e.target.value.trim()
+                if (v) set((t) => void (t.name = v))
+                setRenaming(false)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === 'Escape') (e.target as HTMLInputElement).blur()
+              }}
+            />
+          ) : (
+            <button type="button" className="track-name" onDoubleClick={() => setRenaming(true)} title="Double-click to rename">
+              {track.name}
+            </button>
+          )}
+          <button type="button" className="track-sub" onClick={() => ui.set({ panel: track.kind === 'bus' ? 'fx' : 'sound' })}>
+            {sub}
+          </button>
+        </div>
+        <div className="track-ctl">
+          <button type="button" className={`tbtn mute ${track.mute ? 'on' : ''}`} aria-pressed={track.mute} aria-label={`Mute ${track.name}`} title="Mute" onClick={() => set((t) => void (t.mute = !t.mute))}>
+            M
+          </button>
+          <button type="button" className={`tbtn solo ${track.solo ? 'on' : ''}`} aria-pressed={track.solo} aria-label={`Solo ${track.name}`} title="Solo" onClick={() => set((t) => void (t.solo = !t.solo))}>
+            S
+          </button>
+          {track.kind !== 'bus' ? (
+            <button
+              type="button"
+              className={`tbtn arm ${track.arm ? 'on' : ''}`}
+              aria-pressed={track.arm}
+              aria-label={`Record-enable ${track.name}`}
+              title="Record-enable"
+              onClick={() => {
+                if (!track.arm && track.kind === 'audio') void host.enableInput()
+                set((t) => void (t.arm = !t.arm), undefined, false)
+              }}
+            >
+              <span className="dot" />
+            </button>
+          ) : null}
+          <div className="track-vol">
+            <Fader horizontal label={`${track.name} volume`} value={gainToFader(track.vol)} onChange={(v) => set((t) => void (t.vol = faderToGain(v)), 'vol:' + track.id)} onEnd={() => store.commit()} />
+            <Meter index={index + 1} horizontal />
+          </div>
+        </div>
+      </div>
+      <div className="lane-wrap">
+        <div className="lane" ref={laneRef} data-lane={track.id} style={{ ...bg, height: ROW_H }} onPointerDown={() => selectTrack(track.id)} onPointerUp={dbl}>
+          {track.clips.map((c) => (
+            <ClipView key={c.id} clip={c} track={track} zoom={zoom} bpm={bpm} selected={c.id === selClip} />
+          ))}
+          {recording && track.arm ? <RecOverlay track={track} zoom={zoom} bpm={bpm} /> : null}
+        </div>
+        {autoLane ? <AutoLaneView track={track} lane={autoLane} zoom={zoom} height={AUTO_H} /> : null}
+      </div>
+    </div>
+  )
+})
+
+/** Shows the take being recorded: a growing band, with a live waveform for audio. */
+function RecOverlay({ track, zoom, bpm }: { track: Track; zoom: number; bpm: number }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const cv = useRef<HTMLCanvasElement>(null)
+  useFrame(() => {
+    const el = ref.current
+    if (!el) return
+    const now = host.now()
+    const start = host.recStart
+    const w = Math.max(0, (now - start) * zoom)
+    el.style.left = start * zoom + 'px'
+    el.style.width = w + 'px'
+    el.style.display = now >= start ? 'block' : 'none'
+    const c = cv.current
+    const rec = host.recAudio.get(track.id)
+    if (!c || !rec || !host.ctx) return
+    const cw = Math.min(2000, Math.max(1, Math.round(w)))
+    if (c.width !== cw) c.width = cw
+    const g = c.getContext('2d')!
+    g.clearRect(0, 0, cw, c.height)
+    g.fillStyle = '#fff'
+    const pxPerBucket = (secToBeats(PEAK_BUCKET / host.ctx.sampleRate, bpm) * zoom * cw) / Math.max(1, w)
+    const mid = c.height / 2
+    for (let i = 0; i < rec.peaks.length; i += 2) {
+      const x = (i / 2) * pxPerBucket
+      g.fillRect(x, mid - rec.peaks[i + 1] * mid, Math.max(1, pxPerBucket), Math.max(1, (rec.peaks[i + 1] - rec.peaks[i]) * mid))
+    }
+  })
+  return (
+    <div className="rec-overlay" ref={ref}>
+      <canvas ref={cv} height={ROW_H - 8} />
+    </div>
+  )
+}
+
+function laneAt(x: number, y: number): string | null {
+  for (const el of document.elementsFromPoint(x, y)) {
+    const id = (el as HTMLElement).dataset?.lane
+    if (id) return id
+  }
+  return null
+}
+
+function compatible(clip: Clip, t: Track): boolean {
+  if (clip.kind === 'audio') return t.kind === 'audio'
+  if (clip.kind === 'pattern') return t.kind === 'inst' && t.patterns.length > 0
+  return t.kind === 'inst'
+}
+
+const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { clip: Clip; track: Track; zoom: number; bpm: number; selected: boolean }) {
+  const len = clipBeats(clip, bpm)
+  const drag = useRef<{ x0: number; y0: number; start: number; len: number; offset: number; mode: 'move' | 'r' | 'l'; moved: boolean } | null>(null)
+  const dbl = useDoubleTap(() => ui.set({ panel: 'editor' }))
+  const width = Math.max(8, len * zoom)
+  return (
+    <div
+      className={`clip ${clip.kind} ${selected ? 'sel' : ''}`}
+      style={{ left: clip.start * zoom, width }}
+      onPointerDown={(e) => {
+        e.stopPropagation()
+        selectClip(clip.id, track.id)
+        e.currentTarget.setPointerCapture(e.pointerId)
+        const h = (e.target as HTMLElement).dataset.h
+        drag.current = { x0: e.clientX, y0: e.clientY, start: clip.start, len, offset: clip.kind === 'audio' ? clip.offset : 0, mode: h === 'r' ? 'r' : h === 'l' ? 'l' : 'move', moved: false }
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current
+        if (!d) return
+        if (!d.moved && Math.abs(e.clientX - d.x0) < 5 && Math.abs(e.clientY - d.y0) < 12) return
+        d.moved = true
+        const g = snapBeats()
+        const db = (e.clientX - d.x0) / zoom
+        const target = d.mode === 'move' ? laneAt(e.clientX, e.clientY) : null
+        store.update(
+          (p) => {
+            const f = findClip(p, clip.id)
+            if (!f) return
+            const c = f.clip
+            if (d.mode === 'move') {
+              c.start = Math.max(0, snapTo(d.start + db, g))
+              if (target && target !== f.track.id) {
+                const to = p.tracks.find((t) => t.id === target)
+                if (to && compatible(c, to)) {
+                  f.track.clips.splice(f.index, 1)
+                  to.clips.push(c)
+                }
+              }
+            } else if (d.mode === 'r') {
+              let nl = Math.max(g || 0.0625, snapTo(d.start + d.len + db, g) - d.start)
+              if (c.kind === 'audio' && c.loop <= 0) {
+                const buf = host.buffers.get(c.audioId)
+                if (buf) nl = Math.min(nl, secToBeats(buf.duration - c.offset, p.bpm))
+              }
+              setClipBeats(c, nl, p.bpm)
+            } else if (c.kind === 'audio') {
+              // trim the start of an audio region
+              const ns = Math.min(d.start + d.len - 0.05, Math.max(0, snapTo(d.start + db, g)))
+              const secPerBeat = 60 / p.bpm
+              const shift = Math.max(-d.offset, (ns - d.start) * secPerBeat)
+              c.start = d.start + shift / secPerBeat
+              c.offset = d.offset + shift
+              c.len = d.len * secPerBeat - shift
+            }
+          },
+          { key: 'clip-drag:' + clip.id },
+        )
+      }}
+      onPointerUp={(e) => {
+        const moved = drag.current?.moved
+        drag.current = null
+        store.commit()
+        const f = findClip(store.project, clip.id)
+        if (f && f.track.id !== track.id) ui.set({ selTrack: f.track.id })
+        if (!moved) dbl(e)
+      }}
+      onPointerCancel={() => {
+        drag.current = null
+        store.commit()
+      }}
+    >
+      <div className="clip-name">
+        {clip.name}
+        {clip.kind !== 'pattern' && clip.loop > 0 ? ' ↻' : ''}
+      </div>
+      <ClipPreview clip={clip} track={track} width={width} bpm={bpm} />
+      {clip.kind === 'audio' ? <div className="clip-handle l" data-h="l" /> : null}
+      <div className="clip-handle r" data-h="r" />
+    </div>
+  )
+})
+
+/** Small picture of what is inside a region. */
+function ClipPreview({ clip, track, width, bpm }: { clip: Clip; track: Track; width: number; bpm: number }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const [rev, setRev] = useState(0)
+  useEffect(() => (clip.kind === 'audio' ? host.onChange(() => setRev((r) => r + 1)) : undefined), [clip.kind])
+  const w = Math.min(1600, Math.max(4, Math.round(width)))
+  useEffect(() => {
+    const c = ref.current
+    if (!c) return
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    const h = 44
+    c.width = w * dpr
+    c.height = h * dpr
+    const g = c.getContext('2d')!
+    g.scale(dpr, dpr)
+    g.clearRect(0, 0, w, h)
+    g.fillStyle = 'rgba(20,18,24,0.72)'
+    if (clip.kind === 'midi') {
+      if (!clip.notes.length) return
+      let lo = 127
+      let hi = 0
+      for (const n of clip.notes) {
+        if (n.pitch < lo) lo = n.pitch
+        if (n.pitch > hi) hi = n.pitch
+      }
+      const span = Math.max(12, hi - lo + 1)
+      const rh = Math.max(2, Math.min(5, h / span))
+      const loopLen = clip.loop > 0 ? clip.loop : clip.len
+      for (let k = 0; k * loopLen < clip.len; k++) {
+        for (const n of clip.notes) {
+          const s = n.start + k * loopLen
+          if (n.start >= loopLen || s >= clip.len) continue
+          const y = h - 3 - ((n.pitch - lo + 0.5) / span) * (h - 6)
+          g.fillRect((s / clip.len) * w, y - rh / 2, Math.max(2, (Math.min(n.len, clip.len - s) / clip.len) * w - 1), rh)
+        }
+      }
+    } else if (clip.kind === 'pattern') {
+      const chain = clip.chain.length ? clip.chain : [0]
+      let t = 0
+      let k = 0
+      while (t < clip.len && k < 512) {
+        const pat = track.patterns[chain[k % chain.length]]
+        k++
+        if (!pat) break
+        const lanes = pat.lanes.length
+        for (let v = 0; v < lanes; v++) {
+          for (let s = 0; s < pat.steps; s++) {
+            if (pat.lanes[v][s] > 0 && t + s * 0.25 < clip.len) {
+              g.globalAlpha = 0.45 + (pat.lanes[v][s] / 127) * 0.55
+              g.fillRect(((t + s * 0.25) / clip.len) * w, h - 4 - (v / lanes) * (h - 6), Math.max(2, (0.25 / clip.len) * w - 1), 2.5)
+            }
+          }
+        }
+        g.globalAlpha = 1
+        t += pat.steps * 0.25
+      }
+    } else drawWave(g, clip, w, h)
+  }, [clip, track.patterns, w, bpm, rev])
+  return <canvas ref={ref} className="clip-preview" />
+}
+
+function drawWave(g: CanvasRenderingContext2D, clip: AudioClip, w: number, h: number) {
+  const buf = host.buffers.get(clip.audioId)
+  if (!buf) return
+  const data = buf.getChannelData(0)
+  const sr = buf.sampleRate
+  const mid = h / 2
+  const loopS = clip.loop > 0 ? clip.loop : 0
+  const per = (clip.len * sr) / w
+  for (let x = 0; x < w; x++) {
+    let t = (x / w) * clip.len
+    if (loopS > 0) t %= loopS
+    const i0 = Math.floor((clip.offset + t) * sr)
+    const i1 = Math.min(data.length, i0 + Math.max(1, Math.ceil(per)))
+    let lo = 0
+    let hi = 0
+    const step = Math.max(1, Math.floor((i1 - i0) / 32))
+    for (let i = i0; i < i1; i += step) {
+      const v = data[i]
+      if (v < lo) lo = v
+      if (v > hi) hi = v
+    }
+    lo *= clip.gain
+    hi *= clip.gain
+    g.fillRect(x, mid - Math.min(1, hi) * mid, 1, Math.max(1, (Math.min(1, hi) - Math.max(-1, lo)) * mid))
+  }
+}

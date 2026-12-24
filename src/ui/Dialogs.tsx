@@ -1,0 +1,336 @@
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { host } from '../audio/host'
+import { initMidi, midiSupported } from '../audio/midi'
+import { COLORS, migrate, TEMPLATES } from '../core/factory'
+import { uid } from '../core/time'
+import type { Project } from '../core/types'
+import { instruments } from '../engine/registry'
+import { pickFile } from '../state/files'
+import { deleteItem, exportItem, importItems, useLibrary } from '../state/library'
+import { deleteProject, importProject, lastProjectId, listProjects, loadProject, openProject, type ProjectMeta } from '../state/projects'
+import { answerPrompt, askConfirm, ui, useUI } from '../state/ui'
+import { addInstrumentTrack, addPlainTrack } from './actions'
+import { Icon, IconBtn } from './controls'
+
+export function Dialog({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
+  const close = onClose ?? (() => ui.set({ dialog: null }))
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  })
+  return (
+    <div className="overlay" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+      <div className={`dialog ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+        <header>
+          <h2>{title}</h2>
+          <IconBtn icon="close" label="Close" onClick={close} />
+        </header>
+        <div className="dialog-body">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+async function start(build: () => Project | Promise<Project | null>) {
+  try {
+    await host.start()
+  } catch (err) {
+    console.error(err)
+    ui.toast('Audio could not start in this browser')
+  }
+  void initMidi()
+  const p = await build()
+  if (p) openProject(p)
+}
+
+const when = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+function TemplateTiles() {
+  const lib = useLibrary()
+  const mine = lib.filter((i) => i.kind === 'template' && i.project)
+  return (
+    <div className="tiles">
+      {TEMPLATES.map((t, i) => (
+        <button type="button" key={t.id} className="tile" style={{ '--c': COLORS[i % COLORS.length] } as CSSProperties} onClick={() => start(() => t.build())}>
+          <strong>{t.name}</strong>
+          <span>{t.desc}</span>
+        </button>
+      ))}
+      {mine.map((t) => (
+        <div key={t.id} className="tile mine" style={{ '--c': '#a39cae' } as CSSProperties}>
+          <button
+            type="button"
+            className="tile-main"
+            onClick={() =>
+              start(() => {
+                const p = migrate(JSON.parse(JSON.stringify(t.project)) as Project)
+                p.id = uid()
+                p.name = t.name
+                p.created = p.modified = Date.now()
+                return p
+              })
+            }
+          >
+            <strong>{t.name}</strong>
+            <span>Your template</span>
+          </button>
+          <IconBtn icon="export" label={`Export template ${t.name}`} onClick={() => exportItem(t)} />
+          <IconBtn icon="trash" label={`Delete template ${t.name}`} onClick={async () => (await askConfirm(`Delete the template “${t.name}”?`)) && deleteItem(t.id)} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ProjectList({ limit }: { limit?: number }) {
+  const [list, setList] = useState<ProjectMeta[] | null>(null)
+  const refresh = () => listProjects().then(setList, () => setList([]))
+  useEffect(() => void refresh(), [])
+  if (!list) return null
+  if (!list.length) return <p className="hint">Songs you make are saved on this device and listed here.</p>
+  return (
+    <ul className="project-list">
+      {list.slice(0, limit ?? 999).map((m) => (
+        <li key={m.id}>
+          <button type="button" className="project-open" onClick={() => start(() => loadProject(m.id))}>
+            <strong>{m.name || 'Untitled song'}</strong>
+            <span>
+              {m.tracks} track{m.tracks === 1 ? '' : 's'}, {m.bpm} bpm, {when(m.modified)}
+            </span>
+          </button>
+          <IconBtn
+            icon="trash"
+            label={`Delete ${m.name}`}
+            onClick={async () => {
+              if (await askConfirm(`Delete “${m.name}” from this device? This cannot be undone.`)) {
+                await deleteProject(m.id)
+                void refresh()
+              }
+            }}
+          />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const openFile = async () => {
+  const [f] = await pickFile('.band,.zip,application/octet-stream')
+  if (!f) return
+  try {
+    const p = await importProject(f)
+    await start(() => p)
+  } catch (err) {
+    ui.toast(err instanceof Error ? err.message : 'Could not open that file')
+  }
+}
+
+/** First screen. Any choice here is the user gesture that lets audio start. */
+export function Start() {
+  const last = lastProjectId()
+  const pads = useRef(
+    ['x...x...x...x...', '....x.......x...', 'x.x.x.x.x.x.x.xx', '..x...x..x....x.'].map((r) => [...r].map((c) => c === 'x')),
+  ).current
+  return (
+    <div className="start">
+      <div className="start-inner">
+        <div className="start-hero">
+          <h1>Band</h1>
+          <p>Make a song with synths, drum machines and your own recordings. Everything stays on this device, and it works without a connection.</p>
+          <div className="start-pads" aria-hidden="true">
+            {pads.map((row, r) => (
+              <div key={r} className="start-row" style={{ '--c': COLORS[[0, 1, 3, 5][r]] } as CSSProperties}>
+                {row.map((on, s) => (
+                  <i key={s} className={on ? 'on' : ''} style={{ animationDelay: `${s * 0.125}s` }} />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="start-cols">
+          <section>
+            <h2>Start a new song</h2>
+            <TemplateTiles />
+          </section>
+          <section>
+            <h2>Carry on</h2>
+            {last ? (
+              <button type="button" className="btn primary big" onClick={() => start(async () => (await loadProject(last)) ?? TEMPLATES[0].build())}>
+                <Icon n="play" /> Open the last song
+              </button>
+            ) : null}
+            <ProjectList limit={6} />
+            <button type="button" className="btn" onClick={openFile}>
+              <Icon n="import" /> Open a song file…
+            </button>
+          </section>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Settings() {
+  const midi = useUI((s) => s.midiInputs)
+  const [usage, setUsage] = useState('')
+  useEffect(() => {
+    navigator.storage?.estimate?.().then((e) => {
+      if (e.usage !== undefined) setUsage(`${(e.usage / 1e6).toFixed(1)} MB used${e.quota ? ` of about ${(e.quota / 1e9).toFixed(1)} GB` : ''}`)
+    })
+  }, [])
+  const ctx = host.ctx
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone
+  return (
+    <Dialog title="Settings">
+      <dl className="info">
+        <dt>Audio</dt>
+        <dd>{ctx ? `${ctx.sampleRate} Hz, about ${Math.round(((ctx as AudioContext & { outputLatency?: number }).outputLatency || ctx.baseLatency || 0) * 1000)} ms output delay` : 'Not started'}</dd>
+        <dt>MIDI keyboards</dt>
+        <dd>{midiSupported() ? (midi.length ? midi.join(', ') : 'None connected. Plug one in and it will appear here.') : 'This browser has no MIDI support. The on-screen keys and your computer keyboard work everywhere.'}</dd>
+        <dt>Storage</dt>
+        <dd>{usage || 'Songs and recordings are kept on this device.'}</dd>
+        <dt>Installed</dt>
+        <dd>{standalone ? 'Running as an installed app.' : 'Running in the browser. Use “Install” in the address bar (Chrome, Edge) or Share, then “Add to Home Screen” (iPad) or File, then “Add to Dock” (Safari on Mac).'}</dd>
+      </dl>
+      <div className="form-row">
+        <button
+          type="button"
+          className="btn"
+          onClick={async () => {
+            const n = await importItems(await pickFile('.json,application/json', true))
+            ui.toast(n ? `Imported ${n} item${n > 1 ? 's' : ''}` : 'Nothing to import in that file')
+          }}
+        >
+          <Icon n="import" /> Import presets, kits, chains or templates…
+        </button>
+      </div>
+      <p className="hint">Band {__APP_VERSION__}. Open source under the MIT licence. Every sound is synthesized in your browser.</p>
+    </Dialog>
+  )
+}
+
+function Help() {
+  return (
+    <Dialog title="Keys and shortcuts">
+      <dl className="info keys-help">
+        <dt>Space</dt>
+        <dd>Play or stop</dd>
+        <dt>R</dt>
+        <dd>Record</dd>
+        <dt>Enter</dt>
+        <dd>Back to the start (or the loop start)</dd>
+        <dt>M</dt>
+        <dd>Metronome on or off</dd>
+        <dt>A S D F G H J K L</dt>
+        <dd>Play the white keys of the selected instrument. W E T Y U O P are the black keys.</dd>
+        <dt>Z and X</dt>
+        <dd>Octave down and up</dd>
+        <dt>C and V</dt>
+        <dd>Play softer and louder</dd>
+        <dt>Ctrl or ⌘ + Z</dt>
+        <dd>Undo. Add Shift to redo.</dd>
+        <dt>Delete</dt>
+        <dd>Remove the selected notes or region</dd>
+        <dt>Ctrl or ⌘ + D</dt>
+        <dd>Duplicate the selected region</dd>
+        <dt>Ctrl or ⌘ + wheel</dt>
+        <dd>Zoom the timeline or the piano roll</dd>
+        <dt>Knobs</dt>
+        <dd>Drag up or down. Hold Shift for fine steps. Double-click to reset. Press and hold (or right-click) to link a MIDI controller.</dd>
+      </dl>
+    </Dialog>
+  )
+}
+
+function AddTrack() {
+  return (
+    <Dialog title="Add a track">
+      <div className="tiles">
+        {instruments().map((d, i) => (
+          <button type="button" key={d.id} className="tile" style={{ '--c': COLORS[i % COLORS.length] } as CSSProperties} onClick={() => addInstrumentTrack(d.id)}>
+            <strong>{d.name}</strong>
+            <span>{d.desc}</span>
+          </button>
+        ))}
+        <button type="button" className="tile" style={{ '--c': COLORS[6] } as CSSProperties} onClick={() => addPlainTrack('audio')}>
+          <strong>Audio</strong>
+          <span>Record a microphone, guitar or bass, or drop in audio files.</span>
+        </button>
+        <button type="button" className="tile" style={{ '--c': COLORS[7] } as CSSProperties} onClick={() => addPlainTrack('bus')}>
+          <strong>Bus</strong>
+          <span>A shared effect, such as one reverb that several tracks send to.</span>
+        </button>
+      </div>
+    </Dialog>
+  )
+}
+
+function Prompt() {
+  const p = useUI((s) => s.prompt)
+  const [v, setV] = useState('')
+  useEffect(() => setV(p?.value ?? ''), [p])
+  if (!p) return null
+  const text = p.value !== null
+  return (
+    <div className="overlay top" onPointerDown={(e) => e.target === e.currentTarget && answerPrompt(null)}>
+      <form
+        className="dialog small"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={p.title}
+        onSubmit={(e) => {
+          e.preventDefault()
+          answerPrompt(text ? v.trim() || null : '')
+        }}
+      >
+        <div className="dialog-body">
+          <p className="prompt-title">{p.title}</p>
+          {text ? <input autoFocus value={v} onChange={(e) => setV(e.target.value)} aria-label={p.title} /> : null}
+          <div className="form-row end">
+            <button type="button" className="btn" onClick={() => answerPrompt(null)}>
+              Cancel
+            </button>
+            <button type="submit" className={`btn ${text ? 'primary' : 'danger'}`} autoFocus={!text}>
+              {p.ok}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+export function Dialogs({ extra }: { extra?: ReactNode }) {
+  const dialog = useUI((s) => s.dialog)
+  const toast = useUI((s) => s.toast)
+  return (
+    <>
+      {dialog === 'new' ? (
+        <Dialog title="New song" wide>
+          <TemplateTiles />
+        </Dialog>
+      ) : null}
+      {dialog === 'open' ? (
+        <Dialog title="Open a song">
+          <ProjectList />
+          <div className="form-row">
+            <button type="button" className="btn" onClick={openFile}>
+              <Icon n="import" /> Open a song file…
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
+      {dialog === 'addTrack' ? <AddTrack /> : null}
+      {dialog === 'settings' ? <Settings /> : null}
+      {dialog === 'help' ? <Help /> : null}
+      {extra}
+      <Prompt />
+      {toast ? (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      ) : null}
+    </>
+  )
+}

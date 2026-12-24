@@ -1,0 +1,1082 @@
+/**
+ * The audio engine. Pure TypeScript with no browser APIs: it runs inside the
+ * AudioWorklet (real time), inside a Worker (export) and inside Node (tests).
+ *
+ * The engine owns a copy of the song and sequences it itself. Every render
+ * block is split at event boundaries, so timing is sample-accurate.
+ */
+import { DRUM_NOTES, MAX_SWING, STEP, faderToGain } from '../core/time'
+import type { AudioClip, AutoLane, Clip, ID, Note, Pattern, PluginState, Send } from '../core/types'
+import { Limiter, TAU } from './dsp/dsp'
+import { fromNorm, type AudioData, type PluginDef, type PluginDSP } from './plugin'
+import { getPlugin } from './registry'
+
+export const BLOCK = 128
+const EPS = 1e-7
+const MAX_EV = 512
+
+export interface SongMsg {
+  t: 'song'
+  bpm: number
+  sigNum: number
+  sigDen: number
+  loop: { on: boolean; start: number; end: number }
+  metro: boolean
+  masterVol: number
+  masterFx: PluginState[]
+  limiter: boolean
+  /** ids of all tracks in display order (meter order) */
+  order: ID[]
+}
+export interface TrackMsg {
+  t: 'track'
+  id: ID
+  kind: 'inst' | 'audio' | 'bus'
+  inst: PluginState | null
+  fx: PluginState[]
+  vol: number
+  pan: number
+  mute: boolean
+  solo: boolean
+  arm: boolean
+  monitor: boolean
+  input: number
+  sends: Send[]
+  out: ID | null
+  auto: AutoLane[]
+}
+export interface ClipsMsg {
+  t: 'clips'
+  id: ID
+  clips: Clip[]
+  patterns: Pattern[]
+  swing: number
+  slots: (Clip | null)[]
+}
+export type ToEngine =
+  | SongMsg
+  | TrackMsg
+  | ClipsMsg
+  | { t: 'rmTrack'; id: ID }
+  | { t: 'play'; beat: number; rec?: boolean; countIn?: number }
+  | { t: 'stop' }
+  | { t: 'seek'; beat: number }
+  | { t: 'noteOn'; id: ID; note: number; vel: number }
+  | { t: 'noteOff'; id: ID; note: number }
+  | { t: 'audio'; id: ID; ch: Float32Array[]; sr: number }
+  | { t: 'rmAudio'; id: ID }
+  | { t: 'launch'; id: ID; slot: number; now?: boolean }
+  | { t: 'param'; id: ID; plugin: ID; param: string; v: number }
+  | { t: 'panic' }
+
+export type FromEngine =
+  | { t: 'tick'; beat: number; playing: boolean; rec: boolean; peaks: Float32Array; gr: number; launch: Record<ID, number> }
+  | { t: 'recNote'; id: ID; note: number; vel: number; beat: number; on: boolean }
+  | { t: 'recAudio'; id: ID; ch: Float32Array[]; n: number; beat: number; first: boolean }
+  | { t: 'recEnd'; id: ID }
+
+class Inst {
+  id: ID
+  type: string
+  def: PluginDef
+  dsp: PluginDSP
+  last: Record<string, number> = {}
+  bypass = false
+  dataKey = ''
+  dataVal: unknown = undefined
+  constructor(id: ID, def: PluginDef, dsp: PluginDSP) {
+    this.id = id
+    this.type = def.id
+    this.def = def
+    this.dsp = dsp
+  }
+}
+
+class RTrack {
+  id: ID
+  kind: 'inst' | 'audio' | 'bus' = 'inst'
+  inst: Inst | null = null
+  fx: Inst[] = []
+  clips: Clip[] = []
+  patterns: Pattern[] = []
+  swing = 0
+  slots: (Clip | null)[] = []
+  vol = 1
+  pan = 0
+  mute = false
+  solo = false
+  arm = false
+  monitor = false
+  input = 0
+  sends: Send[] = []
+  out: ID | null = null
+  auto: AutoLane[] = []
+  autoVol = -1
+  autoPan = -2
+  outT: RTrack | null = null
+  sendT: (RTrack | null)[] = []
+  gL = -1
+  gR = -1
+  L = new Float32Array(BLOCK)
+  R = new Float32Array(BLOCK)
+  /** live note events, packed [on, note, vel] */
+  live: number[] = []
+  /** pending note-offs, packed [note, beat] */
+  offs: number[] = []
+  peakL = 0
+  peakR = 0
+  silent = 0
+  launch: { slot: number; start: number } | null = null
+  queued: { slot: number; at: number } | null = null
+  recL: Float32Array | null = null
+  recR: Float32Array | null = null
+  recN = 0
+  recFirst = true
+  recBeat = 0
+  constructor(id: ID) {
+    this.id = id
+  }
+}
+
+const REC_CHUNK = 8192
+
+export class Engine {
+  sr: number
+  post: (m: FromEngine, transfer?: Transferable[]) => void
+  private tracks = new Map<ID, RTrack>()
+  private orderIds: ID[] = []
+  private all: RTrack[] = []
+  private order: RTrack[] = []
+  private buses: RTrack[] = []
+  private anySolo = false
+  private pool = new Map<ID, AudioData>()
+  // song
+  bpm = 120
+  private spb: number
+  /** half a sample in beats: note positions are rounded to the nearest sample */
+  private pad = 0
+  private sigNum = 4
+  private sigDen = 4
+  private loop = { on: false, start: 0, end: 16 }
+  private metro = false
+  private masterFx: Inst[] = []
+  private masterVol = 1
+  private mGain = -1
+  private limiterOn = true
+  private lim: Limiter
+  private mL = new Float32Array(BLOCK)
+  private mR = new Float32Array(BLOCK)
+  private mPeakL = 0
+  private mPeakR = 0
+  private grMin = 1
+  // transport
+  playing = false
+  rec = false
+  private audioRec = false
+  private recStart = 0
+  private countInEnd = -Infinity
+  private anchorBeat = 0
+  private since = 0
+  // events of the track being rendered
+  private ev = new Float64Array(MAX_EV * 4)
+  private evIdx = new Int32Array(MAX_EV)
+  private nEv = 0
+  /** beat window of the segment being rendered: [start, end). Kept here so no method takes fractional arguments. */
+  private win = new Float64Array(2)
+  // metronome
+  /** metronome click: [phase, amplitude, increment] */
+  private ck = new Float64Array(3)
+  private clickDec: number
+  private tickN = 0
+  private tickEvery: number
+
+  constructor(sr: number, post: (m: FromEngine, transfer?: Transferable[]) => void = () => {}) {
+    this.sr = sr
+    this.post = post
+    this.spb = (sr * 60) / this.bpm
+    this.pad = 0.51 / this.spb
+    this.lim = new Limiter(sr)
+    this.clickDec = Math.exp(-1 / (0.012 * sr))
+    this.tickEvery = Math.round(sr / 45)
+  }
+
+  /** Current transport position in beats. */
+  beat(): number {
+    return this.anchorBeat + this.since / this.spb
+  }
+
+  // ------------------------------------------------------------------ messages
+
+  handle(m: ToEngine) {
+    switch (m.t) {
+      case 'song': {
+        if (m.bpm !== this.bpm) {
+          this.anchorBeat = this.beat()
+          this.since = 0
+          this.bpm = m.bpm
+          this.spb = (this.sr * 60) / m.bpm
+          this.pad = 0.51 / this.spb
+          this.eachPlugin((p) => p.dsp.tempo?.(m.bpm))
+        }
+        this.sigNum = m.sigNum
+        this.sigDen = m.sigDen
+        this.loop = m.loop
+        this.metro = m.metro
+        this.masterVol = m.masterVol
+        this.limiterOn = m.limiter
+        this.masterFx = m.masterFx.map((st) => this.syncPlugin(this.masterFx.find((f) => f.id === st.id) ?? null, st)).filter((x): x is Inst => !!x)
+        this.orderIds = m.order
+        this.rebuild()
+        break
+      }
+      case 'track': {
+        let tr = this.tracks.get(m.id)
+        if (!tr) {
+          tr = new RTrack(m.id)
+          this.tracks.set(m.id, tr)
+        }
+        tr.kind = m.kind
+        const prev = tr.inst
+        tr.inst = m.inst ? this.syncPlugin(tr.inst, m.inst) : null
+        if (prev && prev !== tr.inst) tr.offs.length = 0
+        const old = tr.fx
+        tr.fx = m.fx.map((st) => this.syncPlugin(old.find((f) => f.id === st.id) ?? null, st)).filter((x): x is Inst => !!x)
+        tr.vol = m.vol
+        tr.pan = m.pan
+        tr.mute = m.mute
+        tr.solo = m.solo
+        if (tr.arm && !m.arm) this.endRec(tr)
+        tr.arm = m.arm
+        tr.monitor = m.monitor
+        tr.input = m.input
+        tr.sends = m.sends
+        tr.out = m.out
+        tr.auto = m.auto
+        tr.autoVol = -1
+        tr.autoPan = -2
+        this.rebuild()
+        break
+      }
+      case 'clips': {
+        const tr = this.tracks.get(m.id)
+        if (!tr) break
+        tr.clips = m.clips
+        tr.patterns = m.patterns
+        tr.swing = m.swing
+        tr.slots = m.slots
+        break
+      }
+      case 'rmTrack':
+        this.tracks.delete(m.id)
+        this.rebuild()
+        break
+      case 'play': {
+        const ci = m.countIn ?? 0
+        this.anchorBeat = m.beat - ci
+        this.since = 0
+        this.playing = true
+        this.rec = !!m.rec
+        this.recStart = m.beat
+        this.countInEnd = ci > 0 ? m.beat : -Infinity
+        this.audioRec = false
+        if (this.rec) for (const tr of this.order) if (tr.kind === 'audio' && tr.arm) this.audioRec = true
+        break
+      }
+      case 'stop':
+        this.stop()
+        break
+      case 'seek':
+        if (this.playing) for (const tr of this.order) this.flushOffs(tr)
+        this.anchorBeat = m.beat
+        this.since = 0
+        break
+      case 'noteOn': {
+        const tr = this.tracks.get(m.id)
+        if (tr) tr.live.push(1, m.note, m.vel)
+        break
+      }
+      case 'noteOff': {
+        const tr = this.tracks.get(m.id)
+        if (tr) tr.live.push(0, m.note, 0)
+        break
+      }
+      case 'audio':
+        this.pool.set(m.id, { ch: m.ch, sr: m.sr })
+        this.eachPlugin((p) => p.dsp.data?.(p.dataVal, this.pool))
+        break
+      case 'rmAudio':
+        this.pool.delete(m.id)
+        break
+      case 'launch': {
+        const tr = this.tracks.get(m.id)
+        if (!tr) break
+        if (!this.playing) {
+          this.playing = true
+          this.rec = false
+          this.countInEnd = -Infinity
+          tr.queued = { slot: m.slot, at: this.beat() }
+        } else {
+          const bar = (this.sigNum * 4) / this.sigDen
+          const b = this.beat()
+          tr.queued = { slot: m.slot, at: m.now ? b : Math.ceil((b + 0.01) / bar) * bar }
+        }
+        break
+      }
+      case 'param': {
+        const tr = this.tracks.get(m.id)
+        const list = tr ? [tr.inst, ...tr.fx] : this.masterFx
+        for (const p of list) {
+          if (p && p.id === m.plugin) {
+            p.last[m.param] = m.v
+            p.dsp.set(m.param, m.v)
+          }
+        }
+        break
+      }
+      case 'panic':
+        for (const tr of this.order) {
+          tr.offs.length = 0
+          tr.live.length = 0
+          tr.inst?.dsp.allOff?.()
+        }
+        break
+    }
+  }
+
+  private stop() {
+    this.playing = false
+    for (const tr of this.all) {
+      this.flushOffs(tr)
+      this.endRec(tr)
+      tr.launch = null
+      tr.queued = null
+      tr.autoVol = -1
+      tr.autoPan = -2
+    }
+    this.rec = false
+    this.audioRec = false
+    this.countInEnd = -Infinity
+  }
+
+  private eachPlugin(fn: (p: Inst) => void) {
+    for (const tr of this.tracks.values()) {
+      if (tr.inst) fn(tr.inst)
+      for (const f of tr.fx) fn(f)
+    }
+    for (const f of this.masterFx) fn(f)
+  }
+
+  private syncPlugin(cur: Inst | null, st: PluginState): Inst | null {
+    let inst = cur && cur.id === st.id && cur.type === st.type ? cur : null
+    if (!inst) {
+      const def = getPlugin(st.type)
+      if (!def) return null
+      inst = new Inst(st.id, def, def.create(this.sr))
+      inst.dsp.tempo?.(this.bpm)
+    }
+    for (const d of inst.def.params) {
+      const v = st.params[d.id] ?? d.def
+      if (inst.last[d.id] !== v) {
+        inst.last[d.id] = v
+        inst.dsp.set(d.id, v)
+      }
+    }
+    inst.bypass = st.bypass
+    if (inst.dsp.data) {
+      const key = JSON.stringify(st.data ?? null)
+      if (key !== inst.dataKey) {
+        inst.dataKey = key
+        inst.dataVal = st.data
+        inst.dsp.data(st.data, this.pool)
+      }
+    }
+    return inst
+  }
+
+  private rebuild() {
+    this.all = []
+    for (const id of this.orderIds) {
+      const tr = this.tracks.get(id)
+      if (tr) this.all.push(tr)
+    }
+    // tracks not (yet) listed in the order still sound
+    for (const tr of this.tracks.values()) if (!this.all.includes(tr)) this.all.push(tr)
+    this.order = this.all.filter((t) => t.kind !== 'bus')
+    this.buses = this.all.filter((t) => t.kind === 'bus')
+    this.anySolo = this.order.some((t) => t.solo)
+    for (const tr of this.all) {
+      const o = tr.out ? this.tracks.get(tr.out) : null
+      tr.outT = o && o.kind === 'bus' && tr.kind !== 'bus' ? o : null
+      tr.sendT = tr.sends.map((s) => {
+        const b = this.tracks.get(s.bus)
+        return b && b.kind === 'bus' && b !== tr ? b : null
+      })
+    }
+  }
+
+  // ------------------------------------------------------------------ render
+
+  /** Render n frames (n <= BLOCK) into outL/outR. inL/inR is the live input, if any. */
+  process(outL: Float32Array, outR: Float32Array, inL: Float32Array | null, inR: Float32Array | null, n: number) {
+    let done = 0
+    while (done < n) {
+      let seg = n - done
+      let endIdx = -1
+      if (this.playing && this.loop.on && !this.audioRec && this.loop.end > this.loop.start + 0.01) {
+        endIdx = Math.round((this.loop.end - this.anchorBeat) * this.spb)
+        const left = endIdx - this.since
+        if (left > 0 && left < seg) seg = left
+      }
+      this.renderSeg(done, seg, inL, inR)
+      done += seg
+      if (this.playing) {
+        this.since += seg
+        if (this.since === endIdx) this.wrap()
+      }
+    }
+    outL.set(n === BLOCK ? this.mL : this.mL.subarray(0, n))
+    outR.set(n === BLOCK ? this.mR : this.mR.subarray(0, n))
+    this.tickN += n
+    if (this.tickN >= this.tickEvery) {
+      this.tickN = 0
+      this.sendTick()
+    }
+  }
+
+  private wrap() {
+    const span = this.loop.end - this.loop.start
+    for (const tr of this.all) {
+      this.flushOffs(tr)
+      if (tr.launch) tr.launch.start -= span
+      if (tr.queued) tr.queued.at -= span
+    }
+    this.anchorBeat = this.loop.start
+    this.since = 0
+  }
+
+  private sendTick() {
+    const peaks = new Float32Array(2 + this.all.length * 2)
+    peaks[0] = this.mPeakL
+    peaks[1] = this.mPeakR
+    this.mPeakL = this.mPeakR = 0
+    const launch: Record<ID, number> = {}
+    for (let i = 0; i < this.all.length; i++) {
+      const tr = this.all[i]
+      peaks[2 + i * 2] = tr.peakL
+      peaks[3 + i * 2] = tr.peakR
+      tr.peakL = tr.peakR = 0
+      if (tr.launch) launch[tr.id] = tr.launch.slot
+      else if (tr.queued) launch[tr.id] = -2 - tr.queued.slot
+    }
+    this.post({ t: 'tick', beat: this.beat(), playing: this.playing, rec: this.rec, peaks, gr: this.grMin, launch })
+    this.grMin = 1
+  }
+
+  private renderSeg(off: number, seg: number, inL: Float32Array | null, inR: Float32Array | null) {
+    const end = off + seg
+    const spb = this.spb
+    const playing = this.playing
+    const b0 = this.anchorBeat + this.since / spb
+    const b1 = this.anchorBeat + (this.since + seg) / spb
+    this.win[0] = b0
+    this.win[1] = b1
+    const mL = this.mL
+    const mR = this.mR
+    mL.fill(0, off, end)
+    mR.fill(0, off, end)
+    for (const b of this.buses) {
+      b.L.fill(0, off, end)
+      b.R.fill(0, off, end)
+    }
+    for (const tr of this.order) {
+      tr.L.fill(0, off, end)
+      tr.R.fill(0, off, end)
+      if (playing && tr.auto.length) this.applyAuto(tr)
+      if (tr.kind === 'inst') this.renderInst(tr, off, seg)
+      else this.renderAudio(tr, off, seg, inL, inR)
+      this.strip(tr, off, end, !tr.mute && (!this.anySolo || tr.solo))
+    }
+    for (const b of this.buses) {
+      if (playing && b.auto.length) this.applyAuto(b)
+      this.strip(b, off, end, !b.mute)
+    }
+    for (const f of this.masterFx) if (!f.bypass) f.dsp.process(mL, mR, off, end)
+    // master volume, smoothed
+    const tg = this.masterVol
+    let g = this.mGain < 0 ? tg : this.mGain
+    const dg = (tg - g) / seg
+    for (let i = off; i < end; i++) {
+      g += dg
+      mL[i] *= g
+      mR[i] *= g
+    }
+    this.mGain = tg
+    if (this.limiterOn) {
+      this.lim.process(mL, mR, off, end)
+      if (this.lim.gr < this.grMin) this.grMin = this.lim.gr
+    }
+    let pl = this.mPeakL
+    let pr = this.mPeakR
+    for (let i = off; i < end; i++) {
+      const l = mL[i] < 0 ? -mL[i] : mL[i]
+      const r = mR[i] < 0 ? -mR[i] : mR[i]
+      if (l > pl) pl = l
+      if (r > pr) pr = r
+    }
+    this.mPeakL = pl
+    this.mPeakR = pr
+    if (playing && (this.metro || b0 < this.countInEnd)) this.click(off, seg, true)
+    else if (this.ck[1] > 0.0005) this.click(off, seg, false)
+  }
+
+  /** Insert effects, fader, pan, metering, routing. */
+  private strip(tr: RTrack, off: number, end: number, audible: boolean) {
+    const L = tr.L
+    const R = tr.R
+    if (tr.fx.length) {
+      // skip the chain when input and output have both been silent for a while
+      let pre = 0
+      for (let i = off; i < end; i++) {
+        const a = L[i] < 0 ? -L[i] : L[i]
+        const b = R[i] < 0 ? -R[i] : R[i]
+        if (a > pre) pre = a
+        if (b > pre) pre = b
+      }
+      if (pre > 1e-9) tr.silent = 0
+      if (tr.silent < 400) {
+        for (const f of tr.fx) if (!f.bypass) f.dsp.process(L, R, off, end)
+        let post = 0
+        for (let i = off; i < end; i++) {
+          const a = L[i] < 0 ? -L[i] : L[i]
+          const b = R[i] < 0 ? -R[i] : R[i]
+          if (a > post) post = a
+          if (b > post) post = b
+        }
+        tr.silent = post < 1e-6 && pre <= 1e-9 ? tr.silent + 1 : 0
+      }
+    }
+    const vol = audible ? (tr.autoVol >= 0 ? tr.autoVol : tr.vol) : 0
+    const pan = tr.autoPan >= -1 ? tr.autoPan : tr.pan
+    const th = ((pan + 1) * Math.PI) / 4
+    const tL = vol * Math.cos(th) * Math.SQRT2
+    const tR = vol * Math.sin(th) * Math.SQRT2
+    let gL = tr.gL < 0 ? tL : tr.gL
+    let gR = tr.gR < 0 ? tR : tr.gR
+    const n = end - off
+    const dL = (tL - gL) / n
+    const dR = (tR - gR) / n
+    const dst = tr.outT
+    const oL = dst ? dst.L : this.mL
+    const oR = dst ? dst.R : this.mR
+    let pl = tr.peakL
+    let pr = tr.peakR
+    for (let i = off; i < end; i++) {
+      gL += dL
+      gR += dR
+      const l = L[i] * gL
+      const r = R[i] * gR
+      L[i] = l
+      R[i] = r
+      oL[i] += l
+      oR[i] += r
+      const al = l < 0 ? -l : l
+      const ar = r < 0 ? -r : r
+      if (al > pl) pl = al
+      if (ar > pr) pr = ar
+    }
+    tr.gL = tL
+    tr.gR = tR
+    tr.peakL = pl
+    tr.peakR = pr
+    for (let k = 0; k < tr.sends.length; k++) {
+      const b = tr.sendT[k]
+      const lvl = tr.sends[k].level
+      if (!b || lvl <= 0) continue
+      for (let i = off; i < end; i++) {
+        b.L[i] += L[i] * lvl
+        b.R[i] += R[i] * lvl
+      }
+    }
+  }
+
+  private applyAuto(tr: RTrack) {
+    const beat = this.win[0]
+    for (const lane of tr.auto) {
+      if (!lane.on || lane.points.length === 0) continue
+      const v = autoValue(lane, beat)
+      const sep = lane.target.indexOf(':')
+      const who = lane.target.slice(0, sep)
+      const param = lane.target.slice(sep + 1)
+      if (who === 'mix') {
+        if (param === 'vol') tr.autoVol = faderToGain(v)
+        else if (param === 'pan') tr.autoPan = v * 2 - 1
+        continue
+      }
+      const p = tr.inst && tr.inst.id === who ? tr.inst : tr.fx.find((f) => f.id === who)
+      if (!p) continue
+      const d = p.def.params.find((x) => x.id === param)
+      if (!d) continue
+      const val = fromNorm(d, v)
+      if (p.last[param] !== val) {
+        p.last[param] = val
+        p.dsp.set(param, val)
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ instruments
+
+  private pushEv(offset: number, type: number, note: number, vel: number) {
+    if (this.nEv >= MAX_EV) return
+    const k = this.nEv * 4
+    this.ev[k] = offset
+    this.ev[k + 1] = type
+    this.ev[k + 2] = note
+    this.ev[k + 3] = vel
+    this.evIdx[this.nEv] = this.nEv
+    this.nEv++
+  }
+
+  private renderInst(tr: RTrack, off: number, seg: number) {
+    this.nEv = 0
+    const live = tr.live
+    if (live.length) {
+      for (let i = 0; i < live.length; i += 3) {
+        this.pushEv(0, live[i], live[i + 1], live[i + 2])
+        if (this.rec && this.playing && tr.arm) this.post({ t: 'recNote', id: tr.id, note: live[i + 1], vel: live[i + 2], beat: this.win[0], on: live[i] === 1 })
+      }
+      live.length = 0
+    }
+    if (this.playing) {
+      // note-offs that were already pending come before new note-ons at the same sample
+      if (tr.offs.length) this.collectOffs(tr, seg)
+      const q = tr.queued
+      if (q && Math.round((q.at - this.anchorBeat) * this.spb) < this.since + seg) this.switchLaunch(tr, seg)
+      else this.collect(tr, seg)
+    }
+    const dsp = tr.inst?.dsp
+    if (!dsp) return
+    const n = this.nEv
+    if (n === 0) {
+      dsp.process(tr.L, tr.R, off, off + seg)
+      return
+    }
+    // stable insertion sort by offset
+    const idx = this.evIdx
+    const ev = this.ev
+    for (let i = 1; i < n; i++) {
+      const x = idx[i]
+      const ox = ev[x * 4]
+      let j = i - 1
+      while (j >= 0 && ev[idx[j] * 4] > ox) {
+        idx[j + 1] = idx[j]
+        j--
+      }
+      idx[j + 1] = x
+    }
+    let cur = 0
+    for (let i = 0; i < n; i++) {
+      const k = idx[i] * 4
+      const o = ev[k]
+      if (o > cur) {
+        dsp.process(tr.L, tr.R, off + cur, off + o)
+        cur = o
+      }
+      if (ev[k + 1] === 1) dsp.noteOn?.(ev[k + 2], ev[k + 3])
+      else dsp.noteOff?.(ev[k + 2])
+    }
+    if (cur < seg) dsp.process(tr.L, tr.R, off + cur, off + seg)
+  }
+
+  /** A queued clip launch (or stop) falls inside this segment: switch sources at that point. */
+  private switchLaunch(tr: RTrack, seg: number) {
+    const q = tr.queued!
+    const b0 = this.win[0]
+    const b1 = this.win[1]
+    const at = q.at > b0 ? q.at : b0
+    this.win[1] = at
+    this.collect(tr, seg)
+    const atOff = Math.min(seg - 1, Math.max(0, Math.round((at - b0) * this.spb)))
+    for (let i = 0; i < tr.offs.length; i += 2) this.pushEv(atOff, 0, tr.offs[i], 0)
+    tr.offs.length = 0
+    tr.launch = q.slot >= 0 ? { slot: q.slot, start: q.at } : null
+    tr.queued = null
+    this.win[0] = at
+    this.win[1] = b1
+    this.collect(tr, seg)
+    this.win[0] = b0
+  }
+
+  private collectOffs(tr: RTrack, seg: number) {
+    const offs = tr.offs
+    const lim = this.since + seg
+    for (let i = offs.length - 2; i >= 0; i -= 2) {
+      const idx = Math.round((offs[i + 1] - this.anchorBeat) * this.spb)
+      if (idx < lim) {
+        this.pushEv(Math.max(0, idx - this.since), 0, offs[i], 0)
+        offs[i] = offs[offs.length - 2]
+        offs[i + 1] = offs[offs.length - 1]
+        offs.length -= 2
+      }
+    }
+  }
+
+  private flushOffs(tr: RTrack) {
+    const dsp = tr.inst?.dsp
+    if (dsp?.noteOff) for (let i = 0; i < tr.offs.length; i += 2) dsp.noteOff(tr.offs[i])
+    tr.offs.length = 0
+  }
+
+  /**
+   * Collect the note-ons of a track that fall inside the current segment.
+   * The beat window is widened by half a sample; whether a note belongs to this
+   * segment is then decided by its exact (rounded) sample index, so a note is
+   * never dropped or played twice.
+   */
+  private collect(tr: RTrack, seg: number) {
+    const b0 = this.win[0]
+    const b1 = this.win[1]
+    if (b1 <= b0) return
+    const w0 = b0 - this.pad
+    const w1 = b1 + this.pad
+    const anchor = this.anchorBeat
+    const spb = this.spb
+    const since = this.since
+    const lim = since + seg
+    const minLen = 2 / spb
+    const offs = tr.offs
+    const la = tr.launch
+    const clips = tr.clips
+    const count = la ? 1 : clips.length
+    for (let ci = 0; ci < count; ci++) {
+      const c = la ? tr.slots[la.slot] : clips[ci]
+      if (!c || c.kind === 'audio') continue
+      const origin = la ? la.start : c.start
+      const len = la ? Infinity : c.len
+      if (origin >= w1 || origin + len <= w0) continue
+      const l0 = w0 - origin > -EPS ? w0 - origin : -EPS
+      const l1 = w1 - origin < len + EPS ? w1 - origin : len + EPS
+      if (l1 <= l0) continue
+      const hardEnd = origin + len
+      if (c.kind === 'midi') {
+        const notes = c.notes
+        const loop = la ? c.len : c.loop
+        const cycle = loop > 0 ? loop : Infinity
+        const kFirst = loop > 0 ? Math.floor((l0 > 0 ? l0 : 0) / loop) : 0
+        for (let k = kFirst; k === kFirst || k * cycle < l1; k++) {
+          const base = loop > 0 ? origin + k * loop : origin
+          const x0 = loop > 0 ? l0 - k * loop : l0
+          const x1 = loop > 0 && l1 - k * loop > loop ? loop : loop > 0 ? l1 - k * loop : l1
+          const end = loop > 0 && base + loop < hardEnd ? base + loop : hardEnd
+          // first note with start >= x0
+          let lo = 0
+          let hi = notes.length
+          while (lo < hi) {
+            const mid = (lo + hi) >> 1
+            if (notes[mid].start < x0) lo = mid + 1
+            else hi = mid
+          }
+          for (let i = lo; i < notes.length; i++) {
+            const nt = notes[i]
+            if (nt.start >= x1) break
+            const beat = base + nt.start
+            if (beat >= end - EPS) continue
+            const idx = Math.round((beat - anchor) * spb)
+            if (idx < since || idx >= lim) continue
+            this.pushEv(idx - since, 1, nt.pitch, nt.vel)
+            let off = beat + nt.len
+            if (off > end) off = end
+            if (off < beat + minLen) off = beat + minLen
+            offs.push(nt.pitch, off)
+          }
+          if (loop <= 0) break
+        }
+        continue
+      }
+      // pattern region: its chain of patterns repeats
+      const pats = tr.patterns
+      const chain = c.chain
+      const nChain = chain.length || 1
+      let cycle = 0
+      for (let j = 0; j < nChain; j++) cycle += (pats[chain.length ? chain[j] : 0]?.steps ?? 0) * STEP
+      if (cycle <= 0) continue
+      const sw = tr.swing
+      for (let k = Math.floor((l0 > 0 ? l0 : 0) / cycle); k * cycle < l1; k++) {
+        let pb = k * cycle
+        for (let j = 0; j < nChain; j++) {
+          const pat = pats[chain.length ? chain[j] : 0]
+          if (!pat) continue
+          const plen = pat.steps * STEP
+          if (pb < l1 && pb + plen + MAX_SWING > l0) {
+            const x0 = l0 - pb
+            const x1 = l1 - pb
+            let from = Math.floor((x0 - MAX_SWING) / STEP)
+            if (from < 0) from = 0
+            let to = Math.ceil(x1 / STEP)
+            if (to > pat.steps - 1) to = pat.steps - 1
+            for (let st = from; st <= to; st++) {
+              const t = st * STEP + (st & 1 ? sw * MAX_SWING : 0)
+              if (t < x0 || t >= x1) continue
+              const beat = origin + pb + t
+              if (beat >= hardEnd - EPS) continue
+              const idx = Math.round((beat - anchor) * spb)
+              if (idx < since || idx >= lim) continue
+              const lanes = pat.lanes
+              for (let v = 0; v < lanes.length; v++) {
+                const vel = lanes[v][st]
+                if (vel > 0) {
+                  const note = v < DRUM_NOTES.length ? DRUM_NOTES[v] : 36 + v
+                  this.pushEv(idx - since, 1, note, vel)
+                  offs.push(note, beat + STEP * 0.9)
+                }
+              }
+            }
+          }
+          pb += plen
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ audio tracks
+
+  private renderAudio(tr: RTrack, off: number, seg: number, inL: Float32Array | null, inR: Float32Array | null) {
+    const b0 = this.win[0]
+    if (this.playing) {
+      const q = tr.queued
+      if (q && Math.round((q.at - this.anchorBeat) * this.spb) < this.since + seg) {
+        tr.launch = q.slot >= 0 ? { slot: q.slot, start: Math.max(q.at, b0) } : null
+        tr.queued = null
+      }
+      if (tr.launch) {
+        const c = tr.slots[tr.launch.slot]
+        if (c && c.kind === 'audio') this.mixClip(tr, c, true, off, seg)
+      } else {
+        for (const c of tr.clips) if (c.kind === 'audio') this.mixClip(tr, c, false, off, seg)
+      }
+    }
+    if (!inL) return
+    const recNow = this.rec && this.playing && tr.arm && b0 >= this.recStart - 1e-6
+    if (!tr.monitor && !recNow) return
+    const r = inR ?? inL
+    const mode = tr.input
+    if (recNow && !tr.recL) {
+      tr.recL = new Float32Array(REC_CHUNK)
+      tr.recR = mode === 3 ? new Float32Array(REC_CHUNK) : null
+      tr.recN = 0
+      tr.recFirst = true
+      tr.recBeat = b0
+    }
+    for (let i = 0; i < seg; i++) {
+      let l: number
+      let rr: number
+      if (mode === 3) {
+        l = inL[off + i]
+        rr = r[off + i]
+      } else {
+        l = rr = mode === 1 ? inL[off + i] : mode === 2 ? r[off + i] : inL[off + i] + (inR ? inR[off + i] : 0)
+      }
+      if (tr.monitor) {
+        tr.L[off + i] += l
+        tr.R[off + i] += rr
+      }
+      if (recNow) {
+        tr.recL![tr.recN] = l
+        if (tr.recR) tr.recR[tr.recN] = rr
+        if (++tr.recN === REC_CHUNK) this.flushRec(tr)
+      }
+    }
+  }
+
+  private flushRec(tr: RTrack) {
+    if (!tr.recL || tr.recN === 0) return
+    const ch = tr.recR ? [tr.recL, tr.recR] : [tr.recL]
+    this.post({ t: 'recAudio', id: tr.id, ch, n: tr.recN, beat: tr.recBeat, first: tr.recFirst }, ch.map((c) => c.buffer))
+    tr.recFirst = false
+    tr.recL = new Float32Array(REC_CHUNK)
+    tr.recR = tr.recR ? new Float32Array(REC_CHUNK) : null
+    tr.recN = 0
+  }
+
+  private endRec(tr: RTrack) {
+    if (!tr.recL) return
+    this.flushRec(tr)
+    tr.recL = tr.recR = null
+    this.post({ t: 'recEnd', id: tr.id })
+  }
+
+  private mixClip(tr: RTrack, c: AudioClip, looped: boolean, off: number, seg: number) {
+    const a = this.pool.get(c.audioId)
+    if (!a) return
+    const origin = looped && tr.launch ? tr.launch.start : c.start
+    const sr = this.sr
+    const startIdx = Math.round((origin - this.anchorBeat) * this.spb)
+    const lenS = Math.max(1, Math.round(c.len * sr))
+    const offS = Math.round(c.offset * sr)
+    const loopS = looped ? lenS : Math.round(c.loop * sr)
+    let t = this.since - startIdx
+    let i = off
+    const end = off + seg
+    if (t < 0) {
+      i -= t
+      t = 0
+    }
+    if (i >= end || (!looped && t >= lenS)) return
+    const c0 = a.ch[0]
+    const c1 = a.ch[1] ?? c0
+    const g = c.gain
+    const fi = c.fadeIn * sr
+    const fo = c.fadeOut * sr
+    for (; i < end; i++, t++) {
+      if (!looped && t >= lenS) break
+      const p = offS + (loopS > 0 ? t % loopS : t)
+      if (p >= c0.length) {
+        if (loopS > 0) continue
+        break
+      }
+      let e = g
+      if (!looped) {
+        if (t < fi) e *= t / fi
+        const rem = lenS - t
+        if (rem < fo) e *= rem / fo
+      }
+      tr.L[i] += c0[p] * e
+      tr.R[i] += c1[p] * e
+    }
+  }
+
+  // ------------------------------------------------------------------ metronome
+
+  private click(off: number, seg: number, scan: boolean) {
+    const unit = 4 / this.sigDen
+    const b0 = this.win[0]
+    const b1 = scan ? this.win[1] : b0 - 1
+    let trig = -1
+    let accent = false
+    for (let k = Math.ceil((b0 - this.pad) / unit); k * unit < b1 + this.pad; k++) {
+      const idx = Math.round((k * unit - this.anchorBeat) * this.spb)
+      if (idx >= this.since && idx < this.since + seg) {
+        trig = idx - this.since
+        accent = ((k % this.sigNum) + this.sigNum) % this.sigNum === 0
+      }
+    }
+    const mL = this.mL
+    const mR = this.mR
+    const ck = this.ck
+    if (trig < 0 && ck[1] <= 0.0005) return
+    let ph = ck[0]
+    let amp = ck[1]
+    let inc = ck[2]
+    const dec = this.clickDec
+    for (let i = 0; i < seg; i++) {
+      if (i === trig) {
+        amp = accent ? 0.5 : 0.32
+        inc = (accent ? 1760 : 1175) / this.sr
+        ph = 0
+      }
+      if (amp > 0.0005) {
+        const s = Math.sin(TAU * ph) * amp
+        ph += inc
+        amp *= dec
+        mL[off + i] += s
+        mR[off + i] += s
+      }
+    }
+    ck[0] = ph
+    ck[1] = amp
+    ck[2] = inc
+  }
+}
+
+/** Value of an automation lane at a beat (linear between points, held outside). */
+export function autoValue(lane: AutoLane, beat: number): number {
+  const pts = lane.points
+  if (beat <= pts[0].t) return pts[0].v
+  const last = pts[pts.length - 1]
+  if (beat >= last.t) return last.v
+  let lo = 0
+  let hi = pts.length - 1
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (pts[mid].t <= beat) lo = mid
+    else hi = mid
+  }
+  const a = pts[lo]
+  const b = pts[hi]
+  return b.t === a.t ? b.v : a.v + ((b.v - a.v) * (beat - a.t)) / (b.t - a.t)
+}
+
+/** Build the messages that load a whole project into an engine. */
+export function projectMessages(p: {
+  bpm: number
+  sigNum: number
+  sigDen: number
+  loop: { on: boolean; start: number; end: number }
+  metro: boolean
+  master: { vol: number; fx: PluginState[]; limiter: boolean }
+  tracks: import('../core/types').Track[]
+}): ToEngine[] {
+  const out: ToEngine[] = [songMsg(p)]
+  for (const t of p.tracks) {
+    out.push(trackMsg(t))
+    out.push(clipsMsg(t))
+  }
+  return out
+}
+
+type TrackT = import('../core/types').Track
+
+export function songMsg(p: {
+  bpm: number
+  sigNum: number
+  sigDen: number
+  loop: { on: boolean; start: number; end: number }
+  metro: boolean
+  master: { vol: number; fx: PluginState[]; limiter: boolean }
+  tracks: TrackT[]
+}): SongMsg {
+  return {
+    t: 'song',
+    bpm: p.bpm,
+    sigNum: p.sigNum,
+    sigDen: p.sigDen,
+    loop: p.loop,
+    metro: p.metro,
+    masterVol: p.master.vol,
+    masterFx: p.master.fx,
+    limiter: p.master.limiter,
+    order: p.tracks.map((t) => t.id),
+  }
+}
+
+export function trackMsg(t: TrackT): TrackMsg {
+  return {
+    t: 'track',
+    id: t.id,
+    kind: t.kind,
+    inst: t.inst,
+    fx: t.fx,
+    vol: t.vol,
+    pan: t.pan,
+    mute: t.mute,
+    solo: t.solo,
+    arm: t.arm,
+    monitor: t.monitor,
+    input: t.input,
+    sends: t.sends,
+    out: t.out,
+    auto: t.auto,
+  }
+}
+
+const byStart = (a: Note, b: Note) => a.start - b.start
+function sortClip<T extends Clip | null>(c: T): T {
+  if (!c || c.kind !== 'midi') return c
+  for (let i = 1; i < c.notes.length; i++) if (c.notes[i].start < c.notes[i - 1].start) return { ...c, notes: [...c.notes].sort(byStart) }
+  return c
+}
+
+/** Clips are sent with notes sorted by start (the engine binary-searches them). */
+export function clipsMsg(t: TrackT): ClipsMsg {
+  return { t: 'clips', id: t.id, clips: t.clips.map(sortClip), patterns: t.patterns, swing: t.swing, slots: t.slots.map(sortClip) }
+}

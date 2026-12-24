@@ -1,0 +1,532 @@
+import { useEffect, useRef, useState } from 'react'
+import { host } from '../audio/host'
+import { shortcuts } from '../audio/keyboard'
+import { anyClip, quantizeNotes } from '../core/ops'
+import { barBeats, DRUM_NOTES, DRUM_VOICES, noteName, snapTo, uid } from '../core/time'
+import type { MidiClip, Note, Track } from '../core/types'
+import { store, useProject } from '../state/store'
+import { deleteSelectedClip } from './actions'
+import { IconBtn, Seg, useFrame } from './controls'
+
+const KEY_W = 58
+const RULER_H = 22
+const VEL_H = 62
+const ROW = 17
+const GRIDS: [string, number][] = [
+  ['1/4', 1],
+  ['1/8', 0.5],
+  ['1/16', 0.25],
+  ['1/32', 0.125],
+  ['1/8 triplet', 1 / 3],
+  ['1/16 triplet', 1 / 6],
+]
+const BLACK = [false, true, false, true, false, false, true, false, true, false, true, false]
+
+type Gesture =
+  | { k: 'move' | 'resize'; x0: number; y0: number; orig: Map<string, Note>; anchor: string; moved: boolean; created: boolean; key: string }
+  | { k: 'marquee'; x0: number; y0: number; x1: number; y1: number }
+  | { k: 'vel' }
+  | { k: 'keys'; y0: number; scroll0: number; note: number; moved: boolean }
+  | { k: 'pan'; x0: number; y0: number; sx: number; sy: number }
+  | { k: 'seek' }
+
+export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track }) {
+  const clip = useProject((p) => {
+    const c = anyClip(p, clipKey)?.clip
+    return c && c.kind === 'midi' ? c : null
+  })
+  const sigNum = useProject((p) => p.sigNum)
+  const sigDen = useProject((p) => p.sigDen)
+  const wrap = useRef<HTMLDivElement>(null)
+  const cv = useRef<HTMLCanvasElement>(null)
+  const [tool, setTool] = useState<'draw' | 'select'>('draw')
+  const [grid, setGrid] = useState(0.25)
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const view = useRef({ sx: 0, sy: 127 - 84, ppb: 72, w: 600, h: 300, dirty: true, lastLen: 0.25, lastVel: 100 })
+  const gest = useRef<Gesture | null>(null)
+  const pointers = useRef(new Map<number, { x: number; y: number }>())
+  const selRef = useRef(sel)
+  selRef.current = sel
+  const clipRef = useRef<MidiClip | null>(clip)
+  clipRef.current = clip
+  const isDrum = track.inst?.type === 'drums'
+  const bar = (sigNum * 4) / sigDen
+
+  const edit = (fn: (c: MidiClip) => void, key?: string) =>
+    store.update(
+      (p) => {
+        const c = anyClip(p, clipKey)?.clip
+        if (c && c.kind === 'midi') fn(c)
+      },
+      { key },
+    )
+
+  // centre the view on the notes when another region is opened
+  useEffect(() => {
+    const c = clipRef.current
+    const v = view.current
+    if (c && c.notes.length) {
+      let lo = 127
+      let hi = 0
+      for (const n of c.notes) {
+        lo = Math.min(lo, n.pitch)
+        hi = Math.max(hi, n.pitch)
+      }
+      const rows = Math.max(4, Math.floor((v.h - RULER_H - VEL_H) / ROW))
+      v.sy = Math.min(127 - rows + 1, Math.max(0, 127 - Math.round((lo + hi) / 2) - Math.floor(rows / 2)))
+    } else if (isDrum) v.sy = 127 - 58
+    v.sx = 0
+    v.dirty = true
+    setSel(new Set())
+  }, [clipKey, isDrum])
+
+  useEffect(() => {
+    view.current.dirty = true
+  }, [clip, sel, grid, tool])
+
+  useEffect(() => {
+    const el = wrap.current
+    if (!el) return
+    const ro = new ResizeObserver(() => {
+      const v = view.current
+      v.w = el.clientWidth
+      v.h = el.clientHeight
+      v.dirty = true
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  // Delete key removes selected notes, or the region when nothing is selected
+  useEffect(() => {
+    const prev = shortcuts.onDelete
+    shortcuts.onDelete = () => {
+      const s = selRef.current
+      if (!s.size) return deleteSelectedClip()
+      edit((c) => void (c.notes = c.notes.filter((n) => !s.has(n.id))))
+      setSel(new Set())
+      return true
+    }
+    return () => {
+      shortcuts.onDelete = prev
+    }
+  }, [clipKey])
+
+  const xOf = (beat: number) => KEY_W + (beat - view.current.sx) * view.current.ppb
+  const yOf = (pitch: number) => RULER_H + (127 - pitch - view.current.sy) * ROW
+  const beatAt = (x: number) => (x - KEY_W) / view.current.ppb + view.current.sx
+  const pitchAt = (y: number) => 127 - view.current.sy - Math.floor((y - RULER_H) / ROW)
+  const clampView = () => {
+    const v = view.current
+    const rows = Math.floor((v.h - RULER_H - VEL_H) / ROW)
+    v.sy = Math.min(Math.max(0, 128 - rows), Math.max(0, v.sy))
+    v.sx = Math.max(0, v.sx)
+    v.dirty = true
+  }
+
+  useFrame(() => {
+    const v = view.current
+    const c = cv.current
+    const cl = clipRef.current
+    if (!c || !cl) return
+    if (!v.dirty && !host.playing) return
+    v.dirty = false
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    if (c.width !== Math.round(v.w * dpr) || c.height !== Math.round(v.h * dpr)) {
+      c.width = Math.round(v.w * dpr)
+      c.height = Math.round(v.h * dpr)
+    }
+    const g = c.getContext('2d')!
+    g.setTransform(dpr, 0, 0, dpr, 0, 0)
+    const css = getComputedStyle(c)
+    const col = (n: string) => css.getPropertyValue(n).trim()
+    const W = v.w
+    const H = v.h
+    const gridB = H - VEL_H
+    g.fillStyle = col('--ink')
+    g.fillRect(0, 0, W, H)
+    // rows
+    for (let p = 127 - Math.floor(v.sy); p >= 0; p--) {
+      const y = yOf(p)
+      if (y > gridB) break
+      const drumRow = isDrum && DRUM_NOTES.includes(p)
+      g.fillStyle = isDrum ? (drumRow ? col('--panel-2') : col('--ink')) : BLACK[p % 12] ? col('--ink') : col('--panel')
+      g.fillRect(KEY_W, y, W - KEY_W, ROW - 1)
+    }
+    // beyond the end of the region
+    const endX = xOf(cl.len)
+    if (endX < W) {
+      g.fillStyle = 'rgba(0,0,0,0.32)'
+      g.fillRect(Math.max(KEY_W, endX), RULER_H, W - endX, gridB - RULER_H)
+    }
+    // vertical grid lines
+    const step = v.ppb * grid >= 9 ? grid : v.ppb >= 9 ? 1 : bar
+    const b0 = Math.floor(v.sx / step) * step
+    for (let b = b0; xOf(b) < W; b += step) {
+      const x = Math.round(xOf(b)) + 0.5
+      if (x < KEY_W) continue
+      const onBar = Math.abs(b / bar - Math.round(b / bar)) < 1e-6
+      const onBeat = Math.abs(b - Math.round(b)) < 1e-6
+      g.strokeStyle = onBar ? col('--line-strong') : onBeat ? col('--line') : col('--line-soft')
+      g.beginPath()
+      g.moveTo(x, RULER_H)
+      g.lineTo(x, H)
+      g.stroke()
+    }
+    // notes
+    const accent = track.color
+    g.font = '11px ' + css.fontFamily
+    for (const n of cl.notes) {
+      const x = xOf(n.start)
+      const w = Math.max(3, n.len * v.ppb - 1)
+      const y = yOf(n.pitch)
+      if (x + w < KEY_W || x > W || y < RULER_H - ROW || y > gridB) continue
+      const selected = sel.has(n.id)
+      g.globalAlpha = 0.45 + (n.vel / 127) * 0.55
+      g.fillStyle = accent
+      g.beginPath()
+      g.roundRect(x, y + 1, w, ROW - 3, 3)
+      g.fill()
+      g.globalAlpha = 1
+      if (selected) {
+        g.strokeStyle = '#fff'
+        g.lineWidth = 2
+        g.stroke()
+        g.lineWidth = 1
+      }
+    }
+    // marquee
+    const gs = gest.current
+    if (gs && gs.k === 'marquee') {
+      g.strokeStyle = col('--text')
+      g.setLineDash([4, 3])
+      g.strokeRect(Math.min(gs.x0, gs.x1) + 0.5, Math.min(gs.y0, gs.y1) + 0.5, Math.abs(gs.x1 - gs.x0), Math.abs(gs.y1 - gs.y0))
+      g.setLineDash([])
+    }
+    // velocity lane
+    g.fillStyle = col('--panel')
+    g.fillRect(KEY_W, gridB, W - KEY_W, VEL_H)
+    g.strokeStyle = col('--line-strong')
+    g.beginPath()
+    g.moveTo(0, gridB + 0.5)
+    g.lineTo(W, gridB + 0.5)
+    g.stroke()
+    for (const n of cl.notes) {
+      const x = xOf(n.start)
+      if (x < KEY_W || x > W) continue
+      const h = (n.vel / 127) * (VEL_H - 10)
+      g.fillStyle = sel.has(n.id) ? '#fff' : accent
+      g.fillRect(x, H - h - 2, 5, h)
+    }
+    // keys
+    g.fillStyle = col('--panel')
+    g.fillRect(0, 0, KEY_W, H)
+    for (let p = 127 - Math.floor(v.sy); p >= 0; p--) {
+      const y = yOf(p)
+      if (y > gridB) break
+      const black = BLACK[p % 12]
+      const di = DRUM_NOTES.indexOf(p)
+      if (isDrum) {
+        g.fillStyle = di >= 0 ? col('--panel-3') : col('--panel')
+        g.fillRect(0, y, KEY_W - 1, ROW - 1)
+        if (di >= 0) {
+          g.fillStyle = col('--text')
+          g.fillText(DRUM_VOICES[di].replace('Closed ', 'Cl ').replace('Open ', 'Op '), 4, y + ROW - 5, KEY_W - 6)
+        }
+      } else {
+        g.fillStyle = black ? '#15131a' : '#e9e4dc'
+        g.fillRect(0, y, black ? KEY_W * 0.62 : KEY_W - 1, ROW - 1)
+        if (p % 12 === 0) {
+          g.fillStyle = '#3a3542'
+          g.fillText(noteName(p), KEY_W - 24, y + ROW - 5)
+        }
+      }
+    }
+    g.fillStyle = col('--panel')
+    g.fillRect(0, gridB + 1, KEY_W, VEL_H)
+    g.fillStyle = col('--muted')
+    g.fillText('Velocity', 6, gridB + 16)
+    // ruler
+    g.fillStyle = col('--panel-2')
+    g.fillRect(0, 0, W, RULER_H)
+    g.fillStyle = col('--muted')
+    const lab = Math.max(1, Math.ceil(40 / (bar * v.ppb)))
+    for (let k = Math.floor(v.sx / bar); xOf(k * bar) < W; k++) {
+      const x = xOf(k * bar)
+      if (x < KEY_W - 2 || k % lab) continue
+      g.fillText(String(k + 1), x + 4, 15)
+      g.fillRect(Math.round(x), 0, 1, RULER_H)
+    }
+    // playhead
+    const f = anyClip(store.project, clipKey)
+    if (f && host.playing) {
+      let rel = host.now() - (clipKey.startsWith('slot:') ? 0 : cl.start)
+      if (clipKey.startsWith('slot:')) rel %= cl.len
+      else if (cl.loop > 0 && rel >= 0 && rel < cl.len) rel %= cl.loop
+      const x = xOf(rel)
+      if (rel >= 0 && rel <= cl.len && x >= KEY_W && x < W) {
+        g.fillStyle = col('--play')
+        g.fillRect(Math.round(x), 0, 2, H)
+      }
+    }
+  })
+
+  const hit = (x: number, y: number): { n: Note; edge: boolean } | null => {
+    const cl = clipRef.current
+    if (!cl) return null
+    for (let i = cl.notes.length - 1; i >= 0; i--) {
+      const n = cl.notes[i]
+      const nx = xOf(n.start)
+      const w = Math.max(6, n.len * view.current.ppb)
+      const ny = yOf(n.pitch)
+      if (x >= nx - 2 && x <= nx + w + 3 && y >= ny && y < ny + ROW) return { n, edge: x > nx + w - Math.min(12, w * 0.4) }
+    }
+    return null
+  }
+
+  const setVelAt = (x: number, y: number) => {
+    const v = view.current
+    const vel = Math.max(1, Math.min(127, Math.round(((v.h - 2 - y) / (VEL_H - 10)) * 127)))
+    const s = selRef.current
+    edit((c) => {
+      for (const n of c.notes) {
+        const nx = xOf(n.start)
+        if (Math.abs(x - nx - 2) < 9 && (!s.size || s.has(n.id))) n.vel = vel
+      }
+    }, 'pr-vel')
+    v.lastVel = vel
+  }
+
+  const lastTap = useRef({ t: 0, id: '' })
+
+  const onDown = (e: React.PointerEvent) => {
+    const cl = clipRef.current
+    if (!cl) return
+    const r = cv.current!.getBoundingClientRect()
+    const x = e.clientX - r.left
+    const y = e.clientY - r.top
+    const v = view.current
+    cv.current!.setPointerCapture(e.pointerId)
+    pointers.current.set(e.pointerId, { x, y })
+    if (pointers.current.size === 2) {
+      // second finger: abandon the edit and pan instead
+      const gs = gest.current
+      if (gs && (gs.k === 'move' || gs.k === 'resize') && gs.created) store.undo()
+      gest.current = { k: 'pan', x0: x, y0: y, sx: v.sx, sy: v.sy }
+      return
+    }
+    const gridB = v.h - VEL_H
+    if (y < RULER_H) {
+      if (!clipKey.startsWith('slot:')) host.seek(cl.start + Math.max(0, snapTo(beatAt(x), grid)))
+      gest.current = { k: 'seek' }
+      return
+    }
+    if (x < KEY_W) {
+      const note = pitchAt(y)
+      if (y < gridB) host.noteOn(track.id, note, 100)
+      gest.current = { k: 'keys', y0: y, scroll0: v.sy, note: y < gridB ? note : -1, moved: false }
+      return
+    }
+    if (y >= gridB) {
+      gest.current = { k: 'vel' }
+      setVelAt(x, y)
+      return
+    }
+    const h = hit(x, y)
+    if (h) {
+      const now = performance.now()
+      if (now - lastTap.current.t < 330 && lastTap.current.id === h.n.id) {
+        edit((c) => void (c.notes = c.notes.filter((n) => n.id !== h.n.id)))
+        setSel(new Set())
+        lastTap.current.t = 0
+        return
+      }
+      lastTap.current = { t: now, id: h.n.id }
+      let s = selRef.current
+      if (!s.has(h.n.id)) {
+        s = e.shiftKey ? new Set([...s, h.n.id]) : new Set([h.n.id])
+        setSel(s)
+      }
+      const orig = new Map<string, Note>()
+      for (const n of cl.notes) if (s.has(n.id)) orig.set(n.id, { ...n })
+      v.lastLen = h.n.len
+      host.noteOn(track.id, h.n.pitch, h.n.vel)
+      window.setTimeout(() => host.noteOff(track.id, h.n.pitch), 160)
+      gest.current = { k: h.edge ? 'resize' : 'move', x0: x, y0: y, orig, anchor: h.n.id, moved: false, created: false, key: h.edge ? 'pr-size' : 'pr-move' }
+      return
+    }
+    if (tool === 'draw') {
+      const start = Math.max(0, Math.floor(beatAt(x) / grid + 1e-6) * grid)
+      const pitch = Math.max(0, Math.min(127, pitchAt(y)))
+      const n: Note = { id: uid(), start, len: v.lastLen, pitch, vel: v.lastVel }
+      edit((c) => {
+        c.notes.push(n)
+        c.notes.sort((a, b) => a.start - b.start)
+      }, 'pr-new')
+      setSel(new Set([n.id]))
+      host.noteOn(track.id, pitch, n.vel)
+      window.setTimeout(() => host.noteOff(track.id, pitch), 160)
+      gest.current = { k: 'resize', x0: x, y0: y, orig: new Map([[n.id, n]]), anchor: n.id, moved: false, created: true, key: 'pr-new' }
+    } else {
+      if (!e.shiftKey) setSel(new Set())
+      gest.current = { k: 'marquee', x0: x, y0: y, x1: x, y1: y }
+    }
+  }
+
+  const onMove = (e: React.PointerEvent) => {
+    const gs = gest.current
+    const cl = clipRef.current
+    if (!gs || !cl || !pointers.current.has(e.pointerId)) return
+    const r = cv.current!.getBoundingClientRect()
+    const x = e.clientX - r.left
+    const y = e.clientY - r.top
+    const v = view.current
+    if (gs.k === 'pan') {
+      v.sx = gs.sx - (x - gs.x0) / v.ppb
+      v.sy = gs.sy - (y - gs.y0) / ROW
+      clampView()
+    } else if (gs.k === 'keys') {
+      if (Math.abs(y - gs.y0) > 8) {
+        if (!gs.moved && gs.note >= 0) host.noteOff(track.id, gs.note)
+        gs.moved = true
+        v.sy = gs.scroll0 - (y - gs.y0) / ROW
+        clampView()
+      }
+    } else if (gs.k === 'vel') setVelAt(x, y)
+    else if (gs.k === 'seek') {
+      if (!clipKey.startsWith('slot:')) host.seek(cl.start + Math.max(0, snapTo(beatAt(x), grid)))
+    } else if (gs.k === 'marquee') {
+      gs.x1 = x
+      gs.y1 = y
+      const bA = beatAt(Math.min(gs.x0, x))
+      const bB = beatAt(Math.max(gs.x0, x))
+      const pHi = pitchAt(Math.min(gs.y0, y))
+      const pLo = pitchAt(Math.max(gs.y0, y))
+      const s = new Set<string>()
+      for (const n of cl.notes) if (n.start < bB && n.start + n.len > bA && n.pitch <= pHi && n.pitch >= pLo) s.add(n.id)
+      setSel(s)
+      v.dirty = true
+    } else {
+      if (!gs.moved && Math.abs(x - gs.x0) < 4 && Math.abs(y - gs.y0) < 4) return
+      gs.moved = true
+      const db = (x - gs.x0) / v.ppb
+      const dp = -Math.round((y - gs.y0) / ROW)
+      const a = gs.orig.get(gs.anchor)!
+      if (gs.k === 'move') {
+        const shift = snapTo(a.start + db, grid) - a.start
+        edit((c) => {
+          for (const n of c.notes) {
+            const o = gs.orig.get(n.id)
+            if (!o) continue
+            n.start = Math.max(0, o.start + shift)
+            n.pitch = Math.max(0, Math.min(127, o.pitch + dp))
+          }
+        }, gs.key)
+      } else {
+        const want = Math.max(grid / 2, snapTo(a.start + a.len + db, grid) - a.start)
+        const delta = want - a.len
+        edit((c) => {
+          for (const n of c.notes) {
+            const o = gs.orig.get(n.id)
+            if (o) n.len = Math.max(grid / 2, o.len + delta)
+          }
+        }, gs.key)
+        v.lastLen = want
+      }
+    }
+  }
+
+  const onUp = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId)
+    const gs = gest.current
+    if (!gs) return
+    if (gs.k === 'keys' && !gs.moved && gs.note >= 0) host.noteOff(track.id, gs.note)
+    if (gs.k === 'pan' && pointers.current.size > 0) return
+    gest.current = null
+    view.current.dirty = true
+    if (gs.k === 'move' || gs.k === 'resize' || gs.k === 'vel') {
+      // keep notes sorted and grow the region to hold them
+      store.update(
+        (p) => {
+          const c = anyClip(p, clipKey)?.clip
+          if (!c || c.kind !== 'midi') return
+          c.notes.sort((a, b) => a.start - b.start)
+          let end = 0
+          for (const n of c.notes) end = Math.max(end, n.start + n.len)
+          const b = barBeats(p)
+          if (end > c.len + 1e-6 && c.loop <= 0) c.len = Math.ceil(end / b - 1e-6) * b
+        },
+        { key: gs.k === 'vel' ? 'pr-vel' : gs.key },
+      )
+      store.commit()
+    }
+  }
+
+  const onWheel = (e: React.WheelEvent) => {
+    const v = view.current
+    if (e.ctrlKey || e.metaKey) {
+      const r = cv.current!.getBoundingClientRect()
+      const at = beatAt(e.clientX - r.left)
+      v.ppb = Math.min(400, Math.max(12, v.ppb * (e.deltaY < 0 ? 1.12 : 0.89)))
+      v.sx = at - (e.clientX - r.left - KEY_W) / v.ppb
+    } else {
+      v.sx += (e.shiftKey ? e.deltaY : e.deltaX) / v.ppb
+      if (!e.shiftKey) v.sy += e.deltaY / ROW
+    }
+    clampView()
+  }
+
+  if (!clip) return null
+  return (
+    <div className="pr">
+      <div className="toolbar">
+        <Seg
+          label="Tool"
+          value={tool}
+          onChange={setTool}
+          options={[
+            { v: 'draw', label: 'Draw', title: 'Tap to add notes, drag to move or stretch them' },
+            { v: 'select', label: 'Select', title: 'Drag a box around notes' },
+          ]}
+        />
+        <label className="field">
+          <span>Grid</span>
+          <select value={grid} onChange={(e) => setGrid(Number(e.target.value))}>
+            {GRIDS.map(([l, g]) => (
+              <option key={l} value={g}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="btn small"
+          title="Move note starts onto the grid (selected notes, or all)"
+          onClick={() => edit((c) => quantizeNotes(c.notes, grid, sel.size ? sel : null))}
+        >
+          Quantize
+        </button>
+        <button type="button" className="btn small" onClick={() => setSel(new Set(clip.notes.map((n) => n.id)))}>
+          Select all
+        </button>
+        <IconBtn
+          icon="trash"
+          label="Delete selected notes"
+          disabled={!sel.size}
+          onClick={() => {
+            edit((c) => void (c.notes = c.notes.filter((n) => !sel.has(n.id))))
+            setSel(new Set())
+          }}
+        />
+        <span className="grow" />
+        <span className="hint">{clip.notes.length} {clip.notes.length === 1 ? 'note' : 'notes'}. Double-tap a note to delete it. Two fingers or the wheel to scroll.</span>
+        <IconBtn icon="minus" label="Zoom out" onClick={() => ((view.current.ppb = Math.max(12, view.current.ppb / 1.3)), clampView())} />
+        <IconBtn icon="plus" label="Zoom in" onClick={() => ((view.current.ppb = Math.min(400, view.current.ppb * 1.3)), clampView())} />
+      </div>
+      <div className="pr-body" ref={wrap}>
+        <canvas ref={cv} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onWheel={onWheel} />
+      </div>
+    </div>
+  )
+}

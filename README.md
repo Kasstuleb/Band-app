@@ -1,0 +1,105 @@
+# Band
+
+A music production app that runs in the browser. Synths, drum machines, a
+piano roll, a mixer, recording and effects, in one page that installs like an
+app and keeps working with no connection. No backend, no accounts: songs and
+recordings stay on your device.
+
+- Works in desktop Chrome and Edge (Windows, Mac) and in Safari on iPad.
+- Every sound is synthesized in the browser. No samples, no third-party audio.
+- MIT licence.
+
+## Install it as an app
+
+Open the hosted page once while online (for this repository, the GitHub Pages
+address shown under **Settings → Pages**, usually
+`https://<user>.github.io/<repo>/`). After that it starts offline.
+
+**Mac or Windows, Chrome or Edge**
+
+1. Open the page.
+2. Click the install icon at the right end of the address bar (a screen with a
+   down arrow), or open the browser menu and choose **Cast, save and share →
+   Install page as app** (Chrome) or **Apps → Install this site as an app**
+   (Edge).
+3. Band now has its own window and an icon in the Dock, Launchpad or Start
+   menu.
+
+**Mac, Safari** (macOS 14 Sonoma or later)
+
+1. Open the page.
+2. **File → Add to Dock**.
+
+**iPad**
+
+1. Open the page in Safari.
+2. Tap **Share**, then **Add to Home Screen**.
+3. Start Band from the new icon. Web MIDI is not available on iPad, so use the
+   on-screen keys and pads (or a Bluetooth keyboard for the typing-keys piano).
+
+Your songs are stored by the browser for that address. Use **Menu → Save a
+copy as file** to keep backups or move a song to another device.
+
+## Run it yourself
+
+You need [Node.js](https://nodejs.org) 22 or later.
+
+```sh
+git clone https://github.com/<user>/<repo>.git
+cd <repo>
+npm install
+npm run dev        # development server with hot reload
+npm run build      # static build in ./dist
+npm run preview    # serve the build locally
+```
+
+The build is fully static and uses only relative URLs, so `dist/` can be
+dropped into any folder of any web server. `node scripts/serve.mjs 8080
+/any/sub/path/` serves it from a sub-path to prove the point.
+
+A page must be served over `https://` or from `localhost` for audio worklets,
+offline support and microphone access to work. Opening `index.html` straight
+from disk will not work.
+
+## Put it on GitHub Pages
+
+1. Push this repository to GitHub.
+2. In the repository, open **Settings → Pages** and set **Source** to
+   **GitHub Actions**.
+3. Push to `main` (or run the workflow by hand from the **Actions** tab).
+   `.github/workflows/deploy.yml` runs the tests, builds, and publishes
+   `dist/`.
+
+## Checks
+
+```sh
+npm test               # unit tests: timing, scheduling, sounds, edits
+npm run bench          # CPU cost and garbage per plugin, 16-track engine run
+npm run check:browser  # end-to-end run in headless Chrome (needs Python + Playwright)
+```
+
+## How it is built
+
+- TypeScript, React, Vite.
+- One audio engine written as plain TypeScript (`src/engine`). The same class
+  runs in an AudioWorklet for playback, in a Worker for export, and in Node
+  for tests. The sequencer lives inside the engine, so note timing is
+  sample-accurate and independent of the UI thread.
+- Every instrument and effect implements one plugin interface
+  (`src/engine/plugin.ts`): a descriptor with parameters and presets, and a
+  DSP factory. The UI for a plugin is generated from its descriptor. To add a
+  module, write the file and add it to `src/engine/registry.ts`.
+- Projects are plain JSON in IndexedDB; recordings go to the origin-private
+  file system where the browser allows writing it, IndexedDB otherwise.
+- A hand-written service worker precaches the whole build.
+
+See [PLAN.md](PLAN.md) for the architecture and [REPORT.md](REPORT.md) for what
+works, what is rough and what is missing.
+
+## Licence and credits
+
+MIT, see [LICENSE](LICENSE).
+
+The interface typeface is [Bricolage Grotesque](https://github.com/ateliertriay/bricolage),
+SIL Open Font License 1.1, bundled through `@fontsource-variable/bricolage-grotesque`.
+Runtime dependencies: React, Immer, fflate (all MIT).

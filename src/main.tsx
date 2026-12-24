@@ -1,0 +1,43 @@
+import '@fontsource-variable/bricolage-grotesque/wght.css'
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { host } from './audio/host'
+import { initKeyboard } from './audio/keyboard'
+import { loadLibrary } from './state/library'
+import { initAutosave } from './state/projects'
+import { store } from './state/store'
+import { ui } from './state/ui'
+import { App } from './ui/App'
+import './ui/app.css'
+
+initKeyboard()
+initAutosave()
+void loadLibrary()
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
+
+// Offline support: the service worker precaches the whole app.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    // only an update of an already-installed app is worth announcing
+    const hadController = !!navigator.serviceWorker.controller
+    navigator.serviceWorker
+      .register(new URL('./sw.js', document.baseURI), { scope: './' })
+      .then((reg) => {
+        reg.addEventListener('updatefound', () => {
+          const sw = reg.installing
+          sw?.addEventListener('statechange', () => {
+            if (sw.state === 'activated' && hadController) ui.toast('A new version is ready. Reload to use it.', 6000)
+          })
+        })
+      })
+      .catch((err) => console.warn('Service worker registration failed', err))
+  })
+}
+
+// Handy for debugging and for the browser tests.
+;(window as unknown as Record<string, unknown>).__band = { host, store, ui }

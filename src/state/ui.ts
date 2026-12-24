@@ -1,0 +1,111 @@
+import { useSyncExternalStore } from 'react'
+
+export type View = 'arrange' | 'mixer' | 'launcher'
+export type Panel = 'editor' | 'sound' | 'fx' | 'keys' | null
+
+export interface UIState {
+  started: boolean
+  view: View
+  panel: Panel
+  selTrack: string | null
+  selClip: string | null
+  /** pixels per beat in the arrangement */
+  zoom: number
+  /** snap grid in beats (0 = off) */
+  snap: number
+  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'help'
+  toast: string
+  playing: boolean
+  recording: boolean
+  /** MIDI learn: waiting for a control to be moved for this target */
+  learn: string | null
+  /** drum pattern being edited */
+  pattern: number
+  midiInputs: string[]
+  inputOn: boolean
+  /** the automation lane shown under a track: trackId -> lane id */
+  autoLane: Record<string, string>
+  /** which pads / keys octave the on-screen keyboard shows */
+  octave: number
+  /** a question for the user: text entry (value is a string) or yes/no (value is null) */
+  prompt: { title: string; value: string | null; ok: string } | null
+  /** height of the bottom panel in pixels (0 = collapsed) */
+  panelH: number
+}
+
+type Listener = () => void
+
+class UI {
+  state: UIState = {
+    started: false,
+    view: 'arrange',
+    panel: 'editor',
+    selTrack: null,
+    selClip: null,
+    zoom: 28,
+    snap: 0.25,
+    dialog: null,
+    toast: '',
+    playing: false,
+    recording: false,
+    learn: null,
+    pattern: 0,
+    midiInputs: [],
+    inputOn: false,
+    autoLane: {},
+    octave: 3,
+    prompt: null,
+    panelH: 340,
+  }
+  private listeners = new Set<Listener>()
+  private toastTimer = 0
+  subscribe = (l: Listener) => {
+    this.listeners.add(l)
+    return () => {
+      this.listeners.delete(l)
+    }
+  }
+  set(patch: Partial<UIState>) {
+    let changed = false
+    for (const k in patch) if ((patch as Record<string, unknown>)[k] !== (this.state as unknown as Record<string, unknown>)[k]) changed = true
+    if (!changed) return
+    this.state = { ...this.state, ...patch }
+    for (const l of this.listeners) l()
+  }
+  toast(msg: string, ms = 2600) {
+    this.set({ toast: msg })
+    clearTimeout(this.toastTimer)
+    this.toastTimer = window.setTimeout(() => this.set({ toast: '' }), ms)
+  }
+}
+
+export const ui = new UI()
+
+export function useUI<T>(sel: (s: UIState) => T): T {
+  return useSyncExternalStore(ui.subscribe, () => sel(ui.state))
+}
+
+let resolver: ((v: string | null) => void) | null = null
+
+/** Ask the user for a line of text. Resolves with null when cancelled. */
+export function askText(title: string, value = '', ok = 'Save'): Promise<string | null> {
+  return new Promise((res) => {
+    resolver?.(null)
+    resolver = res
+    ui.set({ prompt: { title, value, ok } })
+  })
+}
+/** Ask a yes/no question. */
+export function askConfirm(title: string, ok = 'Delete'): Promise<boolean> {
+  return new Promise((res) => {
+    resolver?.(null)
+    resolver = (v) => res(v !== null)
+    ui.set({ prompt: { title, value: null, ok } })
+  })
+}
+export function answerPrompt(v: string | null) {
+  const r = resolver
+  resolver = null
+  ui.set({ prompt: null })
+  r?.(v)
+}

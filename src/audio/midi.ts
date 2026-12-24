@@ -1,0 +1,101 @@
+/** Web MIDI input. Optional: where the API is missing (iPad Safari) this does nothing. */
+import { fromNorm } from '../engine/plugin'
+import { getPlugin } from '../engine/registry'
+import { faderToGain } from '../core/time'
+import { store } from '../state/store'
+import { ui } from '../state/ui'
+import { host } from './host'
+
+let started = false
+let sustain = false
+const sustained = new Set<number>()
+
+function target(): string | null {
+  const t = store.track(ui.state.selTrack)
+  return t && t.kind === 'inst' ? t.id : null
+}
+
+/** Apply a normalized 0..1 value to a learn target "trackId|pluginId|paramId". */
+export function applyTarget(tgt: string, norm: number, key: string) {
+  const [trackId, pluginId, paramId] = tgt.split('|')
+  store.update(
+    (p) => {
+      if (trackId === 'master' && pluginId === 'mix') {
+        p.master.vol = faderToGain(norm)
+        return
+      }
+      const t = p.tracks.find((x) => x.id === trackId)
+      if (!t && trackId !== 'master') return
+      if (pluginId === 'mix' && t) {
+        if (paramId === 'vol') t.vol = faderToGain(norm)
+        else if (paramId === 'pan') t.pan = norm * 2 - 1
+        return
+      }
+      const list = t ? [t.inst, ...t.fx] : p.master.fx
+      const pl = list.find((x) => x && x.id === pluginId)
+      if (!pl) return
+      const d = getPlugin(pl.type)?.params.find((x) => x.id === paramId)
+      if (d) pl.params[paramId] = fromNorm(d, norm)
+    },
+    { key },
+  )
+}
+
+function onMessage(e: MIDIMessageEvent) {
+  const d = e.data
+  if (!d || d.length < 2) return
+  const cmd = d[0] & 0xf0
+  const d1 = d[1]
+  const d2 = d[2] ?? 0
+  if (cmd === 0x90 && d2 > 0) {
+    sustained.delete(d1)
+    host.noteOn(target(), d1, d2)
+  } else if (cmd === 0x80 || cmd === 0x90) {
+    if (sustain) sustained.add(d1)
+    else host.noteOff(target(), d1)
+  } else if (cmd === 0xb0) {
+    if (d1 === 64) {
+      sustain = d2 >= 64
+      if (!sustain) {
+        for (const n of sustained) host.noteOff(target(), n)
+        sustained.clear()
+      }
+      return
+    }
+    const cc = 'cc' + d1
+    const learn = ui.state.learn
+    if (learn) {
+      store.update((p) => {
+        for (const k of Object.keys(p.midiMap)) if (p.midiMap[k] === learn) delete p.midiMap[k]
+        p.midiMap[cc] = learn
+      })
+      ui.set({ learn: null })
+      ui.toast(`Linked to controller ${d1}`)
+      return
+    }
+    const tgt = store.project.midiMap[cc]
+    if (tgt) applyTarget(tgt, d2 / 127, 'midi-' + cc)
+  }
+}
+
+export async function initMidi() {
+  if (started || !('requestMIDIAccess' in navigator)) return
+  started = true
+  try {
+    const access = await navigator.requestMIDIAccess()
+    const hook = () => {
+      const names: string[] = []
+      access.inputs.forEach((inp) => {
+        inp.onmidimessage = onMessage
+        names.push(inp.name ?? 'MIDI input')
+      })
+      ui.set({ midiInputs: names })
+    }
+    hook()
+    access.onstatechange = hook
+  } catch {
+    /* permission denied or unsupported: on-screen and computer keyboard still work */
+  }
+}
+
+export const midiSupported = () => 'requestMIDIAccess' in navigator

@@ -1,0 +1,530 @@
+/**
+ * Main-thread side of the audio engine: owns the AudioContext and the worklet
+ * node, mirrors project changes to the engine, and collects what the engine
+ * reports back (position, meters, recorded notes and audio).
+ */
+import { audioClip, midiClip } from '../core/factory'
+import { barBeats, beatsToSec, floorTo, secToBeats, uid } from '../core/time'
+import type { ID, Note, Project, Track } from '../core/types'
+import { encodeWav } from '../core/wav'
+import { clipsMsg, songMsg, trackMsg, type FromEngine, type ToEngine } from '../engine/engine'
+import workletUrl from '../engine/worklet.ts?worker&url'
+import { getAudio, putAudio } from '../state/audiostore'
+import { store } from '../state/store'
+import { ui } from '../state/ui'
+
+interface RecNotes {
+  open: Map<number, { beat: number; vel: number }>
+  notes: Note[]
+}
+export interface RecAudio {
+  chunks: Float32Array[][]
+  frames: number
+  beat: number
+  /** min/max pairs for the live waveform, one pair per PEAK_BUCKET frames */
+  peaks: number[]
+}
+export const PEAK_BUCKET = 512
+
+type AudioSessionNav = Navigator & { audioSession?: { type: string } }
+
+class Host {
+  ctx: AudioContext | null = null
+  node: AudioWorkletNode | null = null
+  beat = 0
+  playing = false
+  recording = false
+  /** [masterL, masterR, track0L, track0R, ...] in project track order */
+  peaks: Float32Array = new Float32Array(2)
+  /** master limiter gain (1 = no reduction) */
+  gr = 1
+  /** launcher state per track: slot >= 0 playing, <= -2 queued (slot = -2 - v), -1 stop queued */
+  launch: Record<ID, number> = {}
+  buffers = new Map<ID, AudioBuffer>()
+  recStart = 0
+  recAudio = new Map<ID, RecAudio>()
+  /** extra recording latency compensation set by the user, ms */
+  latencyMs = Number(localStorage.getItem('band.latency') ?? 0)
+  /** bumps when buffers change (waveforms redraw) */
+  bufRev = 0
+
+  private tickAt = 0
+  private loading = new Set<ID>()
+  private sent: Project | null = null
+  private sentTracks = new Map<ID, Track>()
+  private recNotes = new Map<ID, RecNotes>()
+  private stream: MediaStream | null = null
+  private src: MediaStreamAudioSourceNode | null = null
+  private held = new Map<number, ID>()
+  private starting: Promise<void> | null = null
+  private subscribed = false
+
+  /** Create the audio graph. Must be called from a user gesture. */
+  start(): Promise<void> {
+    if (this.ctx && this.node) return this.ctx.resume()
+    if (!this.starting) this.starting = this.boot()
+    return this.starting
+  }
+
+  private async boot() {
+    const nav = navigator as AudioSessionNav
+    try {
+      if (nav.audioSession) nav.audioSession.type = 'playback'
+    } catch {
+      /* not supported */
+    }
+    const ctx = new AudioContext({ latencyHint: 'interactive' })
+    void ctx.resume()
+    await ctx.audioWorklet.addModule(workletUrl)
+    const node = new AudioWorkletNode(ctx, 'band-engine', {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+      channelCount: 2,
+      channelCountMode: 'explicit',
+      channelInterpretation: 'discrete',
+    })
+    node.port.onmessage = (e) => this.onMsg(e.data as FromEngine)
+    node.connect(ctx.destination)
+    this.ctx = ctx
+    this.node = node
+    await ctx.resume()
+    this.sent = null
+    this.sentTracks.clear()
+    this.sync()
+    if (!this.subscribed) {
+      this.subscribed = true
+      store.subscribe(() => this.sync())
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && this.ctx?.state !== 'running') void this.ctx?.resume()
+    })
+  }
+
+  post(m: ToEngine, transfer?: Transferable[]) {
+    this.node?.port.postMessage(m, transfer ?? [])
+  }
+
+  // ------------------------------------------------------------------ project -> engine
+
+  private sync() {
+    if (!this.node) return
+    const p = store.project
+    const prev = this.sent
+    if (p === prev) return
+    let orderChanged = !prev || prev.tracks.length !== p.tracks.length
+    if (prev && !orderChanged && prev.tracks !== p.tracks) for (let i = 0; i < p.tracks.length; i++) if (p.tracks[i].id !== prev.tracks[i].id) orderChanged = true
+    if (!prev || orderChanged || prev.bpm !== p.bpm || prev.sigNum !== p.sigNum || prev.sigDen !== p.sigDen || prev.loop !== p.loop || prev.metro !== p.metro || prev.master !== p.master) {
+      this.post(songMsg(p))
+    }
+    for (const t of p.tracks) {
+      const old = this.sentTracks.get(t.id)
+      if (old === t) continue
+      if (
+        !old || old.inst !== t.inst || old.fx !== t.fx || old.vol !== t.vol || old.pan !== t.pan || old.mute !== t.mute || old.solo !== t.solo ||
+        old.arm !== t.arm || old.monitor !== t.monitor || old.input !== t.input || old.sends !== t.sends || old.out !== t.out || old.auto !== t.auto || old.kind !== t.kind
+      ) {
+        this.post(trackMsg(t))
+      }
+      if (!old || old.clips !== t.clips || old.patterns !== t.patterns || old.swing !== t.swing || old.slots !== t.slots) this.post(clipsMsg(t))
+      this.sentTracks.set(t.id, t)
+    }
+    if (orderChanged) {
+      for (const id of [...this.sentTracks.keys()]) {
+        if (!p.tracks.some((t) => t.id === id)) {
+          this.post({ t: 'rmTrack', id })
+          this.sentTracks.delete(id)
+        }
+      }
+    }
+    this.sent = p
+    this.ensureAudio(p)
+  }
+
+  /** Ids of all audio files a project refers to. */
+  audioIds(p: Project): Set<ID> {
+    const ids = new Set<ID>()
+    const scan = (d: unknown) => {
+      if (!d || typeof d !== 'object') return
+      for (const [k, v] of Object.entries(d as Record<string, unknown>)) {
+        if (k === 'audioId' && typeof v === 'string' && v) ids.add(v)
+        else if (typeof v === 'object') scan(v)
+      }
+    }
+    for (const t of p.tracks) {
+      for (const c of t.clips) if (c.kind === 'audio') ids.add(c.audioId)
+      for (const c of t.slots) if (c && c.kind === 'audio') ids.add(c.audioId)
+      if (t.inst) scan(t.inst.data)
+    }
+    return ids
+  }
+
+  private ensureAudio(p: Project) {
+    for (const id of this.audioIds(p)) if (!this.buffers.has(id) && !this.loading.has(id)) void this.loadAudio(id)
+  }
+
+  private async loadAudio(id: ID) {
+    if (!this.ctx) return
+    this.loading.add(id)
+    try {
+      const blob = await getAudio(id)
+      if (!blob) return
+      const buf = await this.ctx.decodeAudioData(await blob.arrayBuffer())
+      this.addBuffer(id, buf)
+    } catch (err) {
+      console.warn('Could not load audio', id, err)
+    } finally {
+      this.loading.delete(id)
+    }
+  }
+
+  addBuffer(id: ID, buf: AudioBuffer) {
+    this.buffers.set(id, buf)
+    const ch: Float32Array[] = []
+    for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) ch.push(buf.getChannelData(c).slice())
+    this.post({ t: 'audio', id, ch, sr: buf.sampleRate }, ch.map((c) => c.buffer))
+    this.bufRev++
+    this.changed()
+  }
+
+  /** Decode and store a user file; returns the new audio id. */
+  async importAudio(file: Blob): Promise<{ id: ID; buf: AudioBuffer }> {
+    await this.start()
+    const data = await file.arrayBuffer()
+    const buf = await this.ctx!.decodeAudioData(data.slice(0))
+    const id = uid()
+    await putAudio(id, file)
+    this.addBuffer(id, buf)
+    return { id, buf }
+  }
+
+  private listeners = new Set<() => void>()
+  /** Subscribe to buffer / recording changes (waveform redraw). */
+  onChange(l: () => void) {
+    this.listeners.add(l)
+    return () => {
+      this.listeners.delete(l)
+    }
+  }
+  private changed() {
+    for (const l of this.listeners) l()
+  }
+
+  // ------------------------------------------------------------------ transport
+
+  /** Interpolated playhead position in beats. */
+  now(): number {
+    if (!this.playing) return this.beat
+    const p = store.project
+    let b = this.beat + (((performance.now() - this.tickAt) / 1000) * p.bpm) / 60
+    if (p.loop.on && !this.audioRecording() && this.beat < p.loop.end && b >= p.loop.end) b = p.loop.start + (b - p.loop.end)
+    return b
+  }
+
+  play() {
+    if (!this.node) return
+    this.post({ t: 'play', beat: this.beat })
+    this.playing = true
+    this.tickAt = performance.now()
+    ui.set({ playing: true })
+  }
+
+  stop() {
+    if (!this.node) return
+    if (this.playing) {
+      this.post({ t: 'stop' })
+      this.beat = this.now()
+      this.playing = false
+      ui.set({ playing: false })
+    } else {
+      const lp = store.project.loop
+      this.seek(lp.on && this.beat > lp.start ? lp.start : 0)
+      this.post({ t: 'panic' })
+    }
+  }
+
+  toggle() {
+    if (this.playing) this.stop()
+    else this.play()
+  }
+
+  seek(beat: number) {
+    this.beat = Math.max(0, beat)
+    this.tickAt = performance.now()
+    this.post({ t: 'seek', beat: this.beat })
+    this.changed()
+  }
+
+  private audioRecording() {
+    return this.recording && store.project.tracks.some((t) => t.kind === 'audio' && t.arm)
+  }
+
+  async record() {
+    if (!this.node) return
+    if (this.recording) {
+      this.stop()
+      return
+    }
+    let p = store.project
+    if (!p.tracks.some((t) => t.arm)) {
+      const sel = store.track(ui.state.selTrack) ?? p.tracks.find((t) => t.kind !== 'bus')
+      if (!sel || sel.kind === 'bus') {
+        ui.toast('Add a track to record on first')
+        return
+      }
+      store.update((d) => {
+        const t = d.tracks.find((x) => x.id === sel.id)
+        if (t) t.arm = true
+      }, { undo: false })
+      p = store.project
+    }
+    if (p.tracks.some((t) => t.kind === 'audio' && t.arm)) {
+      const ok = await this.enableInput()
+      if (!ok) return
+    }
+    if (this.playing) this.post({ t: 'stop' })
+    this.recNotes.clear()
+    this.recAudio.clear()
+    this.recStart = this.beat
+    this.post({ t: 'play', beat: this.beat, rec: true, countIn: p.countIn ? barBeats(p) : 0 })
+    this.playing = true
+    this.recording = true
+    this.tickAt = performance.now()
+    if (p.countIn) this.beat -= barBeats(p)
+    ui.set({ playing: true, recording: true })
+  }
+
+  // ------------------------------------------------------------------ live notes
+
+  noteOn(trackId: ID | null, note: number, vel: number) {
+    if (!trackId || note < 0 || note > 127) return
+    this.held.set(note, trackId)
+    this.post({ t: 'noteOn', id: trackId, note, vel })
+  }
+
+  noteOff(_trackId: ID | null, note: number) {
+    const id = this.held.get(note) ?? _trackId
+    this.held.delete(note)
+    if (id) this.post({ t: 'noteOff', id, note })
+  }
+
+  /** Play a short audition phrase on a track (used by the preset browser). */
+  audition(trackId: ID, kind: 'drums' | 'bass' | 'chord' | 'note') {
+    if (!this.node) return
+    const hit = (n: number, at: number, len: number, vel = 100) => {
+      window.setTimeout(() => this.post({ t: 'noteOn', id: trackId, note: n, vel }), at)
+      window.setTimeout(() => this.post({ t: 'noteOff', id: trackId, note: n }), at + len)
+    }
+    if (kind === 'drums') {
+      hit(36, 0, 80)
+      hit(42, 160, 60, 80)
+      hit(38, 320, 80)
+      hit(42, 480, 60, 80)
+      hit(36, 560, 80, 90)
+      hit(46, 640, 200, 84)
+    } else if (kind === 'bass') {
+      hit(36, 0, 260)
+      hit(48, 300, 160, 90)
+      hit(43, 500, 300, 96)
+    } else if (kind === 'chord') {
+      hit(57, 0, 900, 86)
+      hit(60, 0, 900, 86)
+      hit(64, 0, 900, 86)
+    } else {
+      hit(60, 0, 240)
+      hit(67, 260, 240, 96)
+      hit(72, 520, 380, 104)
+    }
+  }
+
+  // ------------------------------------------------------------------ microphone / interface input
+
+  async enableInput(deviceId?: string): Promise<boolean> {
+    await this.start()
+    if (this.src && !deviceId) return true
+    if (!navigator.mediaDevices?.getUserMedia) {
+      ui.toast('This browser cannot record audio')
+      return false
+    }
+    try {
+      const nav = navigator as AudioSessionNav
+      try {
+        if (nav.audioSession) nav.audioSession.type = 'play-and-record'
+      } catch {
+        /* not supported */
+      }
+      const id = deviceId ?? localStorage.getItem('band.input') ?? undefined
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, ...(id ? { deviceId: { ideal: id } } : {}) },
+      })
+      this.src?.disconnect()
+      this.stream?.getTracks().forEach((t) => t.stop())
+      this.stream = stream
+      this.src = this.ctx!.createMediaStreamSource(stream)
+      this.src.connect(this.node!)
+      if (deviceId) localStorage.setItem('band.input', deviceId)
+      ui.set({ inputOn: true })
+      return true
+    } catch (err) {
+      console.warn(err)
+      ui.toast('Microphone access was not allowed')
+      return false
+    }
+  }
+
+  /** Estimated round-trip latency in seconds, used to line recordings up with what was heard. */
+  latency(): number {
+    const ctx = this.ctx
+    if (!ctx) return 0
+    const out = (ctx as AudioContext & { outputLatency?: number }).outputLatency || ctx.baseLatency || 0
+    const settings = this.stream?.getAudioTracks()[0]?.getSettings() as (MediaTrackSettings & { latency?: number }) | undefined
+    return out + (settings?.latency ?? 0) + this.latencyMs / 1000
+  }
+
+  setLatencyMs(ms: number) {
+    this.latencyMs = ms
+    localStorage.setItem('band.latency', String(ms))
+  }
+
+  // ------------------------------------------------------------------ engine -> UI
+
+  private onMsg(m: FromEngine) {
+    switch (m.t) {
+      case 'tick': {
+        this.beat = m.beat
+        this.tickAt = performance.now()
+        this.peaks = m.peaks
+        this.gr = m.gr
+        this.launch = m.launch
+        const wasRec = this.recording
+        this.playing = m.playing
+        this.recording = m.rec
+        if (ui.state.playing !== m.playing || ui.state.recording !== m.rec) ui.set({ playing: m.playing, recording: m.rec })
+        if (wasRec && !m.rec) this.finishNotes()
+        break
+      }
+      case 'recNote': {
+        let r = this.recNotes.get(m.id)
+        if (!r) this.recNotes.set(m.id, (r = { open: new Map(), notes: [] }))
+        const p = store.project
+        const beat = m.beat - secToBeats(this.latency(), p.bpm)
+        if (m.on) r.open.set(m.note, { beat, vel: m.vel })
+        else {
+          const o = r.open.get(m.note)
+          if (o) {
+            r.open.delete(m.note)
+            let len = beat - o.beat
+            if (len <= 0) len = p.loop.on ? Math.max(0.05, p.loop.end - o.beat) : 0.1
+            r.notes.push({ id: uid(), start: o.beat, len: Math.max(0.03, len), pitch: m.note, vel: o.vel })
+          }
+        }
+        break
+      }
+      case 'recAudio': {
+        let r = this.recAudio.get(m.id)
+        if (!r || m.first) {
+          r = { chunks: [], frames: 0, beat: m.beat, peaks: [] }
+          this.recAudio.set(m.id, r)
+        }
+        const ch = m.ch.map((c) => c.subarray(0, m.n))
+        r.chunks.push(ch)
+        r.frames += m.n
+        const d = ch[0]
+        for (let i = 0; i < d.length; i += PEAK_BUCKET) {
+          let lo = 1
+          let hi = -1
+          const end = Math.min(d.length, i + PEAK_BUCKET)
+          for (let j = i; j < end; j++) {
+            if (d[j] < lo) lo = d[j]
+            if (d[j] > hi) hi = d[j]
+          }
+          r.peaks.push(lo, hi)
+        }
+        this.changed()
+        break
+      }
+      case 'recEnd':
+        void this.finishAudio(m.id)
+        break
+    }
+  }
+
+  /** Commit recorded notes to the project as one undo step. */
+  private finishNotes() {
+    const rec = this.recNotes
+    this.recNotes = new Map()
+    const endBeat = this.beat
+    const start = this.recStart
+    const any = [...rec.values()].some((r) => r.notes.length || r.open.size)
+    if (!any) return
+    store.update((p) => {
+      const bar = barBeats(p)
+      for (const [id, r] of rec) {
+        for (const [pitch, o] of r.open) r.notes.push({ id: uid(), start: o.beat, len: Math.max(0.1, endBeat - o.beat), pitch, vel: o.vel })
+        if (!r.notes.length) continue
+        const t = p.tracks.find((x) => x.id === id)
+        if (!t) continue
+        for (const n of r.notes) if (n.start < start) n.start = start
+        const first = Math.min(...r.notes.map((n) => n.start))
+        const last = Math.max(...r.notes.map((n) => n.start + n.len))
+        let clip = t.clips.find((c) => c.kind === 'midi' && c.start <= first + 1e-6 && c.start + c.len > first)
+        if (!clip || clip.kind !== 'midi') {
+          const cs = floorTo(first, bar)
+          clip = midiClip(cs, Math.max(bar, Math.ceil((last - cs) / bar - 1e-6) * bar), [], 'Take')
+          t.clips.push(clip)
+        } else if (last > clip.start + clip.len) clip.len = Math.ceil((last - clip.start) / bar - 1e-6) * bar
+        for (const n of r.notes) clip.notes.push({ ...n, start: n.start - clip.start })
+        clip.notes.sort((a, b) => a.start - b.start)
+        if (ui.state.selTrack === id) ui.set({ selClip: clip.id })
+      }
+    })
+  }
+
+  /** Turn recorded audio into a file, a buffer and a region. */
+  private async finishAudio(trackId: ID) {
+    const r = this.recAudio.get(trackId)
+    if (!r || !this.ctx) return
+    const nc = r.chunks[0]?.length ?? 1
+    const data: Float32Array[] = []
+    for (let c = 0; c < nc; c++) {
+      const out = new Float32Array(r.frames)
+      let o = 0
+      for (const ch of r.chunks) {
+        out.set(ch[c], o)
+        o += ch[c].length
+      }
+      data.push(out)
+    }
+    const sr = this.ctx.sampleRate
+    if (r.frames > sr * 0.05) {
+      const id = uid()
+      const buf = this.ctx.createBuffer(nc, r.frames, sr)
+      for (let c = 0; c < nc; c++) buf.copyToChannel(data[c] as Float32Array<ArrayBuffer>, c)
+      this.addBuffer(id, buf)
+      const lat = Math.min(this.latency(), r.frames / sr / 2)
+      const startBeat = Math.max(r.beat, this.recStart)
+      store.update((p) => {
+        const t = p.tracks.find((x) => x.id === trackId)
+        if (!t) return
+        const c = audioClip(startBeat, id, r.frames / sr - lat, 'Take')
+        c.offset = lat
+        t.clips.push(c)
+      })
+      try {
+        await putAudio(id, new Blob([encodeWav(data, sr, 24)], { type: 'audio/wav' }))
+      } catch (err) {
+        console.warn(err)
+        ui.toast('Could not save the recording to storage')
+      }
+    }
+    this.recAudio.delete(trackId)
+    this.changed()
+  }
+
+  /** Seconds of the project up to the end of the last region. */
+  songSeconds(endBeat: number): number {
+    return beatsToSec(endBeat, store.project.bpm)
+  }
+}
+
+export const host = new Host()
