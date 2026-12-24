@@ -24,6 +24,8 @@ export interface UIState {
   midiInputs: string[]
   inputOn: boolean
   /** the automation lane shown under a track: trackId -> lane id */
+  /** while playing, knob and fader moves are written into automation lanes */
+  autoWrite: boolean
   autoLane: Record<string, string>
   /** which pads / keys octave the on-screen keyboard shows */
   octave: number
@@ -57,6 +59,7 @@ class UI {
     midiInputs: [],
     inputOn: false,
     autoLane: {},
+    autoWrite: false,
     octave: 3,
     prompt: null,
     panelH: 340,

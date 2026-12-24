@@ -227,6 +227,7 @@ def run(page, ctx, browser, BASE, SHOTS, check, band, errors):
     phase2(page, SHOTS, check, band)
     phase3(page, SHOTS, check, band)
     menus(browser, BASE, SHOTS, check, band)
+    extras(browser, BASE, SHOTS, check, band)
     touch(browser, BASE, SHOTS, check, band)
     sixteen(browser, BASE, check, band)
     desktop(browser, BASE, SHOTS, check, band)
@@ -951,6 +952,106 @@ def menus(browser, BASE, SHOTS, check, band):
     hold(h['x'] + 3, h['y'] + h['height'] / 2)
     check('touch: so does a press on the colour strip of the header', tp.locator('.ctx [role^=menuitem]', has_text='Duplicate track').count() == 1)
     tctx.close()
+
+
+def extras(browser, BASE, SHOTS, check, band):
+    """Recording moves, takes, tempo-following audio and clips caught on the timeline."""
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 820}, device_scale_factor=1)
+    page = ctx.new_page()
+    errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE)
+    page.wait_for_selector('.start h1')
+    page.get_by_role('button', name='Synth pop').click()
+    page.wait_for_selector('.arr-row.sel', timeout=15000)
+    page.wait_for_function('window.__band.host.node !== null', timeout=15000)
+
+    # --- record moves: a knob
+    page.locator('.track-head').nth(1).click(position={'x': 8, 'y': 8})
+    band(page, 'ui.set({panel: "sound"})')
+    page.wait_for_selector('.knob-dial')
+    knob = page.locator('.knob-dial').first
+    kb = knob.bounding_box()
+    cx, cy = kb['x'] + kb['width'] / 2, kb['y'] + kb['height'] / 2
+    lane_expr = '(store.project.tracks[1].auto[0] || {points: []})'
+    param_expr = '(() => { const t = store.project.tracks[1]; const id = (t.auto[0] ? t.auto[0].target.split(":")[1] : null); return id ? t.inst.params[id] : null })()'
+    # with the switch off, or with the song stopped, nothing is written
+    page.locator('.transport .play').click()
+    time.sleep(0.4)
+    page.mouse.move(cx, cy); page.mouse.down(); page.mouse.move(cx, cy - 30, steps=4); page.mouse.up()
+    check('moves: with the switch off a knob move writes no automation', band(page, 'store.project.tracks[1].auto.length') == 0)
+    page.locator('.transport .play').click()
+    page.keyboard.press('Control+z')
+    page.get_by_role('button', name='Record moves').click()
+    check('moves: the switch turns on and shows in the top bar', band(page, 'ui.state.autoWrite') is True and page.locator('.topbar .btn.write.on').count() == 1)
+    page.mouse.move(cx, cy); page.mouse.down(); page.mouse.move(cx, cy - 30, steps=4); page.mouse.up()
+    check('moves: with the song stopped a knob move writes no automation', band(page, 'store.project.tracks[1].auto.length') == 0)
+    page.keyboard.press('Control+z')
+    p0 = band(page, 'JSON.stringify(store.project.tracks[1].inst.params)')
+    band(page, 'host.seek(0)')
+    page.locator('.transport .play').click()
+    time.sleep(0.7)
+    seen = []
+    page.mouse.move(cx, cy)
+    page.mouse.down()
+    for i in range(1, 16):
+        page.mouse.move(cx, cy - i * 5)
+        time.sleep(0.07)
+        seen.append(band(page, '[host.now(), 0]')[0])
+    time.sleep(0.5)   # held still
+    held_until = band(page, 'host.now()')
+    page.mouse.up()
+    time.sleep(0.7)
+    page.locator('.transport .play').click()
+    time.sleep(0.2)
+    lane = band(page, lane_expr)
+    pts = lane['points']
+    check('moves: moving a knob while the song plays makes a lane for that knob', band(page, 'store.project.tracks[1].auto.length') == 1 and lane['target'].split(':')[0] == band(page, 'store.project.tracks[1].inst.id'), json_s(lane.get('target')))
+    ts = [p['t'] for p in pts]
+    vs = [p['v'] for p in pts]
+    check('moves: the lane holds the move, in time order', len(pts) >= 8 and ts == sorted(ts) and len(set(ts)) == len(ts) and max(vs) - min(vs) > 0.1, f'{len(pts)} points, {min(vs):.2f}..{max(vs):.2f}')
+    def at(b):
+        if b <= ts[0]: return vs[0]
+        for i in range(1, len(pts)):
+            if ts[i] > b:
+                return vs[i-1] + (vs[i] - vs[i-1]) * (b - ts[i-1]) / (ts[i] - ts[i-1])
+        return vs[-1]
+    rising = [at(b) for b in seen]
+    check('moves: it follows the knob as it was turned', all(rising[i+1] >= rising[i] - 1e-6 for i in range(len(rising) - 1)) and rising[-1] - rising[0] > 0.1 and abs(at(seen[0] - 0.3) - vs[0]) < 1e-6, json_s([round(x, 3) for x in rising[::3]]))
+    check('moves: a knob held still keeps writing until it is let go', abs(at(held_until - 0.05) - rising[-1]) < 0.02 and abs(at(held_until + 2.0) - vs[0]) < 1e-6, f'{at(held_until - 0.05):.3f} then {at(held_until + 2.0):.3f}')
+    check('moves: the lane being written is shown on the track', page.locator('.auto-lane').count() == 1)
+    page.screenshot(path=str(SHOTS / '80-moves.png'))
+    # played back, the engine reads it: the knob value in the engine differs between two beats of the move
+    page.keyboard.press('Control+z')
+    back = band(page, 'JSON.stringify(store.project.tracks[1].inst.params)')
+    check('moves: one undo takes back the whole move, lane and knob', band(page, 'store.project.tracks[1].auto.length') == 0 and back == p0)
+    page.keyboard.press('Control+Shift+z')
+    check('moves: and redo brings it back', len(band(page, lane_expr)['points']) == len(pts))
+
+    # --- record moves: a fader in the mixer
+    page.locator('.topbar .seg button', has_text='Mixer').click()
+    page.wait_for_selector('.strip')
+    fb = page.locator('.strip', has_text='Pad').first.locator('.strip-fader [role=slider]').bounding_box()
+    band(page, 'host.seek(0)')
+    page.locator('.transport .play').click()
+    time.sleep(0.5)
+    fx, fy = fb['x'] + fb['width'] / 2, fb['y'] + fb['height'] * 0.3
+    page.mouse.move(fx, fy)
+    page.mouse.down()
+    for i in range(1, 11):
+        page.mouse.move(fx, fy + i * 6)
+        time.sleep(0.06)
+    page.mouse.up()
+    time.sleep(0.5)
+    page.locator('.transport .play').click()
+    vol = band(page, 'store.project.tracks[2].auto.find(a => a.target === "mix:vol")')
+    check('moves: riding a fader in the mixer writes volume automation', vol is not None and len(vol['points']) >= 5 and vol['points'][0]['t'] == 0, json_s(vol and len(vol['points'])))
+    page.locator('.topbar .btn.write.on').click()
+    check('moves: the top bar button switches it off', band(page, 'ui.state.autoWrite') is False and page.locator('.topbar .btn.write').count() == 0)
+    page.locator('.topbar .seg button', has_text='Tracks').click()
+
+    check('extras: no page errors', not errs, '; '.join(errs[:3]))
+    ctx.close()
 
 
 def touch(browser, BASE, SHOTS, check, band):

@@ -6,7 +6,8 @@ import type { AudioClip, Clip, Track } from '../core/types'
 import { getPlugin } from '../engine/registry'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
-import { addRegion, deleteSelectedClip, duplicateSelectedClip, selectClip, selectTrack, sendSelectedToLauncher, splitSelectedClip } from './actions'
+import { addRegion, deleteSelectedClip, duplicateSelectedClip, selectClip, selectTrack, sendSelectedToLauncher, setTrackVol, splitSelectedClip } from './actions'
+import { toggleAutoWrite } from './autowrite'
 import { AutoHead, AutoLaneView, toggleAutomation } from './Automation'
 import { openMenu, useLongPress } from './ContextMenu'
 import { clipMenu, laneMenu, trackMenu } from './menus'
@@ -120,6 +121,7 @@ function ArrToolbar() {
   const snap = useUI((s) => s.snap)
   const zoom = useUI((s) => s.zoom)
   const autoLane = useUI((s) => s.autoLane)
+  const autoWrite = useUI((s) => s.autoWrite)
   const clip = useProject((p) => findClip(p, selClip)?.clip ?? null)
   const track = useProject((p) => p.tracks.find((t) => t.id === selTrack))
   return (
@@ -167,6 +169,16 @@ function ArrToolbar() {
       )}
       <span className="grow" />
       <IconBtn icon="auto" text label="Automation" on={!!(selTrack && autoLane[selTrack])} disabled={!track} onClick={() => track && toggleAutomation(track.id)} />
+      <button
+        type="button"
+        className={`btn small write ${autoWrite ? 'on' : ''}`}
+        aria-pressed={autoWrite}
+        title="While the song plays, moving a knob or a fader writes the move into its automation lane"
+        onClick={() => toggleAutoWrite()}
+      >
+        <span className="write-dot" />
+        Record moves
+      </button>
       <span className="toolbar-sep" />
       <label className="field">
         <span>Snap</span>
@@ -353,7 +365,7 @@ const TrackRow = memo(function TrackRow({ track, index, zoom, bpm, selected, sel
             </button>
           ) : null}
           <div className="track-vol">
-            <Fader horizontal label={`${track.name} volume`} value={gainToFader(track.vol)} onChange={(v) => set((t) => void (t.vol = faderToGain(v)), 'vol:' + track.id)} onEnd={() => store.commit()} />
+            <Fader horizontal label={`${track.name} volume`} value={gainToFader(track.vol)} onChange={(v) => setTrackVol(track.id, v)} onEnd={() => store.commit()} />
             <Meter index={index + 1} horizontal />
           </div>
         </div>

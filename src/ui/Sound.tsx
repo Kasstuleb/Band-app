@@ -16,6 +16,7 @@ import { CHAIN_PRESETS } from '../core/chains'
 import { Choice, Icon, IconBtn, Knob, Seg } from './controls'
 import { SamplerEditor } from './SamplerEditor'
 import { showLane } from './Automation'
+import { toggleAutoWrite } from './autowrite'
 import { openMenu } from './ContextMenu'
 
 // ---------------------------------------------------------------- parameters
@@ -75,6 +76,7 @@ function ParamGrid({ trackId, plugin, def, color }: { trackId: ID; plugin: Plugi
                         showLane(trackId, `${plugin.id}:${p.id}`)
                       },
                     },
+                    { label: 'Record moves while the song plays', checked: ui.state.autoWrite, onClick: () => toggleAutoWrite() },
                   ]
                 : []),
               learn === target

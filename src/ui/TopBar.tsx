@@ -8,6 +8,7 @@ import { saveItem } from '../state/library'
 import { store, useHistory, useProject } from '../state/store'
 import { askText, ui, useUI, type View } from '../state/ui'
 import { Icon, IconBtn, Seg, useFrame } from './controls'
+import { toggleAutoWrite } from './autowrite'
 import { EXTRA_MENU, LAUNCHER } from './menu'
 
 export interface MenuItem {
@@ -150,6 +151,7 @@ function Signature() {
 export function TopBar() {
   const playing = useUI((s) => s.playing)
   const recording = useUI((s) => s.recording)
+  const autoWrite = useUI((s) => s.autoWrite)
   const view = useUI((s) => s.view)
   const loopOn = useProject((p) => p.loop.on)
   const metro = useProject((p) => p.metro)
@@ -224,6 +226,12 @@ export function TopBar() {
       <Position />
       <Tempo />
       <Signature />
+      {autoWrite ? (
+        <button type="button" className="btn small write on" title="Knob and fader moves are being written into automation while the song plays. Tap to stop." onClick={() => toggleAutoWrite(false)}>
+          <span className="write-dot" />
+          Moves
+        </button>
+      ) : null}
 
       <span className="grow" />
       <Seg<View>

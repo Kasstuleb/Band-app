@@ -2552,3 +2552,29 @@ p {
 .strip > button.strip-name:hover {
   background: var(--panel-3);
 }
+
+/* "Record moves": knob and fader moves are written into automation */
+.btn.write {
+  gap: 8px;
+}
+
+.write-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  flex: none;
+}
+
+.btn.write.on {
+  background: var(--rec);
+  color: #1b1a20;
+}
+
+.btn.write.on .write-dot {
+  background: currentColor;
+}
+
+.topbar .btn.write {
+  flex: none;
+}

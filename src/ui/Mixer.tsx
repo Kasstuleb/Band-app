@@ -5,7 +5,7 @@ import type { Track } from '../core/types'
 import { P } from '../engine/plugin'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
-import { selectTrack } from './actions'
+import { selectTrack, setTrackPan, setTrackVol } from './actions'
 import { Fader, Knob, Meter, useFrame } from './controls'
 import { useRef } from 'react'
 import { openMenu } from './ContextMenu'
@@ -136,9 +136,9 @@ function Strip({ track, index, selected, buses }: { track: Track; index: number;
           </select>
         </label>
       ) : null}
-      <Knob def={PAN} size={44} value={track.pan} color={track.color} onChange={(v) => set((t) => void (t.pan = Math.abs(v) < 0.04 ? 0 : v), 'pan:' + track.id)} onEnd={() => store.commit()} />
+      <Knob def={PAN} size={44} value={track.pan} color={track.color} onChange={(v) => setTrackPan(track.id, Math.abs(v) < 0.04 ? 0 : v)} onEnd={() => store.commit()} />
       <div className="strip-fader">
-        <Fader label={`${track.name} volume`} value={gainToFader(track.vol)} onChange={(v) => set((t) => void (t.vol = faderToGain(v)), 'vol:' + track.id)} onEnd={() => store.commit()} />
+        <Fader label={`${track.name} volume`} value={gainToFader(track.vol)} onChange={(v) => setTrackVol(track.id, v)} onEnd={() => store.commit()} />
         <Meter index={index + 1} />
       </div>
       <div className="strip-db">{dbText(track.vol)} dB</div>

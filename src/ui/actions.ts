@@ -2,21 +2,43 @@
 import { host } from '../audio/host'
 import { audioClip as audioClipOf, instTrack, midiClip, newTrack, patternClip } from '../core/factory'
 import { anyClip, cloneClip, compatible, deleteClip, duplicateClip, duplicateTrack as dupTrack, findClip, findPlugin, findSlot, moveTrack as mvTrack, pasteClip, removeTrack, splitClip } from '../core/ops'
-import { barBeats, floorTo, patternBeats } from '../core/time'
+import { barBeats, faderToGain, floorTo, gainToFader, patternBeats } from '../core/time'
 import type { Clip, ID, PluginState } from '../core/types'
-import { defaults } from '../engine/plugin'
+import { defaults, toNorm } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
 import { store } from '../state/store'
 import { askConfirm, askText, ui } from '../state/ui'
+import { recordMove } from './autowrite'
 
 export function setParam(trackId: ID, pluginId: ID, paramId: string, v: number) {
+  const key = `param:${pluginId}:${paramId}`
+  const was = findPlugin(store.project, trackId, pluginId)
+  const def = was && getPlugin(was.type)?.params.find((d) => d.id === paramId)
+  const before = was && def ? (was.params[paramId] ?? def.def) : v
   store.update(
     (p) => {
       const pl = findPlugin(p, trackId, pluginId)
       if (pl) pl.params[paramId] = v
     },
-    { key: `param:${pluginId}:${paramId}` },
+    { key },
   )
+  if (def && !def.opts && trackId !== 'master') recordMove(trackId, `${pluginId}:${paramId}`, toNorm(def, v), toNorm(def, before), key)
+}
+
+/** Set a track's volume from a fader position 0..1. */
+export function setTrackVol(trackId: ID, fader: number) {
+  const key = 'vol:' + trackId
+  const before = gainToFader(store.track(trackId)?.vol ?? 1)
+  store.update((p) => void (p.tracks.find((t) => t.id === trackId)!.vol = faderToGain(fader)), { key })
+  recordMove(trackId, 'mix:vol', fader, before, key)
+}
+
+/** Set a track's pan, -1..1. */
+export function setTrackPan(trackId: ID, pan: number) {
+  const key = 'pan:' + trackId
+  const before = ((store.track(trackId)?.pan ?? 0) + 1) / 2
+  store.update((p) => void (p.tracks.find((t) => t.id === trackId)!.pan = pan), { key })
+  recordMove(trackId, 'mix:pan', (pan + 1) / 2, before, key)
 }
 
 export function applyPreset(trackId: ID, pluginId: ID, preset: { name: string; params: Record<string, number>; data?: unknown }) {

@@ -18,6 +18,21 @@ function target(): string | null {
 /** Apply a normalized 0..1 value to a learn target "trackId|pluginId|paramId". */
 export function applyTarget(tgt: string, norm: number, key: string) {
   const [trackId, pluginId, paramId] = tgt.split('|')
+  const before = moved.before(trackId, pluginId, paramId)
+  apply(trackId, pluginId, paramId, norm, key)
+  if (before !== null) moved.record(trackId, pluginId === 'mix' ? `mix:${paramId}` : `${pluginId}:${paramId}`, norm, before, key)
+}
+
+/**
+ * Set by the interface: lets a controller move be recorded into automation
+ * the same way a move on screen is.
+ */
+export const moved: {
+  before: (trackId: string, pluginId: string, paramId: string) => number | null
+  record: (trackId: string, target: string, v: number, before: number, key: string) => void
+} = { before: () => null, record: () => {} }
+
+function apply(trackId: string, pluginId: string, paramId: string, norm: number, key: string) {
   store.update(
     (p) => {
       if (trackId === 'master' && pluginId === 'mix') {

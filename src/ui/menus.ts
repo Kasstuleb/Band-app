@@ -26,6 +26,7 @@ import {
   splitSelectedClip,
 } from './actions'
 import { toggleAutomation } from './Automation'
+import { toggleAutoWrite } from './autowrite'
 import { key, type CtxItem } from './ContextMenu'
 
 const AUDIO_TYPES = 'audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.aif,.aiff'
@@ -117,6 +118,7 @@ export function trackMenu(trackId: ID): CtxItem[] {
         toggleAutomation(trackId)
       },
     },
+    { label: 'Record moves while the song plays', checked: ui.state.autoWrite, onClick: () => toggleAutoWrite() },
     { label: 'Sound', icon: 'wave', sep: true, disabled: t.kind === 'bus', onClick: () => ui.set({ panel: 'sound' }) },
     { label: 'Effects', icon: 'mixer', onClick: () => ui.set({ panel: 'fx' }) },
     { label: 'Delete track', icon: 'trash', danger: true, sep: true, onClick: () => void confirmDeleteTrack(trackId) },

@@ -40,6 +40,8 @@ def main():
                 checks.desktop(browser, BASE, SHOTS, check, band)
             elif only == 'menus':
                 checks.menus(browser, BASE, SHOTS, check, band)
+            elif only == 'extras':
+                checks.extras(browser, BASE, SHOTS, check, band)
             elif only == '16':
                 checks.sixteen(browser, BASE, check, band)
             elif only == '3':
