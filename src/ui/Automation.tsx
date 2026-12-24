@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { host } from '../audio/host'
 import { barBeats, faderToGain, gainToDb, gainToFader, snapTo, uid } from '../core/time'
 import type { AutoLane, Track } from '../core/types'
 import { formatParam, fromNorm, toNorm } from '../engine/plugin'
@@ -245,22 +244,4 @@ export function AutoLaneView({ track, lane, zoom, height }: { track: Track; lane
       ) : null}
     </svg>
   )
-}
-
-/** Live value of the open lane at the playhead, for screen readers and tests. */
-export function laneValueNow(track: Track, lane: AutoLane): string {
-  const b = host.now()
-  const pts = lane.points
-  if (!pts.length) return ''
-  let v = pts[pts.length - 1].v
-  if (b <= pts[0].t) v = pts[0].v
-  else
-    for (let i = 1; i < pts.length; i++) {
-      if (b < pts[i].t) {
-        const a = pts[i - 1]
-        v = pts[i].t === a.t ? pts[i].v : a.v + ((pts[i].v - a.v) * (b - a.t)) / (pts[i].t - a.t)
-        break
-      }
-    }
-  return autoText(track, lane.target, v)
 }

@@ -181,6 +181,11 @@ function Settings() {
       if (e.usage !== undefined) setUsage(`${(e.usage / 1e6).toFixed(1)} MB used${e.quota ? ` of about ${(e.quota / 1e9).toFixed(1)} GB` : ''}`)
     })
   }, [])
+  const [load, setLoad] = useState(host.load)
+  useEffect(() => {
+    const iv = window.setInterval(() => setLoad(host.load), 1000)
+    return () => window.clearInterval(iv)
+  }, [])
   const ctx = host.ctx
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone
   return (
@@ -188,6 +193,8 @@ function Settings() {
       <dl className="info">
         <dt>Audio</dt>
         <dd>{ctx ? `${ctx.sampleRate} Hz, about ${Math.round(((ctx as AudioContext & { outputLatency?: number }).outputLatency || ctx.baseLatency || 0) * 1000)} ms output delay` : 'Not started'}</dd>
+        <dt>Audio load</dt>
+        <dd>{ctx ? `${Math.round(load * 100)}% of what this device can play in real time` : 'Not started'}</dd>
         <dt>MIDI keyboards</dt>
         <dd>{midiSupported() ? (midi.length ? midi.join(', ') : 'None connected. Plug one in and it will appear here.') : 'This browser has no MIDI support. The on-screen keys and your computer keyboard work everywhere.'}</dd>
         <dt>Controller links</dt>

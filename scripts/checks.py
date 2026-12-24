@@ -227,6 +227,7 @@ def run(page, ctx, browser, BASE, SHOTS, check, band, errors):
     phase2(page, SHOTS, check, band)
     phase3(page, SHOTS, check, band)
     touch(browser, BASE, SHOTS, check, band)
+    sixteen(browser, BASE, check, band)
 
 def phase2(page, SHOTS, check, band):
     """Recording, audio editing, effects, buses, export."""
@@ -694,6 +695,44 @@ def touch(browser, BASE, SHOTS, check, band):
     check('touch: automation controls are at least 44 px', len(small) == 0, '; '.join(small[:6]))
     page.screenshot(path=str(SHOTS / '23-ipad-automation.png'))
     check('touch: no page errors', not errs, '; '.join(errs[:3]))
+    ctx.close()
+
+def sixteen(browser, BASE, check, band):
+    """Sixteen tracks playing at once in the real audio thread: how much of real time does it take?"""
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 820})
+    page = ctx.new_page()
+    page.goto(BASE)
+    page.wait_for_selector('.start h1')
+    page.get_by_role('button', name='Synth pop').click()
+    page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+    # twelve more copies of the chord track: 13 pads holding three-note chords, bass, lead, drums
+    band(page, """store.update(p => {
+      const src = p.tracks[2]
+      for (let i = 0; i < 12; i++) {
+        const t = JSON.parse(JSON.stringify(src))
+        t.id = 'x' + i; t.name = 'Pad ' + (i + 2); t.inst.id = 'xi' + i; t.vol = 0.25
+        t.clips.forEach((c, k) => { c.id = 'xc' + i + '_' + k; c.notes.forEach((n, m) => { n.id = 'xn' + i + '_' + k + '_' + m; n.pitch += (i % 5) - 2 }) })
+        p.tracks.push(t)
+      }
+    })""")
+    check('16 tracks: the song is set up', band(page, 'store.project.tracks.length') == 16)
+    stats = 'host.ctx.playbackStats ? [host.ctx.playbackStats.underrunEvents, host.ctx.playbackStats.underrunDuration] : null'
+    page.locator('.transport .play').click()
+    time.sleep(3.0)
+    u0 = band(page, stats)
+    b0, t0 = band(page, '[host.beat, host.ctx.currentTime]')
+    loads = []
+    for _ in range(8):
+        time.sleep(1.0)
+        loads.append(band(page, 'host.load'))
+    b1, t1 = band(page, '[host.beat, host.ctx.currentTime]')
+    u1 = band(page, stats)
+    pk = band(page, 'Math.max(host.peaks[0], host.peaks[1])')
+    page.locator('.transport .play').click()
+    avg = sum(loads) / len(loads)
+    bpm = ((b1 - b0) % 16) / (t1 - t0) * 60
+    under = f', underruns reported by the browser: {u1[0] - u0[0]} ({(u1[1] - u0[1]) * 1000:.0f} ms)' if u0 and u1 else ''
+    check('16 tracks play in real time in the audio thread', avg < 0.9 and pk > 0.02 and abs(bpm - 112) < 3, f'load avg {avg * 100:.0f}%, max {max(loads) * 100:.0f}% on this machine{under}')
     ctx.close()
 
 def peak_over(page, index, seconds):

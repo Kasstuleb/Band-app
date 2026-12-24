@@ -103,6 +103,13 @@ npm run bench          # CPU cost and garbage per plugin, 16-track engine run
 npm run check:browser  # end-to-end run in headless Chrome (needs Python + Playwright)
 ```
 
+The browser run needs `pip install playwright` and a Chrome binary; set
+`CHROME=/path/to/chrome` if it is not at `/usr/bin/google-chrome`. On a Mac:
+
+```sh
+CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" npm run check:browser
+```
+
 ## How it is built
 
 - TypeScript, React, Vite.

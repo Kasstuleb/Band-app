@@ -16,7 +16,7 @@ How things were checked:
   and for a 16-track song.
 
 Where it stands after phase 3: all three phases are built. 108 unit tests
-and 103 browser checks pass. Not built: pitch correction (the stretch goal).
+and 105 browser checks pass. Not built: pitch correction (the stretch goal).
 Not verified: anything that needs ears, an iPad, or real MIDI and audio
 hardware (see the next list).
 
@@ -182,6 +182,15 @@ none produces garbage in the audio path.
   split by sample index.
 
 ### Performance
+
+**16 tracks in a real browser.** The browser run now ends with a 16-track
+song (13 pads holding three-note chords, bass, lead, drum machine) playing in
+headless Chrome. The audio thread used 15 to 20 % of real time on this
+two-core machine and Chrome reported no underruns. That is evidence that the
+target is met with room to spare, not proof for an iPad: it was one song, on
+one machine, with no screen to draw. The app now measures this itself:
+**Settings** shows the audio load, and a message appears if it stays above
+85 %.
 
 `npm run bench`, same slow core as before: the FM synth costs about 3.7 % of
 it for six held notes, the organ 0.9 % (its cost does not grow with the number

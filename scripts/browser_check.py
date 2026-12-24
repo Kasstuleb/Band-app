@@ -36,7 +36,9 @@ def main():
             page.on('pageerror', lambda e: errors.append(str(e)))
             import checks
             only = sys.argv[1] if len(sys.argv) > 1 else ''
-            if only == '3':
+            if only == '16':
+                checks.sixteen(browser, BASE, check, band)
+            elif only == '3':
                 # phase 3 alone: start from an empty song
                 page.goto(BASE)
                 page.wait_for_selector('.start h1')

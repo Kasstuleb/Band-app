@@ -40,6 +40,10 @@ class Host {
   gr = 1
   /** launcher state per track: slot >= 0 playing, <= -2 queued (slot = -2 - v), -1 stop queued */
   launch: Record<ID, number> = {}
+  /** share of real time the audio thread spends rendering (1 = at the limit), smoothed */
+  load = 0
+  private hot = 0
+  private warned = 0
   buffers = new Map<ID, AudioBuffer>()
   recStart = 0
   recAudio = new Map<ID, RecAudio>()
@@ -419,6 +423,16 @@ class Host {
         this.recording = m.rec
         if (ui.state.playing !== m.playing || ui.state.recording !== m.rec) ui.set({ playing: m.playing, recording: m.rec })
         if (wasRec && !m.rec) this.finishNotes()
+        break
+      }
+      case 'load': {
+        this.load += (m.v - this.load) * 0.5
+        // two seconds in a row near the limit: say so, at most once a minute
+        this.hot = m.v > 0.85 ? this.hot + 1 : 0
+        if (this.hot >= 2 && performance.now() - this.warned > 60000) {
+          this.warned = performance.now()
+          ui.toast('This device is close to its limit, so the sound may crackle. Fewer notes at once or fewer effects will help.', 6000)
+        }
         break
       }
       case 'recNote': {

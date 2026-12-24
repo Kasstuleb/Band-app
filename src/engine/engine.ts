@@ -74,6 +74,8 @@ export type FromEngine =
   | { t: 'recNote'; id: ID; note: number; vel: number; beat: number; on: boolean }
   | { t: 'recAudio'; id: ID; ch: Float32Array[]; n: number; beat: number; first: boolean }
   | { t: 'recEnd'; id: ID }
+  /** sent by the worklet wrapper once a second: share of real time spent rendering, 0..1 and beyond */
+  | { t: 'load'; v: number }
 
 class Inst {
   id: ID
