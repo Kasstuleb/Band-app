@@ -4,7 +4,9 @@ import { anyClip } from '../core/ops'
 import { effects } from '../engine/registry'
 import { store, useProject } from '../state/store'
 import { ui, useUI, type Panel } from '../state/ui'
-import { deleteSelectedClip, duplicateSelectedClip, importAudioFile } from './actions'
+import { flushSave } from '../state/projects'
+import { copySelectedClip, cutSelectedClip, deleteSelectedClip, duplicateSelectedClip, importAudioFile, pasteCopiedClip } from './actions'
+import { ContextMenuHost } from './ContextMenu'
 import { Arrange } from './Arrange'
 import { AudioEditor } from './AudioEditor'
 import { Icon, IconBtn } from './controls'
@@ -25,6 +27,13 @@ export function App() {
   useEffect(() => {
     shortcuts.onDelete = deleteSelectedClip
     shortcuts.onDuplicate = duplicateSelectedClip
+    shortcuts.onCopy = copySelectedClip
+    shortcuts.onCut = cutSelectedClip
+    shortcuts.onPaste = () => pasteCopiedClip()
+    shortcuts.onSave = () => {
+      void flushSave().then(() => ui.toast('Saved. Band saves by itself as you work.'))
+      return true
+    }
   }, [])
   if (!started) {
     return (
@@ -37,6 +46,11 @@ export function App() {
   return (
     <div
       className="app"
+      onContextMenu={(e) => {
+        // like a desktop app: no browser menu, except where text is being typed
+        const el = e.target as HTMLElement
+        if (!(el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) e.preventDefault()
+      }}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) e.preventDefault()
       }}
@@ -55,6 +69,7 @@ export function App() {
       <main className="main">{view === 'mixer' ? <Mixer /> : view === 'launcher' ? <Launcher /> : <Arrange />}</main>
       <Bottom />
       <Dialogs extra={<ExtraDialogs />} />
+      <ContextMenuHost />
     </div>
   )
 }

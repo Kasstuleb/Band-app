@@ -1,5 +1,5 @@
 /** Overdrive, fuzz, bitcrusher, and the guitar/bass amp with cabinet. */
-import { Biquad, OnePole } from '../dsp/dsp'
+import { Biquad, OnePole, Oversampler4 } from '../dsp/dsp'
 import { Base, E, P, type ParamDef, type PluginDef, type PluginDSP, type Preset } from '../plugin'
 
 const pr = (name: string, params: Record<string, number>): Preset => ({ name, params })
@@ -7,41 +7,67 @@ const PCT = { unit: '%' }
 
 /** Arguments for shape(): [gain, bias, output gain]. */
 const W = new Float64Array(3)
+const FOUR_THIRDS = 4 / 3
+/** The antiderivative of the soft curve where it reaches full level (x = 3). */
+const F3 = 0.5 + FOUR_THIRDS * Math.log(12)
 
 /**
- * Wave-shape a buffer in place at twice the sample rate (linear up-sampling,
- * triangular down-sampling) to tame aliasing a little.
- * mode 0: soft, tube-like saturation. mode 1: hard clip with a cubic knee.
- * st[o], st[o + 1] hold the previous input and output.
+ * State of one wave shaper: the oversampling filters and the last sample seen
+ * (st[0] = its input, st[1] = the antiderivative there).
  */
-function shape(buf: Float32Array, from: number, to: number, st: Float64Array, o: number, mode: number) {
+class Shaper {
+  os = new Oversampler4()
+  st = new Float64Array(2)
+}
+
+/**
+ * Wave-shape a buffer in place without the aliasing a plain shaper makes.
+ * Two things work together: the curve runs at four times the sample rate, and
+ * instead of reading the curve at each sample it takes the average of the
+ * curve between this sample and the last (antiderivative anti-aliasing), which
+ * is what keeps a hard-driven, nearly square wave clean.
+ * mode 0: soft, tube-like saturation. mode 1: hard clip with a cubic knee.
+ */
+function shape(buf: Float32Array, from: number, to: number, sh: Shaper, mode: number) {
+  for (let a = from; a < to; a += 128) shapeRun(buf, a, a + 128 < to ? a + 128 : to, sh, mode)
+}
+
+function shapeRun(buf: Float32Array, from: number, to: number, sh: Shaper, mode: number) {
   const g = W[0]
   const bias = W[1]
   const out = W[2]
-  let px = st[o]
-  let py = st[o + 1]
+  const os = sh.os
+  const st = sh.st
   // output for zero input, so the bias adds no DC
   let z = bias
   z = mode === 0 ? (z < -3 ? -1 : z > 3 ? 1 : (z * (27 + z * z)) / (27 + 9 * z * z)) : z < -1 ? -1 : z > 1 ? 1 : 1.5 * z - 0.5 * z * z * z
-  for (let i = from; i < to; i++) {
-    const x = buf[i] * g
-    let a = (x + px) * 0.5 + bias
-    let b = x + bias
-    px = x
-    if (mode === 0) {
-      a = a < -3 ? -1 : a > 3 ? 1 : (a * (27 + a * a)) / (27 + 9 * a * a)
-      b = b < -3 ? -1 : b > 3 ? 1 : (b * (27 + b * b)) / (27 + 9 * b * b)
-    } else {
-      a = a < -1 ? -1 : a > 1 ? 1 : 1.5 * a - 0.5 * a * a * a
-      b = b < -1 ? -1 : b > 1 ? 1 : 1.5 * b - 0.5 * b * b * b
+  os.up(buf, from, to)
+  const x = os.x
+  const n = (to - from) * 4
+  let x0 = st[0]
+  let F0 = st[1]
+  for (let i = 0; i < n; i++) {
+    const x1 = x[i] * g + bias
+    const ax = x1 < 0 ? -x1 : x1
+    // F: the antiderivative of the curve at x1
+    let F1: number
+    if (mode === 0) F1 = ax > 3 ? F3 + (ax - 3) : (x1 * x1) / 18 + FOUR_THIRDS * Math.log(x1 * x1 + 3)
+    else F1 = ax > 1 ? ax - 0.375 : 0.75 * x1 * x1 - 0.125 * x1 * x1 * x1 * x1
+    const dx = x1 - x0
+    let y: number
+    if (dx > 1e-5 || dx < -1e-5) y = (F1 - F0) / dx
+    else {
+      // the two samples are (almost) the same: read the curve itself
+      const m = 0.5 * (x1 + x0)
+      y = mode === 0 ? (m < -3 ? -1 : m > 3 ? 1 : (m * (27 + m * m)) / (27 + 9 * m * m)) : m < -1 ? -1 : m > 1 ? 1 : 1.5 * m - 0.5 * m * m * m
     }
-    a -= z
-    b -= z
-    buf[i] = (0.25 * py + 0.5 * a + 0.25 * b) * out
-    py = b
+    x0 = x1
+    F0 = F1
+    x[i] = (y - z) * out
   }
-  st[o] = px < 1e-20 && px > -1e-20 ? 0 : px
-  st[o + 1] = py < 1e-20 && py > -1e-20 ? 0 : py
+  st[0] = x0
+  st[1] = F0
+  os.down(buf, from, to)
 }
 
 // ---------------------------------------------------------------- overdrive and fuzz
@@ -67,7 +93,8 @@ class Drive extends Base implements PluginDSP {
   private lpR = new OnePole()
   private dcL = new OnePole()
   private dcR = new OnePole()
-  private st = new Float64Array(4)
+  private shL = new Shaper()
+  private shR = new Shaper()
   /** [gain, bias, output] */
   private c = new Float64Array(3)
   constructor(sr: number, fuzz: boolean) {
@@ -107,8 +134,8 @@ class Drive extends Base implements PluginDSP {
     W[0] = c[0]
     W[1] = c[1]
     W[2] = c[2]
-    shape(L, from, to, this.st, 0, mode)
-    shape(R, from, to, this.st, 2, mode)
+    shape(L, from, to, this.shL, mode)
+    shape(R, from, to, this.shR, mode)
     this.lpL.lp(L, from, to)
     this.lpR.lp(R, from, to)
     this.dcL.hp(L, from, to)
@@ -232,7 +259,7 @@ class Amp extends Base implements PluginDSP {
   private tone = [new Biquad(), new Biquad(), new Biquad(), new Biquad()]
   private cab = [new Biquad(), new Biquad(), new Biquad(), new Biquad(), new Biquad(), new Biquad()]
   private top = new OnePole()
-  private st = new Float64Array(6)
+  private sh = [new Shaper(), new Shaper(), new Shaper()]
   /** [gain 1, bias 1, gain 2, bias 2, output] */
   private c = new Float64Array(5)
   private two = false
@@ -282,12 +309,12 @@ class Amp extends Base implements PluginDSP {
     W[0] = c[0]
     W[1] = c[1]
     W[2] = 1
-    shape(m, 0, n, this.st, 0, 0)
+    shape(m, 0, n, this.sh[0], 0)
     this.dc1.hp(m, 0, n)
     if (this.two) {
       W[0] = c[2]
       W[1] = c[3]
-      shape(m, 0, n, this.st, 2, 0)
+      shape(m, 0, n, this.sh[1], 0)
       this.dc2.hp(m, 0, n)
     }
     for (let k = 0; k < 4; k++) if (!this.tone[k].flat) this.tone[k].run(m, 0, n)
@@ -295,7 +322,7 @@ class Amp extends Base implements PluginDSP {
     W[0] = 1.3
     W[1] = 0
     W[2] = 0.85
-    shape(m, 0, n, this.st, 4, 0)
+    shape(m, 0, n, this.sh[2], 0)
     this.top.lp(m, 0, n)
     if (this.cabOn) for (let k = 0; k < 6; k++) this.cab[k].run(m, 0, n)
     const out = c[4]

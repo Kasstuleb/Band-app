@@ -8,8 +8,22 @@ const KEYS: Record<string, number> = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6,
 const down = new Map<string, number>()
 let velocity = 100
 
-/** Handlers other parts of the UI register for Delete / select-all etc. */
-export const shortcuts: { onDelete: (() => boolean) | null; onDuplicate: (() => boolean) | null } = { onDelete: null, onDuplicate: null }
+/**
+ * Handlers other parts of the UI register for Delete, copy and paste and so on.
+ * Each returns true when it did something, so the key is not passed on.
+ */
+export interface Shortcuts {
+  onDelete: (() => boolean) | null
+  onDuplicate: (() => boolean) | null
+  onCopy: (() => boolean) | null
+  onCut: (() => boolean) | null
+  onPaste: (() => boolean) | null
+  onSelectAll: (() => boolean) | null
+  onSave: (() => boolean) | null
+  /** arrow keys: steps to the right and up; `big` when Shift is held */
+  onNudge: ((dx: number, dy: number, big: boolean) => boolean) | null
+}
+export const shortcuts: Shortcuts = { onDelete: null, onDuplicate: null, onCopy: null, onCut: null, onPaste: null, onSelectAll: null, onSave: null, onNudge: null }
 
 function typing(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null
@@ -37,6 +51,15 @@ export function initKeyboard() {
         e.preventDefault()
         store.redo()
       } else if (k === 'd' && shortcuts.onDuplicate?.()) e.preventDefault()
+      else if (k === 'c' && shortcuts.onCopy?.()) e.preventDefault()
+      else if (k === 'x' && shortcuts.onCut?.()) e.preventDefault()
+      else if (k === 'v' && shortcuts.onPaste?.()) e.preventDefault()
+      else if (k === 'a' && shortcuts.onSelectAll?.()) e.preventDefault()
+      else if (k === 's') {
+        // there is nothing to save by hand, but the habit should not open the browser's save dialog
+        e.preventDefault()
+        shortcuts.onSave?.()
+      }
       return
     }
     if (e.altKey) return
@@ -51,6 +74,15 @@ export function initKeyboard() {
     }
     if (k === 'Delete' || k === 'Backspace') {
       if (shortcuts.onDelete?.()) e.preventDefault()
+      return
+    }
+    if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') {
+      if ((e.target as HTMLElement | null)?.closest?.('[role=slider], [role=menu], [role=listbox]')) return
+      if (shortcuts.onNudge?.(k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0, k === 'ArrowUp' ? 1 : k === 'ArrowDown' ? -1 : 0, e.shiftKey)) e.preventDefault()
+      return
+    }
+    if (k === 'Home') {
+      host.seek(0)
       return
     }
     if (e.repeat) return

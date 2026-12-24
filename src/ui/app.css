@@ -2434,3 +2434,121 @@ p {
   margin-left: 6px;
   vertical-align: middle;
 }
+
+/* ------------------------------------------------------------ context menus */
+
+.ctx-back {
+  position: fixed;
+  inset: 0;
+  z-index: 89;
+}
+
+.menu-list.ctx {
+  z-index: 90;
+  min-width: 230px;
+  max-width: 320px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
+.menu-list.ctx button {
+  min-height: 44px;
+  font-size: 14.5px;
+}
+
+.menu-list button:focus-visible {
+  background: var(--panel-3);
+  outline: none;
+}
+
+.menu-list button:disabled {
+  opacity: 0.4;
+}
+
+.menu-list button.danger {
+  color: #ff8f88;
+}
+
+.menu-list kbd {
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ctx-title {
+  padding: 6px 12px 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ctx-colors {
+  display: flex;
+  gap: 2px;
+  padding: 4px 6px;
+  position: relative;
+}
+
+.ctx-colors.sep {
+  margin-top: 6px;
+}
+
+.ctx-colors.sep::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: -4px;
+  border-top: 1px solid var(--line);
+}
+
+.menu-list.ctx .ctx-colors button {
+  width: 30px;
+  min-height: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.ctx-colors button::after {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.ctx-colors button.on::after {
+  box-shadow: 0 0 0 2px var(--panel-2), 0 0 0 4px var(--text);
+}
+
+.track-more {
+  margin-left: auto;
+  flex: none;
+  width: 28px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--muted);
+}
+
+.track-more:hover {
+  background: var(--ink);
+  color: var(--text);
+}
+
+.strip > button.strip-name {
+  min-height: 44px;
+  border-radius: 10px;
+}
+
+.strip > button.strip-name:hover {
+  background: var(--panel-3);
+}

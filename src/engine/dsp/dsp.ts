@@ -457,3 +457,101 @@ export function lerpAt(buf: Float32Array, pos: number): number {
   const f = pos - i
   return buf[i] + (buf[i + 1] - buf[i]) * f
 }
+
+// ---------------------------------------------------------------- oversampling
+
+/** Modified Bessel function I0, for the Kaiser window. */
+function bessel0(x: number): number {
+  let sum = 1
+  let term = 1
+  for (let k = 1; k < 40; k++) {
+    term *= (x / (2 * k)) * (x / (2 * k))
+    sum += term
+    if (term < 1e-12 * sum) break
+  }
+  return sum
+}
+
+/**
+ * One half-band stage: doubles or halves the sample rate with a linear-phase
+ * low-pass at a quarter of the higher rate. Every other tap of such a filter is
+ * zero, so it costs M + 1 multiplications per sample pair (filter length 2M + 1).
+ */
+class HalfBand {
+  private M: number
+  /** twice the non-zero outer taps: c[j] = 2 h[2j], j = 0..M */
+  private c: Float64Array
+  private upH: Float64Array
+  private dnH: Float64Array
+  constructor(M: number, beta: number, maxIn: number) {
+    this.M = M
+    const c = new Float64Array(M + 1)
+    let sum = 0
+    for (let j = 0; j <= M; j++) {
+      const k = 2 * j - M // distance from the centre tap, always odd
+      const w = bessel0(beta * Math.sqrt(1 - (k / (M + 1)) * (k / (M + 1)))) / bessel0(beta)
+      c[j] = (Math.sin((Math.PI * k) / 2) / ((Math.PI * k) / 2)) * w
+      sum += c[j]
+    }
+    // unity gain: the outer taps of the up-sampler (times 2) must add up to 1
+    for (let j = 0; j <= M; j++) c[j] /= sum
+    this.c = c
+    this.upH = new Float64Array(M + maxIn)
+    this.dnH = new Float64Array(2 * M + 2 * maxIn)
+  }
+  /** n samples of inp (from inOff) become 2n samples in out. */
+  up(inp: Float32Array | Float64Array, inOff: number, n: number, out: Float64Array) {
+    const M = this.M
+    const h = this.upH
+    const c = this.c
+    const d = (M - 1) >> 1
+    for (let i = 0; i < n; i++) h[M + i] = inp[inOff + i]
+    for (let i = 0; i < n; i++) {
+      const p = M + i
+      let acc = 0
+      for (let j = 0; j <= M; j++) acc += c[j] * h[p - j]
+      out[2 * i] = acc
+      out[2 * i + 1] = h[p - d]
+    }
+    h.copyWithin(0, n, n + M)
+  }
+  /** 2n samples of inp become n samples in out (from outOff). */
+  down(inp: Float64Array, n: number, out: Float32Array | Float64Array, outOff: number) {
+    const M = this.M
+    const h = this.dnH
+    const c = this.c
+    const M2 = 2 * M
+    const n2 = 2 * n
+    for (let i = 0; i < n2; i++) h[M2 + i] = inp[i]
+    for (let i = 0; i < n; i++) {
+      const q = M2 + 2 * i
+      let acc = h[q - M]
+      for (let j = 0; j <= M; j++) acc += c[j] * h[q - 2 * j]
+      out[outOff + i] = acc * 0.5
+    }
+    h.copyWithin(0, n2, n2 + M2)
+  }
+}
+
+/**
+ * Four times oversampling for wave shapers. Call up(), reshape `x[0 .. 4n)` in
+ * place, then call down(). Runs of at most 128 samples.
+ */
+export class Oversampler4 {
+  x = new Float64Array(512)
+  private mid = new Float64Array(256)
+  // The first stage sits next to the audible band and is the long one. The
+  // second only has to clear the wide gap up at twice the rate.
+  private a = new HalfBand(23, 8, 128)
+  private b = new HalfBand(9, 7, 256)
+  up(buf: Float32Array | Float64Array, from: number, to: number) {
+    const n = to - from
+    this.a.up(buf, from, n, this.mid)
+    this.b.up(this.mid, 0, 2 * n, this.x)
+  }
+  down(buf: Float32Array | Float64Array, from: number, to: number) {
+    const n = to - from
+    this.b.down(this.x, 2 * n, this.mid, 0)
+    this.a.down(this.mid, n, buf, from)
+  }
+}

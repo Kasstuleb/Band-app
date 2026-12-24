@@ -5,7 +5,9 @@ import { anyClip, quantizeNotes } from '../core/ops'
 import { barBeats, DRUM_NOTES, DRUM_VOICES, noteName, snapTo, uid } from '../core/time'
 import type { MidiClip, Note, Track } from '../core/types'
 import { store, useProject } from '../state/store'
-import { deleteSelectedClip } from './actions'
+import { ui } from '../state/ui'
+import { clipboard, deleteSelectedClip } from './actions'
+import { key, openMenu, type CtxItem } from './ContextMenu'
 import { IconBtn, Seg, useFrame } from './controls'
 
 const KEY_W = 58
@@ -21,6 +23,8 @@ const GRIDS: [string, number][] = [
   ['1/16 triplet', 1 / 6],
 ]
 const BLACK = [false, true, false, true, false, false, true, false, true, false, true, false]
+/** Copied notes, with times measured from the first one. Shared by every region. */
+let copiedNotes: { start: number; len: number; pitch: number; vel: number }[] = []
 
 type Gesture =
   | { k: 'move' | 'resize'; x0: number; y0: number; orig: Map<string, Note>; anchor: string; moved: boolean; created: boolean; key: string }
@@ -97,20 +101,149 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     return () => ro.disconnect()
   }, [])
 
-  // Delete key removes selected notes, or the region when nothing is selected
+  const gridRef = useRef(grid)
+  gridRef.current = grid
+  const chosen = () => {
+    const s = selRef.current
+    return (clipRef.current?.notes ?? []).filter((n) => s.has(n.id))
+  }
+  const deleteNotes = () => {
+    const s = selRef.current
+    if (!s.size) return false
+    edit((c) => void (c.notes = c.notes.filter((n) => !s.has(n.id))))
+    setSel(new Set())
+    return true
+  }
+  const copyNotes = () => {
+    const ns = chosen()
+    if (!ns.length) return false
+    const t0 = Math.min(...ns.map((n) => n.start))
+    copiedNotes = ns.map((n) => ({ start: n.start - t0, len: n.len, pitch: n.pitch, vel: n.vel }))
+    clipboard.kind = 'notes'
+    ui.toast(`Copied ${ns.length} note${ns.length === 1 ? '' : 's'}`)
+    return true
+  }
+  /** Paste at a beat inside the region: the given one, else the playhead if it is over this region, else the left edge of the view. */
+  const pasteNotes = (at?: number) => {
+    const c = clipRef.current
+    if (!c || !copiedNotes.length) return false
+    let t = at
+    if (t === undefined) {
+      const ph = clipKey.startsWith('slot:') ? -1 : host.now() - c.start
+      t = ph >= 0 && ph < c.len ? ph : view.current.sx
+    }
+    const g = gridRef.current
+    t = Math.max(0, Math.floor(t / g + 1e-6) * g)
+    const made: Note[] = copiedNotes.map((n) => ({ id: uid(), start: t! + n.start, len: n.len, pitch: n.pitch, vel: n.vel })).filter((n) => n.start < c.len)
+    if (!made.length) return false
+    edit((x) => {
+      x.notes.push(...made)
+      x.notes.sort((a, b) => a.start - b.start)
+    })
+    setSel(new Set(made.map((n) => n.id)))
+    return true
+  }
+  /** Repeat the selected notes straight after themselves. */
+  const duplicateNotes = () => {
+    const c = clipRef.current
+    const ns = chosen()
+    if (!c || !ns.length) return false
+    const g = gridRef.current
+    const t0 = Math.min(...ns.map((n) => n.start))
+    const t1 = Math.max(...ns.map((n) => n.start + n.len))
+    const span = Math.max(g, Math.ceil((t1 - t0) / g - 1e-6) * g)
+    const made: Note[] = ns.map((n) => ({ ...n, id: uid(), start: n.start + span })).filter((n) => n.start < c.len)
+    if (!made.length) return false
+    edit((x) => {
+      x.notes.push(...made)
+      x.notes.sort((a, b) => a.start - b.start)
+    })
+    setSel(new Set(made.map((n) => n.id)))
+    return true
+  }
+  /** Move the selected notes: steps of the grid sideways, semitones up or down. */
+  const nudge = (beats: number, semis: number) => {
+    const s = selRef.current
+    if (!s.size) return false
+    edit((c) => {
+      for (const n of c.notes) {
+        if (!s.has(n.id)) continue
+        n.start = Math.max(0, Math.min(c.len - 0.01, n.start + beats))
+        n.pitch = Math.max(0, Math.min(127, n.pitch + semis))
+      }
+      c.notes.sort((a, b) => a.start - b.start)
+    }, 'pr-nudge')
+    return true
+  }
+
+  // While the piano roll is open, the editing keys work on its notes. With no
+  // notes selected they fall back to the region, as before.
   useEffect(() => {
-    const prev = shortcuts.onDelete
-    shortcuts.onDelete = () => {
-      const s = selRef.current
-      if (!s.size) return deleteSelectedClip()
-      edit((c) => void (c.notes = c.notes.filter((n) => !s.has(n.id))))
-      setSel(new Set())
+    const prev = { ...shortcuts }
+    shortcuts.onDelete = () => deleteNotes() || deleteSelectedClip()
+    shortcuts.onCopy = () => copyNotes() || (prev.onCopy?.() ?? false)
+    shortcuts.onCut = () => {
+      if (!selRef.current.size) return prev.onCut?.() ?? false
+      copyNotes()
+      return deleteNotes()
+    }
+    shortcuts.onPaste = () => (clipboard.kind === 'notes' ? pasteNotes() : (prev.onPaste?.() ?? false))
+    shortcuts.onDuplicate = () => duplicateNotes() || (prev.onDuplicate?.() ?? false)
+    shortcuts.onSelectAll = () => {
+      setSel(new Set((clipRef.current?.notes ?? []).map((n) => n.id)))
       return true
     }
+    shortcuts.onNudge = (dx, dy, big) => nudge(dx * gridRef.current, dy * (big ? 12 : 1))
     return () => {
-      shortcuts.onDelete = prev
+      Object.assign(shortcuts, prev)
     }
   }, [clipKey])
+
+  /** Right-click: on a note, what can be done with the selection; elsewhere, paste and select all. */
+  const onMenu = (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const cl = clipRef.current
+    if (!cl) return
+    const r = cv.current!.getBoundingClientRect()
+    const x = e.clientX - r.left
+    const y = e.clientY - r.top
+    if (x < KEY_W || y < RULER_H || y >= view.current.h - VEL_H) return
+    const h = hit(x, y)
+    const g = gridRef.current
+    if (h) {
+      if (!selRef.current.has(h.n.id)) {
+        const s = new Set([h.n.id])
+        selRef.current = s
+        setSel(s)
+      }
+      const n = selRef.current.size
+      const items: CtxItem[] = [
+        { label: 'Duplicate', icon: 'copy', hint: key('D'), onClick: duplicateNotes },
+        { label: 'Copy', hint: key('C'), onClick: copyNotes },
+        {
+          label: 'Cut',
+          hint: key('X'),
+          onClick: () => {
+            copyNotes()
+            deleteNotes()
+          },
+        },
+        { label: 'Move onto the grid', sep: true, onClick: () => edit((c) => quantizeNotes(c.notes, g, selRef.current)) },
+        { label: 'Up an octave', hint: '⇧↑', onClick: () => nudge(0, 12) },
+        { label: 'Down an octave', hint: '⇧↓', onClick: () => nudge(0, -12) },
+        { label: 'Delete', icon: 'trash', hint: '⌫', danger: true, sep: true, onClick: deleteNotes },
+      ]
+      openMenu(e, items, n === 1 ? (isDrum ? (DRUM_VOICES[DRUM_NOTES.indexOf(h.n.pitch)] ?? noteName(h.n.pitch)) : noteName(h.n.pitch)) : `${n} notes`)
+      return
+    }
+    const at = beatAt(x)
+    openMenu(e, [
+      { label: 'Paste', hint: key('V'), disabled: !copiedNotes.length, onClick: () => pasteNotes(at) },
+      { label: 'Select all', hint: key('A'), disabled: !cl.notes.length, onClick: () => setSel(new Set(cl.notes.map((n) => n.id))) },
+      { label: 'Move every note onto the grid', sep: true, disabled: !cl.notes.length, onClick: () => edit((c) => quantizeNotes(c.notes, g, null)) },
+    ])
+  }
 
   const xOf = (beat: number) => KEY_W + (beat - view.current.sx) * view.current.ppb
   const yOf = (pitch: number) => RULER_H + (127 - pitch - view.current.sy) * ROW
@@ -306,6 +439,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     const x = e.clientX - r.left
     const y = e.clientY - r.top
     const v = view.current
+    if (e.button === 2) return // the right button opens the menu, it does not draw
     cv.current!.setPointerCapture(e.pointerId)
     pointers.current.set(e.pointerId, { x, y })
     if (pointers.current.size === 2) {
@@ -525,7 +659,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
         <IconBtn icon="plus" label="Zoom in" onClick={() => ((view.current.ppb = Math.min(400, view.current.ppb * 1.3)), clampView())} />
       </div>
       <div className="pr-body" ref={wrap}>
-        <canvas ref={cv} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onWheel={onWheel} />
+        <canvas ref={cv} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onWheel={onWheel} onContextMenu={onMenu} />
       </div>
     </div>
   )

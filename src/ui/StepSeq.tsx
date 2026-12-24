@@ -9,6 +9,7 @@ import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
 import { addRegion } from './actions'
 import { IconBtn, Knob, useFrame } from './controls'
+import { openMenu, type CtxItem } from './ContextMenu'
 
 const LETTERS = 'ABCDEFGHIJKLMNOP'
 const SWING = P('swing', 'Swing', 0, 1, 0, { unit: '%' })
@@ -84,6 +85,37 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
       const p = t.patterns[idx]
       if (p && p.lanes[v]) p.lanes[v][s] = vel
     }, key)
+
+  /** Fill or clear one drum's row. */
+  const fillRow = (v: number, every: number) =>
+    edit((t) => {
+      const p = t.patterns[idx]
+      if (p && p.lanes[v]) for (let s = 0; s < p.steps; s++) p.lanes[v][s] = every > 0 && s % every === 0 ? 100 : 0
+    })
+  const rowMenu = (v: number): CtxItem[] => [
+    { label: 'Every step', onClick: () => fillRow(v, 1) },
+    { label: 'Every 2nd step', onClick: () => fillRow(v, 2) },
+    { label: 'Every 4th step (on the beat)', onClick: () => fillRow(v, 4) },
+    { label: 'Every 8th step', onClick: () => fillRow(v, 8) },
+    {
+      label: 'Shift one step later',
+      sep: true,
+      onClick: () =>
+        edit((t) => {
+          const p = t.patterns[idx]
+          if (p && p.lanes[v]) p.lanes[v] = [...p.lanes[v].slice(0, p.steps).slice(-1), ...p.lanes[v].slice(0, p.steps - 1), ...p.lanes[v].slice(p.steps)]
+        }),
+    },
+    {
+      label: 'Shift one step earlier',
+      onClick: () =>
+        edit((t) => {
+          const p = t.patterns[idx]
+          if (p && p.lanes[v]) p.lanes[v] = [...p.lanes[v].slice(1, p.steps), p.lanes[v][0], ...p.lanes[v].slice(p.steps)]
+        }),
+    },
+    { label: 'Clear this row', icon: 'trash', danger: true, sep: true, onClick: () => fillRow(v, 0) },
+  ]
 
   const hasClip = track.clips.some((c) => c.kind === 'pattern')
   const cycle = clip ? (clip.chain.length ? clip.chain : [0]).reduce((a, ci) => a + (track.patterns[ci] ? patternBeats(track.patterns[ci]) : 0), 0) : 0
@@ -191,9 +223,16 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
               <button
                 type="button"
                 className="seq-label"
-                onPointerDown={() => host.noteOn(track.id, DRUM_NOTES[v], 104)}
+                onPointerDown={(e) => {
+                  if (e.button === 2) return
+                  host.noteOn(track.id, DRUM_NOTES[v], 104)
+                }}
                 onPointerUp={() => host.noteOff(track.id, DRUM_NOTES[v])}
-                title={`Play ${name}`}
+                onContextMenu={(e) => {
+                  e.preventDefault()
+                  openMenu(e, rowMenu(v), name)
+                }}
+                title={`Play ${name}. Right-click for fills.`}
               >
                 {name}
               </button>

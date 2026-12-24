@@ -66,6 +66,8 @@ const PATHS: Record<string, string> = {
   note: 'M9 4h10v11.5a3 3 0 1 1-2-2.8V8h-6v9.500000000000001a3 3 0 1 1-2-2.8z',
   auto: 'M3 17l5-7 4 4 5-8 4 5-1.6 1.2L17 9l-4.700000000000001 7.6-4-4L4.6 18.2z',
   link: 'M9 7h3v2H9a3 3 0 0 0 0 6h3v2H9A5 5 0 0 1 9 7zm3 4h4v2h-4zm0-4h3a5 5 0 0 1 0 10h-3v-2h3a3 3 0 0 0 0-6h-3z',
+  check: 'M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6 11-11-1.4-1.4z',
+  more: 'M6 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm6 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z',
   help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm-1 13h2v2h-2zm1-10a3.500000000000001 3.500000000000001 0 0 1 3.5 3.5c0 2.4-2.5 2.5-2.5 4.5h-2c0-3 2.5-3.2 2.5-4.5a1.5 1.5 0 0 0-3 0h-2A3.500000000000001 3.500000000000001 0 0 1 12 6z',
 }
 
@@ -133,7 +135,8 @@ export interface KnobProps {
   size?: number
   color?: string
   /** long-press / right-click */
-  onMenu?: () => void
+  /** right-click or long press: where it happened */
+  onMenu?: (at: { clientX: number; clientY: number }) => void
   learning?: boolean
 }
 
@@ -168,7 +171,8 @@ export function Knob({ def, value, onChange, onEnd, label, size = 46, color, onM
         onPointerDown={(e) => {
           if (e.button === 2) return
           e.currentTarget.setPointerCapture(e.pointerId)
-          const timer = onMenu ? window.setTimeout(() => drag.current && !drag.current.moved && (drag.current = null, setActive(false), onMenu()), 600) : 0
+          const at = { clientX: e.clientX, clientY: e.clientY }
+          const timer = onMenu ? window.setTimeout(() => drag.current && !drag.current.moved && (drag.current = null, setActive(false), onMenu(at)), 600) : 0
           drag.current = { x: e.clientX, y: e.clientY, start: n, moved: false, timer }
           setActive(true)
         }}
@@ -199,7 +203,8 @@ export function Knob({ def, value, onChange, onEnd, label, size = 46, color, onM
         onContextMenu={(e) => {
           if (onMenu) {
             e.preventDefault()
-            onMenu()
+            e.stopPropagation()
+            onMenu({ clientX: e.clientX, clientY: e.clientY })
           }
         }}
         onKeyDown={(e) => {

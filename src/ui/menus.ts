@@ -1,0 +1,139 @@
+/** What the right-click (or long-press) menus offer. */
+import { host } from '../audio/host'
+import { COLORS } from '../core/factory'
+import { anyClip, compatible, findClip } from '../core/ops'
+import type { ID } from '../core/types'
+import { pickFile } from '../state/files'
+import { store } from '../state/store'
+import { ui } from '../state/ui'
+import {
+  addRegion,
+  confirmDeleteTrack,
+  copiedClip,
+  copySelectedClip,
+  cutSelectedClip,
+  deleteSelectedClip,
+  duplicateSelectedClip,
+  duplicateTrack,
+  importAudioFile,
+  moveTrack,
+  pasteCopiedClip,
+  renameClip,
+  renameTrack,
+  selectClip,
+  selectTrack,
+  sendSelectedToLauncher,
+  splitSelectedClip,
+} from './actions'
+import { toggleAutomation } from './Automation'
+import { key, type CtxItem } from './ContextMenu'
+
+const AUDIO_TYPES = 'audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.aif,.aiff'
+
+/** A region on the timeline. */
+export function clipMenu(clipId: ID, trackId: ID): CtxItem[] {
+  selectClip(clipId, trackId)
+  const f = findClip(store.project, clipId)
+  if (!f) return []
+  const c = f.clip
+  const loops = c.kind !== 'pattern'
+  const looped = c.kind !== 'pattern' && c.loop > 0
+  return [
+    { label: 'Edit', icon: 'pencil', onClick: () => ui.set({ panel: 'editor' }) },
+    { label: 'Rename…', onClick: () => void renameClip(clipId) },
+    { label: 'Split at the playhead', icon: 'split', sep: true, onClick: splitSelectedClip },
+    { label: 'Duplicate', icon: 'copy', hint: key('D'), onClick: duplicateSelectedClip },
+    { label: 'Copy', hint: key('C'), onClick: copySelectedClip },
+    { label: 'Cut', hint: key('X'), onClick: cutSelectedClip },
+    ...(loops
+      ? [
+          {
+            label: 'Loop when stretched',
+            icon: 'loop',
+            checked: looped,
+            sep: true,
+            onClick: () =>
+              store.update((p) => {
+                const g = findClip(p, clipId)
+                if (g && g.clip.kind !== 'pattern') g.clip.loop = g.clip.loop > 0 ? 0 : g.clip.len
+              }),
+          } as CtxItem,
+        ]
+      : []),
+    { label: 'Copy to a clip slot', icon: 'grid', sep: !loops, onClick: sendSelectedToLauncher },
+    { label: 'Delete', icon: 'trash', hint: '⌫', danger: true, sep: true, onClick: deleteSelectedClip },
+  ]
+}
+
+/** An empty spot on a track's lane. */
+export function laneMenu(trackId: ID, beat: number): CtxItem[] {
+  selectTrack(trackId)
+  const t = store.track(trackId)
+  if (!t) return []
+  const c = copiedClip()
+  const items: CtxItem[] = []
+  if (t.kind === 'inst') items.push({ label: 'New region here', icon: 'plus', onClick: () => void addRegion(trackId, beat) })
+  if (t.kind === 'audio')
+    items.push({
+      label: 'Add an audio file here…',
+      icon: 'import',
+      onClick: async () => {
+        for (const f of await pickFile(AUDIO_TYPES, true)) await importAudioFile(f, f.name, trackId, beat)
+      },
+    })
+  items.push({ label: 'Paste', hint: key('V'), disabled: !c || !compatible(c, t), onClick: () => void pasteCopiedClip(trackId, beat) })
+  items.push({ label: 'Move the playhead here', sep: true, onClick: () => host.seek(beat) })
+  return items
+}
+
+/** A track: its header in the timeline or its strip in the mixer. */
+export function trackMenu(trackId: ID): CtxItem[] {
+  selectTrack(trackId)
+  const p = store.project
+  const i = p.tracks.findIndex((t) => t.id === trackId)
+  const t = p.tracks[i]
+  if (!t) return []
+  const set = (fn: (t: (typeof p.tracks)[number]) => void) =>
+    store.update((d) => {
+      const x = d.tracks.find((y) => y.id === trackId)
+      if (x) fn(x)
+    })
+  const canUp = i > 0 && (p.tracks[i - 1].kind === 'bus') === (t.kind === 'bus')
+  const canDown = i < p.tracks.length - 1 && (p.tracks[i + 1].kind === 'bus') === (t.kind === 'bus')
+  return [
+    { label: 'Rename…', onClick: () => void renameTrack(trackId) },
+    { label: 'Duplicate track', icon: 'copy', onClick: () => duplicateTrack(trackId) },
+    { label: 'Move up', icon: 'up', disabled: !canUp, onClick: () => moveTrack(trackId, -1) },
+    { label: 'Move down', icon: 'down', disabled: !canDown, onClick: () => moveTrack(trackId, 1) },
+    { label: 'Colour', sep: true, colors: { list: COLORS, current: t.color, onPick: (c) => set((x) => void (x.color = c)) } },
+    { label: 'Mute', checked: t.mute, sep: true, onClick: () => set((x) => void (x.mute = !x.mute)) },
+    { label: 'Solo', checked: t.solo, onClick: () => set((x) => void (x.solo = !x.solo)) },
+    {
+      label: 'Show automation',
+      icon: 'auto',
+      checked: !!ui.state.autoLane[trackId],
+      onClick: () => {
+        ui.set({ view: 'arrange' })
+        toggleAutomation(trackId)
+      },
+    },
+    { label: 'Sound', icon: 'wave', sep: true, disabled: t.kind === 'bus', onClick: () => ui.set({ panel: 'sound' }) },
+    { label: 'Effects', icon: 'mixer', onClick: () => ui.set({ panel: 'fx' }) },
+    { label: 'Delete track', icon: 'trash', danger: true, sep: true, onClick: () => void confirmDeleteTrack(trackId) },
+  ]
+}
+
+/** A clip in the launcher grid. */
+export function slotMenu(trackId: ID, index: number, actions: { launch: () => void; toTimeline: () => void; remove: () => void }): CtxItem[] {
+  const k = `slot:${trackId}:${index}`
+  ui.set({ selTrack: trackId, selClip: k })
+  if (!anyClip(store.project, k)) return []
+  return [
+    { label: 'Start', icon: 'play', onClick: actions.launch },
+    { label: 'Edit', icon: 'pencil', onClick: () => ui.set({ panel: 'editor' }) },
+    { label: 'Rename…', onClick: () => void renameClip(k) },
+    { label: 'Copy', hint: key('C'), sep: true, onClick: copySelectedClip },
+    { label: 'Copy to the timeline', onClick: actions.toTimeline },
+    { label: 'Delete', icon: 'trash', danger: true, sep: true, onClick: actions.remove },
+  ]
+}

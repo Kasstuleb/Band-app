@@ -1,13 +1,13 @@
 /** Edits shared by several components. */
 import { host } from '../audio/host'
 import { audioClip as audioClipOf, instTrack, midiClip, newTrack, patternClip } from '../core/factory'
-import { cloneClip, deleteClip, duplicateClip, findClip, findPlugin, findSlot, removeTrack, splitClip } from '../core/ops'
+import { anyClip, cloneClip, compatible, deleteClip, duplicateClip, duplicateTrack as dupTrack, findClip, findPlugin, findSlot, moveTrack as mvTrack, pasteClip, removeTrack, splitClip } from '../core/ops'
 import { barBeats, floorTo, patternBeats } from '../core/time'
-import type { ID, PluginState } from '../core/types'
+import type { Clip, ID, PluginState } from '../core/types'
 import { defaults } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
 import { store } from '../state/store'
-import { ui } from '../state/ui'
+import { askConfirm, askText, ui } from '../state/ui'
 
 export function setParam(trackId: ID, pluginId: ID, paramId: string, v: number) {
   store.update(
@@ -250,4 +250,109 @@ export async function fillSlot(trackId: ID, index: number, pick: () => Promise<F
     } else tr.slots[index] = midiClip(0, bar, [], `Clip ${index + 1}`)
   })
   ui.set({ selTrack: trackId, selClip: `slot:${trackId}:${index}`, panel: t.kind === 'audio' ? ui.state.panel : 'editor' })
+}
+
+// ---------------------------------------------------------------- copy and paste (regions)
+
+let copied: Clip | null = null
+export const copiedClip = () => copied
+/** What the last copy was, so paste knows what to paste: a region, or notes in the piano roll. */
+export const clipboard: { kind: 'clip' | 'notes' | null } = { kind: null }
+
+export function copySelectedClip(): boolean {
+  const f = anyClip(store.project, ui.state.selClip)
+  if (!f) return false
+  copied = cloneClip(f.clip)
+  clipboard.kind = 'clip'
+  ui.toast(`Copied “${f.clip.name}”`)
+  return true
+}
+
+export function cutSelectedClip(): boolean {
+  if (!findClip(store.project, ui.state.selClip)) return false
+  if (!copySelectedClip()) return false
+  deleteSelectedClip()
+  return true
+}
+
+/** Paste the copied region on a track (the selected one by default) at a beat (the playhead by default). */
+export function pasteCopiedClip(trackId?: ID | null, at?: number): boolean {
+  const c = copied
+  const tid = trackId ?? ui.state.selTrack
+  if (!c || !tid) return false
+  const t = store.track(tid)
+  if (!t || !compatible(c, t)) {
+    ui.toast(c.kind === 'audio' ? 'Audio can only be pasted on an audio track' : c.kind === 'pattern' ? 'A beat can only be pasted on a drum machine track' : 'Notes can only be pasted on an instrument track')
+    return true
+  }
+  const snap = ui.state.snap < 0 ? barBeats(store.project) : ui.state.snap
+  const beat = at ?? host.now()
+  let id: ID | null = null
+  store.update((p) => {
+    id = pasteClip(p, c, tid, snap > 0 ? Math.round(beat / snap) * snap : beat)
+  })
+  if (id) ui.set({ selClip: id, selTrack: tid })
+  return !!id
+}
+
+// ---------------------------------------------------------------- tracks
+
+export function duplicateTrack(id: ID) {
+  let nid: ID | null = null
+  store.update((p) => {
+    nid = dupTrack(p, id)
+  })
+  if (nid) ui.set({ selTrack: nid, selClip: null })
+}
+
+export function moveTrack(id: ID, dir: -1 | 1) {
+  store.update((p) => void mvTrack(p, id, dir))
+}
+
+export async function renameTrack(id: ID) {
+  const t = store.track(id)
+  if (!t) return
+  const name = (await askText('Rename track', t.name, 'Rename'))?.trim()
+  if (name) store.update((p) => void (p.tracks.find((x) => x.id === id)!.name = name))
+}
+
+export async function confirmDeleteTrack(id: ID) {
+  const t = store.track(id)
+  if (!t) return
+  const busy = t.clips.length > 0 || t.slots.some(Boolean)
+  if (busy && !(await askConfirm(`Delete the track “${t.name}” and everything on it?`))) return
+  deleteTrack(id)
+}
+
+/** Rename a region on the timeline or a clip in the launcher. */
+export async function renameClip(key: string) {
+  const f = anyClip(store.project, key)
+  if (!f) return
+  const name = (await askText('Rename', f.clip.name, 'Rename'))?.trim()
+  if (name)
+    store.update((p) => {
+      const g = anyClip(p, key)
+      if (g) g.clip.name = name
+    })
+}
+
+/** Paste the copied region into a launcher slot. */
+export function pasteIntoSlot(trackId: ID, index: number): boolean {
+  const c = copied
+  const t = store.track(trackId)
+  if (!c || !t || !compatible(c, t)) return false
+  store.update((p) => {
+    const tr = p.tracks.find((x) => x.id === trackId)
+    if (!tr) return
+    const copy = cloneClip(c)
+    copy.start = 0
+    if (copy.kind === 'midi') {
+      if (copy.loop > 0) copy.len = copy.loop
+      copy.loop = 0
+    } else if (copy.kind === 'pattern') copy.chain = copy.chain.map((i) => Math.min(i, tr.patterns.length - 1))
+    while (tr.slots.length <= index) tr.slots.push(null)
+    tr.slots[index] = copy
+  })
+  ui.set({ selTrack: trackId, selClip: `slot:${trackId}:${index}` })
+  return true
 }

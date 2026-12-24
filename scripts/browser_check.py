@@ -38,6 +38,8 @@ def main():
             only = sys.argv[1] if len(sys.argv) > 1 else ''
             if only == 'desktop':
                 checks.desktop(browser, BASE, SHOTS, check, band)
+            elif only == 'menus':
+                checks.menus(browser, BASE, SHOTS, check, band)
             elif only == '16':
                 checks.sixteen(browser, BASE, check, band)
             elif only == '3':

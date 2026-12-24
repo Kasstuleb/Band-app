@@ -264,7 +264,7 @@ function Settings() {
               ))}
             </ul>
           ) : (
-            'None yet. Press and hold a knob (or right-click it), then move a knob or slider on your MIDI controller.'
+            'None yet. Right-click a knob (or press and hold it), choose “Link a MIDI controller”, then move a knob or slider on your controller.'
           )}
         </dd>
         <dt>Storage</dt>
@@ -359,7 +359,15 @@ function Help() {
         <dt>Delete</dt>
         <dd>Remove the selected notes or region</dd>
         <dt>Ctrl or ⌘ + D</dt>
-        <dd>Duplicate the selected region</dd>
+        <dd>Duplicate the selected region or notes</dd>
+        <dt>Ctrl or ⌘ + C, X, V</dt>
+        <dd>Copy, cut and paste the selected region or notes. Regions paste at the playhead on the selected track.</dd>
+        <dt>Ctrl or ⌘ + A</dt>
+        <dd>Select every note in the piano roll</dd>
+        <dt>Arrow keys</dt>
+        <dd>Move the selected notes: left and right by one grid step, up and down by a semitone. Add Shift for an octave.</dd>
+        <dt>Right-click</dt>
+        <dd>A menu for whatever is under the pointer: regions, tracks, notes, clips, drum rows and knobs. On a touch screen, press and hold.</dd>
         <dt>Ctrl or ⌘ + wheel</dt>
         <dd>Zoom the timeline or the piano roll</dd>
         <dt>Clips</dt>
@@ -367,7 +375,7 @@ function Help() {
         <dt>Automation</dt>
         <dd>Tap the lane to add a point, drag a point to move it, double-tap a point to remove it.</dd>
         <dt>Knobs</dt>
-        <dd>Drag up or down. Hold Shift for fine steps. Double-click to reset. Press and hold (or right-click) to link a MIDI controller.</dd>
+        <dd>Drag up or down. Hold Shift for fine steps. Double-click to reset. Right-click (or press and hold) to automate it or link a MIDI controller.</dd>
       </dl>
     </Dialog>
   )

@@ -1,12 +1,14 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { host } from '../audio/host'
-import { findSlot } from '../core/ops'
+import { compatible, findSlot } from '../core/ops'
 import { barBeats } from '../core/time'
 import type { Clip, Track } from '../core/types'
 import { pickFile } from '../state/files'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
-import { fillSlot, MAX_SCENES, slotToTimeline } from './actions'
+import { copiedClip, fillSlot, MAX_SCENES, pasteIntoSlot, slotToTimeline } from './actions'
+import { openMenu } from './ContextMenu'
+import { slotMenu } from './menus'
 import { Icon, IconBtn, useFrame } from './controls'
 
 const AUDIO_TYPES = 'audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.aif,.aiff'
@@ -142,7 +144,22 @@ function Row({ row, cols, live, selClip, onScene }: { row: number; cols: Track[]
         const queued = st === -2 - row
         if (!c) {
           return (
-            <button key={t.id} type="button" className="slot empty" aria-label={`Add a clip to ${t.name}, scene ${row + 1}`} title={t.kind === 'audio' ? 'Load an audio file into this slot' : 'Make a clip here'} onClick={() => void fillSlot(t.id, row, () => pickFile(AUDIO_TYPES))}>
+            <button
+              key={t.id}
+              type="button"
+              className="slot empty"
+              aria-label={`Add a clip to ${t.name}, scene ${row + 1}`}
+              title={t.kind === 'audio' ? 'Load an audio file into this slot' : 'Make a clip here'}
+              onClick={() => void fillSlot(t.id, row, () => pickFile(AUDIO_TYPES))}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                const cp = copiedClip()
+                openMenu(e, [
+                  { label: t.kind === 'audio' ? 'Load an audio file…' : 'New clip', icon: 'plus', onClick: () => void fillSlot(t.id, row, () => pickFile(AUDIO_TYPES)) },
+                  { label: 'Paste', disabled: !cp || !compatible(cp, t), onClick: () => pasteIntoSlot(t.id, row) },
+                ])
+              }}
+            >
               <Icon n="plus" size={18} />
             </button>
           )
@@ -157,6 +174,25 @@ function Row({ row, cols, live, selClip, onScene }: { row: number; cols: Track[]
             onClick={() => {
               ui.set({ selTrack: t.id, selClip: key })
               host.launchSlots([{ id: t.id, slot: row }])
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              openMenu(
+                e,
+                slotMenu(t.id, row, {
+                  launch: () => host.launchSlots([{ id: t.id, slot: row }]),
+                  toTimeline: () => void slotToTimeline(key),
+                  remove: () => {
+                    if (playing) host.launchSlots([{ id: t.id, slot: -1 }])
+                    store.update((p) => {
+                      const f = findSlot(p, key)
+                      if (f) f.track.slots[f.index] = null
+                    })
+                    ui.set({ selClip: null })
+                  },
+                }),
+                c.name,
+              )
             }}
           >
             <Icon n="play" size={16} />

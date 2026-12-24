@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { host, PEAK_BUCKET } from '../audio/host'
-import { findClip, setClipBeats, timelineBeats } from '../core/ops'
+import { compatible, findClip, setClipBeats, timelineBeats } from '../core/ops'
 import { barBeats, clipBeats, faderToGain, gainToFader, secToBeats, snapTo } from '../core/time'
 import type { AudioClip, Clip, Track } from '../core/types'
 import { getPlugin } from '../engine/registry'
@@ -8,7 +8,9 @@ import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
 import { addRegion, deleteSelectedClip, duplicateSelectedClip, selectClip, selectTrack, sendSelectedToLauncher, splitSelectedClip } from './actions'
 import { AutoHead, AutoLaneView, toggleAutomation } from './Automation'
-import { Fader, IconBtn, Meter, useDoubleTap, useFrame } from './controls'
+import { openMenu, useLongPress } from './ContextMenu'
+import { clipMenu, laneMenu, trackMenu } from './menus'
+import { Fader, Icon, IconBtn, Meter, useDoubleTap, useFrame } from './controls'
 
 /** Width of the track header column. */
 function headWidth() {
@@ -261,12 +263,36 @@ const TrackRow = memo(function TrackRow({ track, index, zoom, bpm, selected, sel
     const r = laneRef.current!.getBoundingClientRect()
     addRegion(track.id, (e.clientX - r.left) / zoom)
   })
+  const laneBeat = (clientX: number) => {
+    const r = laneRef.current!.getBoundingClientRect()
+    const g = snapBeats()
+    const b = Math.max(0, (clientX - r.left) / zoom)
+    return g > 0 ? Math.floor(b / g + 1e-6) * g : b
+  }
+  const lanePress = useLongPress((at) => openMenu(at, laneMenu(track.id, laneBeat(at.clientX)), track.name))
+  const headPress = useLongPress((at) => openMenu(at, trackMenu(track.id), track.name))
   const def = track.inst ? getPlugin(track.inst.type) : null
   const sub = track.kind === 'audio' ? 'Audio' : track.kind === 'bus' ? 'Bus' : (track.inst?.preset || def?.name || '')
   const autoLane = lane ? track.auto.find((a) => a.id === lane) : undefined
   return (
     <div className={`arr-row ${selected ? 'sel' : ''}`} style={{ '--c': track.color, height: ROW_H + (autoLane ? AUTO_H : 0) } as CSSProperties}>
-      <div className="track-head" onPointerDown={() => selectTrack(track.id)}>
+      <div
+        className="track-head"
+        onPointerDown={(e) => {
+          selectTrack(track.id)
+          // press and hold anywhere on the header that is not a control of its own; the name counts as header
+          const own = (e.target as HTMLElement).closest('button, input, [role=slider]')
+          if (!own || own.classList.contains('track-name')) headPress.down(e)
+        }}
+        onPointerMove={headPress.move}
+        onPointerUp={headPress.up}
+        onPointerCancel={headPress.up}
+        onContextMenu={(e) => {
+          if ((e.target as HTMLElement).closest('input')) return
+          e.preventDefault()
+          openMenu(e, trackMenu(track.id), track.name)
+        }}
+      >
         <div className="track-strip" />
         <div className="track-title">
           {renaming ? (
@@ -290,6 +316,18 @@ const TrackRow = memo(function TrackRow({ track, index, zoom, bpm, selected, sel
           )}
           <button type="button" className="track-sub" onClick={() => ui.set({ panel: track.kind === 'bus' ? 'fx' : 'sound' })}>
             {sub}
+          </button>
+          <button
+            type="button"
+            className="track-more"
+            aria-label={`More for ${track.name}: rename, duplicate, colour, delete`}
+            title="Rename, duplicate, colour, delete…"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect()
+              openMenu({ clientX: r.left, clientY: r.bottom + 4 }, trackMenu(track.id), track.name)
+            }}
+          >
+            <Icon n="more" size={18} />
           </button>
         </div>
         <div className="track-ctl">
@@ -322,7 +360,27 @@ const TrackRow = memo(function TrackRow({ track, index, zoom, bpm, selected, sel
         {autoLane ? <AutoHead track={track} lane={autoLane} /> : null}
       </div>
       <div className="lane-wrap">
-        <div className="lane" ref={laneRef} data-lane={track.id} style={{ ...bg, height: ROW_H }} onPointerDown={() => selectTrack(track.id)} onPointerUp={dbl}>
+        <div
+          className="lane"
+          ref={laneRef}
+          data-lane={track.id}
+          style={{ ...bg, height: ROW_H }}
+          onPointerDown={(e) => {
+            selectTrack(track.id)
+            if (e.target === laneRef.current) lanePress.down(e)
+          }}
+          onPointerMove={lanePress.move}
+          onPointerUp={(e) => {
+            lanePress.up()
+            if (!lanePress.fired()) dbl(e)
+          }}
+          onPointerCancel={lanePress.up}
+          onContextMenu={(e) => {
+            if (e.target !== laneRef.current) return
+            e.preventDefault()
+            openMenu(e, laneMenu(track.id, laneBeat(e.clientX)), track.name)
+          }}
+        >
           {track.clips.map((c) => (
             <ClipView key={c.id} clip={c} track={track} zoom={zoom} bpm={bpm} selected={c.id === selClip} />
           ))}
@@ -377,29 +435,37 @@ function laneAt(x: number, y: number): string | null {
   return null
 }
 
-function compatible(clip: Clip, t: Track): boolean {
-  if (clip.kind === 'audio') return t.kind === 'audio'
-  if (clip.kind === 'pattern') return t.kind === 'inst' && t.patterns.length > 0
-  return t.kind === 'inst'
-}
-
 const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { clip: Clip; track: Track; zoom: number; bpm: number; selected: boolean }) {
   const len = clipBeats(clip, bpm)
   const drag = useRef<{ x0: number; y0: number; start: number; len: number; offset: number; mode: 'move' | 'r' | 'l'; moved: boolean } | null>(null)
   const dbl = useDoubleTap(() => ui.set({ panel: 'editor' }))
   const width = Math.max(8, len * zoom)
+  const press = useLongPress((at) => {
+    // a long press on a touch screen opens the menu and drops the drag that had begun
+    drag.current = null
+    openMenu(at, clipMenu(clip.id, track.id), clip.name)
+  })
   return (
     <div
       className={`clip ${clip.kind} ${selected ? 'sel' : ''}`}
       style={{ left: clip.start * zoom, width }}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        drag.current = null
+        openMenu(e, clipMenu(clip.id, track.id), clip.name)
+      }}
       onPointerDown={(e) => {
         e.stopPropagation()
+        if (e.button === 2) return
+        press.down(e)
         selectClip(clip.id, track.id)
         e.currentTarget.setPointerCapture(e.pointerId)
         const h = (e.target as HTMLElement).dataset.h
         drag.current = { x0: e.clientX, y0: e.clientY, start: clip.start, len, offset: clip.kind === 'audio' ? clip.offset : 0, mode: h === 'r' ? 'r' : h === 'l' ? 'l' : 'move', moved: false }
       }}
       onPointerMove={(e) => {
+        press.move(e)
         const d = drag.current
         if (!d) return
         if (!d.moved && Math.abs(e.clientX - d.x0) < 5 && Math.abs(e.clientY - d.y0) < 12) return
@@ -442,14 +508,16 @@ const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { 
         )
       }}
       onPointerUp={(e) => {
+        press.up()
         const moved = drag.current?.moved
         drag.current = null
         store.commit()
         const f = findClip(store.project, clip.id)
         if (f && f.track.id !== track.id) ui.set({ selTrack: f.track.id })
-        if (!moved) dbl(e)
+        if (!moved && !press.fired() && e.button !== 2) dbl(e)
       }}
       onPointerCancel={() => {
+        press.up()
         drag.current = null
         store.commit()
       }}

@@ -150,3 +150,71 @@ export function setClipBeats(c: Clip, beats: number, bpm: number) {
 export function audioBeats(c: Clip, bpm: number) {
   return c.kind === 'audio' ? secToBeats(c.len, bpm) : c.len
 }
+
+/** Can this region live on this track? */
+export function compatible(clip: Clip, t: Track): boolean {
+  if (clip.kind === 'audio') return t.kind === 'audio'
+  if (clip.kind === 'pattern') return t.kind === 'inst' && t.patterns.length > 0
+  return t.kind === 'inst'
+}
+
+/** A copy of a track with fresh ids everywhere, automation re-pointed at the copied plugins. */
+export function cloneTrack(t: Track): Track {
+  const copy = JSON.parse(JSON.stringify(t)) as Track
+  copy.id = uid()
+  const ids = new Map<string, string>()
+  for (const pl of [copy.inst, ...copy.fx]) {
+    if (!pl) continue
+    const nid = uid()
+    ids.set(pl.id, nid)
+    pl.id = nid
+  }
+  const fresh = (c: Clip | null) => {
+    if (!c) return
+    c.id = uid()
+    if (c.kind === 'midi') for (const n of c.notes) n.id = uid()
+  }
+  copy.clips.forEach(fresh)
+  copy.slots.forEach(fresh)
+  for (const lane of copy.auto) {
+    lane.id = uid()
+    const sep = lane.target.indexOf(':')
+    const who = lane.target.slice(0, sep)
+    if (ids.has(who)) lane.target = ids.get(who)! + lane.target.slice(sep)
+  }
+  copy.arm = false
+  copy.solo = false
+  return copy
+}
+
+/** Insert a copy of a track right after it. Returns the copy's id. */
+export function duplicateTrack(p: Project, id: ID): ID | null {
+  const i = p.tracks.findIndex((t) => t.id === id)
+  if (i < 0) return null
+  const copy = cloneTrack(p.tracks[i])
+  copy.name = /\bcopy( \d+)?$/.test(copy.name) ? copy.name : copy.name + ' copy'
+  p.tracks.splice(i + 1, 0, copy)
+  return copy.id
+}
+
+/** Move a track one place up or down. Buses stay below the other tracks. */
+export function moveTrack(p: Project, id: ID, dir: -1 | 1): boolean {
+  const i = p.tracks.findIndex((t) => t.id === id)
+  const j = i + dir
+  if (i < 0 || j < 0 || j >= p.tracks.length) return false
+  if ((p.tracks[i].kind === 'bus') !== (p.tracks[j].kind === 'bus')) return false
+  const [t] = p.tracks.splice(i, 1)
+  p.tracks.splice(j, 0, t)
+  return true
+}
+
+/** Put a copied region on a track at a beat. Returns the new region's id, or null if it does not fit there. */
+export function pasteClip(p: Project, clip: Clip, trackId: ID, at: number): ID | null {
+  const t = p.tracks.find((x) => x.id === trackId)
+  if (!t || !compatible(clip, t)) return null
+  const c = cloneClip(clip)
+  c.start = Math.max(0, at)
+  if (c.kind === 'pattern') c.chain = c.chain.map((i) => Math.min(i, t.patterns.length - 1))
+  t.clips.push(c)
+  return c.id
+}

@@ -8,6 +8,8 @@ import { ui, useUI } from '../state/ui'
 import { selectTrack } from './actions'
 import { Fader, Knob, Meter, useFrame } from './controls'
 import { useRef } from 'react'
+import { openMenu } from './ContextMenu'
+import { trackMenu } from './menus'
 
 const PAN = P('pan', 'Pan', -1, 1, 0)
 const SEND = P('send', 'Send', 0, 1, 0, { unit: '%' })
@@ -71,10 +73,28 @@ function Strip({ track, index, selected, buses }: { track: Track; index: number;
       { key, undo },
     )
   return (
-    <div className={`strip ${selected ? 'sel' : ''} ${track.kind}`} style={{ '--c': track.color } as CSSProperties} onPointerDown={() => selectTrack(track.id)}>
-      <div className="strip-name" title={track.name}>
+    <div
+      className={`strip ${selected ? 'sel' : ''} ${track.kind}`}
+      style={{ '--c': track.color } as CSSProperties}
+      onPointerDown={() => selectTrack(track.id)}
+      onContextMenu={(e) => {
+        if ((e.target as HTMLElement).closest('[role=slider], select')) return
+        e.preventDefault()
+        openMenu(e, trackMenu(track.id), track.name)
+      }}
+    >
+      <button
+        type="button"
+        className="strip-name"
+        title="Rename, duplicate, colour, delete…"
+        aria-label={`${track.name}: rename, duplicate, colour, delete`}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect()
+          openMenu({ clientX: r.left, clientY: r.bottom + 4 }, trackMenu(track.id), track.name)
+        }}
+      >
         {track.name}
-      </div>
+      </button>
       <button type="button" className="strip-fx" onClick={() => ui.set({ selTrack: track.id, panel: 'fx' })}>
         {track.fx.length ? `${track.fx.length} effect${track.fx.length > 1 ? 's' : ''}` : 'Effects'}
       </button>

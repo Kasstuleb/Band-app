@@ -4,7 +4,7 @@ import { midiSupported } from '../audio/midi'
 import { newPlugin } from '../core/factory'
 import { findPlugin, fxList } from '../core/ops'
 import type { ID, PluginState, Track } from '../core/types'
-import { type ParamDef, type PluginDef } from '../engine/plugin'
+import { formatParam, type ParamDef, type PluginDef } from '../engine/plugin'
 import { effects, getPlugin } from '../engine/registry'
 import { local } from '../state/claude'
 import { pickFile } from '../state/files'
@@ -15,6 +15,8 @@ import { applyPreset, auditionKind, importAudioFile, setParam } from './actions'
 import { CHAIN_PRESETS } from '../core/chains'
 import { Choice, Icon, IconBtn, Knob, Seg } from './controls'
 import { SamplerEditor } from './SamplerEditor'
+import { showLane } from './Automation'
+import { openMenu } from './ContextMenu'
 
 // ---------------------------------------------------------------- parameters
 
@@ -51,13 +53,46 @@ function ParamGrid({ trackId, plugin, def, color }: { trackId: ID; plugin: Plugi
         learning={learn === target}
         onChange={(x) => setParam(trackId, plugin.id, p.id, x)}
         onEnd={() => store.commit()}
-        onMenu={() => {
-          if (!midiSupported()) {
-            ui.toast('MIDI controllers cannot be used here, so nothing can be linked')
-            return
-          }
-          ui.set({ learn: learn === target ? null : target })
-          if (learn !== target) ui.toast('Now move a knob or slider on your MIDI controller', 5000)
+        onMenu={(at) => {
+          const linked = Object.entries(store.project.midiMap).find(([, t]) => t === target)?.[0]
+          openMenu(
+            at,
+            [
+              {
+                label: `Reset to ${formatParam(p, p.def)}`,
+                onClick: () => {
+                  setParam(trackId, plugin.id, p.id, p.def)
+                  store.commit()
+                },
+              },
+              ...(trackId !== 'master'
+                ? [
+                    {
+                      label: 'Automate this',
+                      icon: 'auto',
+                      onClick: () => {
+                        ui.set({ view: 'arrange' })
+                        showLane(trackId, `${plugin.id}:${p.id}`)
+                      },
+                    },
+                  ]
+                : []),
+              learn === target
+                ? { label: 'Stop waiting for a controller', icon: 'link', sep: true, onClick: () => ui.set({ learn: null }) }
+                : {
+                    label: 'Link a MIDI controller…',
+                    icon: 'link',
+                    sep: true,
+                    disabled: !midiSupported(),
+                    onClick: () => {
+                      ui.set({ learn: target })
+                      ui.toast('Now move a knob or slider on your MIDI controller', 5000)
+                    },
+                  },
+              ...(linked ? [{ label: `Remove the link to controller ${linked.replace('cc', '')}`, onClick: () => store.update((d) => void delete d.midiMap[linked]) }] : []),
+            ],
+            label,
+          )
         }}
       />
     )
