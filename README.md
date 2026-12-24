@@ -34,11 +34,9 @@ everything.
 
 ## Install it as an app
 
-Open the hosted page once while online. For this repository that is
-<https://kasstuleb.github.io/Band-app/> once GitHub Pages is switched on (see
-[Put it on GitHub Pages](#put-it-on-github-pages)); for a fork it is the
-address shown under **Settings → Pages**. After that first visit it starts
-offline.
+Open **<https://kasstuleb.github.io/Band-app/>** once while online. After that
+first visit it starts offline. (A fork has its own address, shown under
+**Settings → Pages**.)
 
 **Mac or Windows, Chrome or Edge**
 
@@ -121,12 +119,16 @@ from disk will not work.
 
 ## Put it on GitHub Pages
 
-1. Push this repository to GitHub.
-2. In the repository, open **Settings → Pages** and set **Source** to
-   **GitHub Actions**.
-3. Push to `main` (or run the workflow by hand from the **Actions** tab).
-   `.github/workflows/deploy.yml` runs the tests, builds, and publishes
-   `dist/`.
+This repository is live at <https://kasstuleb.github.io/Band-app/>.
+
+For a fork or a copy:
+
+1. Push the repository to GitHub.
+2. Every push to `main` runs `.github/workflows/deploy.yml`: it runs the
+   tests, builds, and publishes `dist/` to a branch called `gh-pages`.
+3. GitHub serves that branch at `https://<user>.github.io/<repo>/`. If the
+   address shows nothing after a few minutes, open **Settings → Pages** and
+   choose **Deploy from a branch**, branch `gh-pages`, folder `/ (root)`.
 
 ## Checks
 
