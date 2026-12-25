@@ -176,7 +176,7 @@ p {
 .btn.on,
 .btn.icon-btn.on {
   background: var(--amber);
-  color: #1b1a20;
+  color: var(--on-c);
 }
 
 .btn.primary {
@@ -186,7 +186,7 @@ p {
 }
 
 .btn.primary:hover:not(:disabled) {
-  background: #fff;
+  background: color-mix(in srgb, var(--text) 86%, var(--ink));
 }
 
 .btn.danger {
@@ -423,7 +423,7 @@ p {
 }
 
 .transport .play:hover:not(:disabled) {
-  background: #fff;
+  background: color-mix(in srgb, var(--text) 86%, var(--ink));
 }
 
 .transport .play.on {
@@ -597,16 +597,58 @@ p {
 .loop-band {
   position: absolute;
   bottom: 0;
-  height: 14px;
-  border-radius: 4px 4px 0 0;
+  height: 22px;
+  min-width: 8px;
+  border-radius: 6px 6px 0 0;
   background: var(--line-strong);
-  opacity: 0.7;
-  pointer-events: none;
+  opacity: 0.75;
+  cursor: grab;
+  touch-action: none;
+}
+
+.loop-band:active {
+  cursor: grabbing;
 }
 
 .loop-band.on {
   background: var(--amber);
   opacity: 1;
+}
+
+/* an end of the loop: a wide invisible target around a visible notch */
+.loop-grip {
+  position: absolute;
+  top: -12px;
+  bottom: 0;
+  width: 28px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.loop-grip.lo {
+  left: -10px;
+}
+
+.loop-grip.hi {
+  right: -10px;
+}
+
+.loop-grip::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.loop-grip.lo::after {
+  left: 14px;
+}
+
+.loop-grip.hi::after {
+  right: 14px;
 }
 
 .track-head {
@@ -712,7 +754,7 @@ p {
 
 .tbtn.mute.on {
   background: var(--amber);
-  color: #1b1a20;
+  color: var(--on-c);
 }
 
 .tbtn.solo.on {
@@ -725,7 +767,7 @@ p {
 }
 
 .tbtn.arm.on .dot {
-  background: #fff;
+  background: color-mix(in srgb, var(--text) 86%, var(--ink));
 }
 
 .tbtn.arm .dot {
@@ -765,7 +807,7 @@ p {
 }
 
 .arr-row.sel .lane {
-  background-color: #211f27;
+  background-color: var(--lane-alt);
 }
 
 .clip {
@@ -774,7 +816,7 @@ p {
   bottom: 5px;
   border-radius: 7px;
   background: var(--c);
-  color: #17151c;
+  color: var(--on-c);
   overflow: hidden;
   cursor: grab;
   touch-action: none;
@@ -787,8 +829,8 @@ p {
 
 .clip.sel {
   box-shadow:
-    inset 0 0 0 2px #fff,
-    0 0 0 1px #000;
+    inset 0 0 0 2px var(--sel-in),
+    0 0 0 1px var(--sel-out);
   z-index: 2;
 }
 
@@ -932,7 +974,7 @@ p {
 }
 
 .knob.active .knob-cap {
-  fill: #474253;
+  fill: var(--knob-hot);
 }
 
 .knob.learning .knob-cap {
@@ -940,7 +982,7 @@ p {
 }
 
 .knob.learning .knob-pointer {
-  stroke: #1b1a20;
+  stroke: var(--on-c);
 }
 
 .knob-label {
@@ -1209,7 +1251,7 @@ p {
 .chain .chip {
   border-radius: 10px;
   background: var(--c);
-  color: #17151c;
+  color: var(--on-c);
   font-weight: 700;
   padding: 0;
 }
@@ -1252,7 +1294,7 @@ p {
 
 .seq-label:active {
   background: var(--c);
-  color: #17151c;
+  color: var(--on-c);
 }
 
 .step {
@@ -1309,7 +1351,7 @@ p {
   width: var(--cell);
   border-radius: 12px;
   box-shadow: inset 0 0 0 2px var(--text);
-  background: rgba(255, 255, 255, 0.07);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
   pointer-events: none;
   display: none;
   z-index: 1;
@@ -1624,7 +1666,7 @@ p {
 
 .pad.down {
   background: var(--c);
-  color: #17151c;
+  color: var(--on-c);
   box-shadow: 0 0 22px -4px var(--c);
 }
 
@@ -1657,7 +1699,7 @@ p {
 }
 
 .strip.bus {
-  background: #26242f;
+  background: var(--panel);
 }
 
 .strip.master {
@@ -2224,7 +2266,7 @@ p {
 .auto-lane {
   display: block;
   width: 100%;
-  background: #17161b;
+  background: var(--ink);
   border-top: 1px solid var(--line-soft);
   touch-action: none;
   cursor: crosshair;
@@ -2356,7 +2398,7 @@ p {
 
 .slot.playing {
   background: var(--c);
-  color: #17151c;
+  color: var(--on-c);
   font-weight: 700;
   box-shadow: 0 0 24px -6px var(--c);
 }
@@ -2588,7 +2630,7 @@ p {
 
 .btn.write.on {
   background: var(--rec);
-  color: #1b1a20;
+  color: var(--on-c);
 }
 
 .btn.write.on .write-dot {
@@ -2650,7 +2692,7 @@ p {
   gap: 10px;
   padding: 7px 10px;
   border-radius: 9px;
-  background: #0f0e13;
+  background: var(--ink);
   border: 1px solid var(--line-strong);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   color: var(--text);
@@ -3591,5 +3633,216 @@ input[type='range'].range {
 
   .menubar button {
     padding: 0 6px;
+  }
+}
+
+/* ------------------------------------------------------------ the sustain pedal */
+.btn.pedal-down {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.midi-flip {
+  flex: 1 1 100%;
+}
+
+/* ------------------------------------------------------------ effects with room to breathe */
+
+/* The whole panel scrolls as one page: the toolbar goes up out of the way, the path stays, and the open effect
+   gets everything underneath. */
+.fx {
+  overflow: auto;
+  display: block;
+}
+
+.fx > .toolbar {
+  position: static;
+}
+
+.fx > .fx-path {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.fx > .fx-list {
+  overflow: visible;
+  gap: 10px;
+  padding: 12px;
+}
+
+.fx-chip.open {
+  background: color-mix(in srgb, var(--c) 22%, var(--panel-3));
+  box-shadow: inset 0 0 0 2px var(--c);
+}
+
+.fx-slot.open {
+  padding-bottom: 6px;
+}
+
+.fx-slot.open .fx-head {
+  padding: 8px 8px 4px;
+}
+
+.fx-slot.open .fx-title strong {
+  font-size: 18px;
+}
+
+.fx-slot.open .fx-desc {
+  padding: 0 18px 4px 18px;
+  font-size: 14px;
+  max-width: 70ch;
+}
+
+/* simple: a few big knobs spread across the card */
+.params.roomy {
+  padding: 18px 18px 20px;
+  gap: 18px;
+}
+
+.params.roomy.simple .param-group {
+  flex: 1 1 100%;
+}
+
+.params.roomy.simple .param-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 26px 12px;
+  align-items: end;
+  justify-items: center;
+}
+
+.params.roomy.simple .knob-label {
+  font-size: 14.5px;
+  margin-top: 4px;
+}
+
+.params.roomy .knob-track,
+.params.roomy .knob-value {
+  stroke-width: 5;
+}
+
+/* advanced: every control, in groups that each get a clear box and space between the knobs */
+.params.roomy.adv {
+  gap: 14px;
+}
+
+.params.roomy.adv .param-group {
+  padding: 8px 16px 14px;
+}
+
+.params.roomy.adv .param-group legend {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.params.roomy.adv .param-row {
+  gap: 16px 18px;
+}
+
+.params.roomy.adv .knob-label {
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.fx-slot.open .amp-knobs {
+  gap: 14px 34px;
+  padding: 18px 24px;
+}
+
+.fx-chip.over {
+  outline: 2px dashed var(--text);
+  outline-offset: 2px;
+}
+
+.fx-slot.open .fx-head {
+  gap: 8px;
+  padding-left: 12px;
+}
+
+.fx > .fx-list > .empty {
+  padding: 40px 0;
+}
+
+.fx-slot.open .amp-knobs .knob-label {
+  font-size: 14.5px;
+  margin-top: 4px;
+  color: var(--text);
+}
+
+/* ------------------------------------------------------------ two players on one device */
+
+.keys-duo {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0;
+}
+
+.keys-player {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-top: 4px solid var(--c);
+}
+
+.keys-player + .keys-player {
+  border-left: 2px solid var(--line-strong);
+}
+
+.keys-player .toolbar select {
+  max-width: 190px;
+}
+
+.keys-player .pads {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.player-tag {
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--c);
+  color: var(--on-c);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.btn.toggle {
+  white-space: nowrap;
+}
+
+.btn.toggle::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  vertical-align: 0;
+}
+
+.btn.toggle.on::before {
+  background: currentColor;
+}
+
+
+.midi-pin select {
+  max-width: 200px;
+}
+
+@media (max-width: 720px) {
+  .keys-duo {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr 1fr;
+  }
+  .keys-player + .keys-player {
+    border-left: 0;
   }
 }

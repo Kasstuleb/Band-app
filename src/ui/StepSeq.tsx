@@ -8,7 +8,9 @@ import type { Pattern, Track } from '../core/types'
 import { P } from '../engine/plugin'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
-import { addRegion, clipboard } from './actions'
+import { drumNames, kitOf, DRUM_IDS } from '../core/drumkit'
+import { pickFile } from '../state/files'
+import { addRegion, AUDIO_TYPES, clipboard, setDrumSample, setTapSound } from './actions'
 import { IconBtn, Knob, useFrame } from './controls'
 import { DrummerPanel } from './Drummer'
 import { key, openMenu, type CtxItem } from './ContextMenu'
@@ -40,6 +42,8 @@ function playingStep(track: Track, beat: number): { pattern: number; step: numbe
 
 export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | null }) {
   const sel = useUI((s) => s.pattern)
+  const tapSound = useUI((s) => s.tapSound)
+  const names = drumNames(track.inst?.data)
   const idx = Math.min(sel, Math.max(0, track.patterns.length - 1))
   const pat: Pattern | undefined = track.patterns[idx]
   const clip = useProject((p) => {
@@ -89,7 +93,7 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
 
   // a pattern that is looping by itself follows the pattern being looked at, and stops when this editor goes away
   useEffect(() => {
-    if (host.previewing(track.id) >= 0 && host.previewing(track.id) !== idx) host.startPreview(track.id, idx)
+    if (host.previewing(track.id) >= 0 && !host.previewOrder() && host.previewing(track.id) !== idx) host.startPreview(track.id, idx)
   }, [track.id, idx])
   useEffect(() => () => host.stopPreview(), [track.id])
 
@@ -179,8 +183,8 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
     { label: 'Medium', checked: vel > 75 && vel < 115, onClick: () => setVel(v, s, 100) },
     { label: 'Soft', checked: vel > 0 && vel <= 75, onClick: () => setVel(v, s, 60) },
     { label: 'Off', checked: vel === 0, onClick: () => setVel(v, s, 0) },
-    { label: `Fill the ${DRUM_VOICES[v]} row`, sep: true, onClick: () => fillRow(v, 1) },
-    { label: `Clear the ${DRUM_VOICES[v]} row`, onClick: () => fillRow(v, 0) },
+    { label: `Fill the ${names[v]} row`, sep: true, onClick: () => fillRow(v, 1) },
+    { label: `Clear the ${names[v]} row`, onClick: () => fillRow(v, 0) },
     ...patternMenu().map((it, i) => (i === 0 ? { ...it, sep: true } : it)),
   ]
 
@@ -212,6 +216,19 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
           if (p && p.lanes[v]) p.lanes[v] = [...p.lanes[v].slice(1, p.steps), p.lanes[v][0], ...p.lanes[v].slice(p.steps)]
         }),
     },
+    ...(track.inst?.type === 'drums'
+      ? [
+          {
+            label: `Use a sound file for ${names[v]}…`,
+            sep: true,
+            onClick: async () => {
+              const [f] = await pickFile(AUDIO_TYPES)
+              if (f) await setDrumSample(track.id, v, f)
+            },
+          },
+          ...(kitOf(track.inst.data).samples?.[DRUM_IDS[v]] ? [{ label: `Back to the built-in ${DRUM_VOICES[v]}`, onClick: () => void setDrumSample(track.id, v, null) }] : []),
+        ]
+      : []),
     { label: 'Clear this row', icon: 'trash', danger: true, sep: true, onClick: () => fillRow(v, 0) },
   ]
 
@@ -223,10 +240,11 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
       <div className="toolbar">
         <IconBtn
           icon={looping ? 'stop' : 'play'}
-          label={looping ? 'Stop the pattern' : 'Loop this pattern by itself'}
+          label={looping ? 'Stop the pattern' : mode === 'drummer' && clip ? 'Hear the drummer’s part: every bar of the order, with its variation and fill' : 'Loop this pattern by itself'}
           className={`seq-play ${looping ? 'on' : ''}`}
           size={22}
-          onClick={() => (looping ? host.stopPreview() : host.startPreview(track.id, idx))}
+          // with the drummer open, Play goes through the whole order, so the variation and the fill are heard too
+          onClick={() => (looping ? host.stopPreview() : mode === 'drummer' && clip ? host.startPreview(track.id, idx, clipKey) : host.startPreview(track.id, idx))}
         />
         <div className="seg" role="group" aria-label="Write the beat yourself, or let the drummer">
           <button type="button" className={mode === 'grid' ? 'on' : ''} aria-pressed={mode === 'grid'} onClick={() => setMode('grid')} title="Switch each step on and off yourself">
@@ -287,6 +305,15 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
           Clear
         </button>
         <IconBtn icon="more" label="More for this pattern: copy, paste, delete" onClick={(e) => openMenu(e, patternMenu(), `Pattern ${LETTERS[idx]}`)} />
+        <button
+          type="button"
+          className={`btn small toggle ${tapSound ? 'on' : ''}`}
+          aria-pressed={tapSound}
+          title="On: a step plays its hit the moment you tap it. Off: you hear it only when the playhead gets there."
+          onClick={() => setTapSound(!tapSound)}
+        >
+          Hear taps
+        </button>
         <span className="toolbar-sep" />
         {clip ? (
           <div className="chain" aria-label="Pattern order for the selected region">
@@ -333,8 +360,8 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
       <div className="seq-scroll" hidden={mode === 'drummer'}>
         <div className="seq-grid" ref={grid} style={{ '--steps': pat.steps } as CSSProperties}>
           <div className="seq-cursor" ref={cursor} />
-          {DRUM_VOICES.map((name, v) => (
-            <div className="seq-row" key={name}>
+          {names.map((name, v) => (
+            <div className="seq-row" key={v}>
               <button
                 type="button"
                 className="seq-label"
@@ -370,7 +397,7 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
                     drag.current = { v, s, y0: e.clientY, base: wasOn ? vel : 100, wasOn, moved: false }
                     if (!wasOn) {
                       setVel(v, s, 100, `step:${v}:${s}`)
-                      host.noteOn(track.id, DRUM_NOTES[v], 100)
+                      if (ui.state.tapSound) host.noteOn(track.id, DRUM_NOTES[v], 100)
                     }
                   }}
                   onPointerMove={(e) => {

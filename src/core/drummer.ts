@@ -74,13 +74,21 @@ const clampVel = (v: number) => Math.max(1, Math.min(127, Math.round(v)))
 
 /**
  * One bar of a style. `take` picks which of the hits that are on the edge of
- * being played come in, so two takes differ a little, as two bars from a
+ * being played come in, so two bars differ a little, as two bars from a
  * drummer do.
+ *
+ * The seed is "Another take": each one moves a couple of the hits nearest the
+ * edge (one that was just left out comes in, one that was just in drops out),
+ * so that every new take is heard, whatever the style and wherever the pad
+ * is. The backbone of the style is never touched.
  */
 export function drummerBar(style: DrummerStyle, s: DrummerSettings, steps: number, take: number): number[][] {
   const lanes: number[][] = Array.from({ length: 12 }, () => new Array<number>(steps).fill(0))
   const base = 52 + 72 * s.loudness
   const rim = !!style.softRim && s.loudness < 0.35
+  // how much each place in the bar matters (0 = always played, 1 = only at full complexity), and whether it is a ghost note
+  const need: (number | undefined)[][] = Array.from({ length: 12 }, () => new Array<number | undefined>(steps).fill(undefined))
+  const ghosts: boolean[][] = Array.from({ length: 12 }, () => new Array<boolean>(steps).fill(false))
   for (const [key, row] of Object.entries(style.g)) {
     const ghost = key === 'g'
     let lane = LANE[ghost ? 's' : key]
@@ -89,21 +97,56 @@ export function drummerBar(style: DrummerStyle, s: DrummerSettings, steps: numbe
     for (let i = 0; i < steps; i++) {
       const ch = row[i % 16]
       if (ch === '.' || ch === undefined) continue
-      const need = (9 - Number(ch)) / 8 // 9 -> 0 (always) ... 1 -> 1 (only at full complexity)
-      // hits near the edge come and go from take to take
-      const edge = need > 0 ? (rnd(s.seed, take, lane, i) - 0.5) * 0.14 : 0
-      if (s.complexity + edge < need) continue
+      const n = (9 - Number(ch)) / 8 // 9 -> 0 (always) ... 1 -> 1 (only at full complexity)
+      const was = need[lane][i]
+      if (was === undefined || n < was) {
+        need[lane][i] = n
+        ghosts[lane][i] = ghost
+      }
+    }
+  }
+  // which hits are played: the backbone always, the rest as complexity allows
+  const on: boolean[][] = need.map((row, lane) =>
+    row.map((n, i) => {
+      if (n === undefined) return false
+      // hits near the edge come and go from bar to bar
+      const edge = n > 0 ? (rnd(1, take, lane, i) - 0.5) * 0.14 : 0
+      return s.complexity + edge >= n
+    }),
+  )
+  // another take: turn round two of the hits nearest the edge
+  const k = Math.round(s.seed) - 1
+  if (k !== 0) {
+    const near: { lane: number; i: number; d: number }[] = []
+    for (let lane = 0; lane < 12; lane++)
+      for (let i = 0; i < steps; i++) {
+        const n = need[lane][i]
+        if (n === undefined || n === 0) continue
+        // a closed hat under an open one is not heard, so moving it would change nothing
+        if (lane === 4 && need[5][i] !== undefined) continue
+        near.push({ lane, i, d: Math.abs(n - s.complexity) })
+      }
+    near.sort((x, y) => x.d - y.d || x.i - y.i || x.lane - y.lane)
+    const pool = near.slice(0, 6)
+    const pairs: [number, number][] = []
+    for (let x = 0; x < pool.length; x++) for (let y = x + 1; y < pool.length; y++) pairs.push([x, y])
+    const pick = pairs.length ? pairs[(((Math.abs(k) - 1) % pairs.length) + pairs.length) % pairs.length] : pool.length && Math.abs(k) % 2 ? [0] : []
+    for (const x of pick) on[pool[x].lane][pool[x].i] = !on[pool[x].lane][pool[x].i]
+  }
+  for (let lane = 0; lane < 12; lane++)
+    for (let i = 0; i < steps; i++) {
+      if (!on[lane][i]) continue
+      const n = need[lane][i] ?? 0
       const beat = i % 4 === 0
       const eighth = i % 4 === 2
       let vel: number
-      if (ghost) vel = 30 + 24 * s.loudness
+      if (ghosts[lane][i]) vel = 30 + 24 * s.loudness
       else if (lane === 4 || lane === 11) vel = base * (beat ? 0.86 : eighth ? 0.66 : 0.5) // hats and shaker lean on the beat
       else if (lane === 5) vel = base * 0.8
-      else vel = base * (need === 0 ? 1 : 0.84)
+      else vel = base * (n === 0 ? 1 : 0.84)
       vel += (rnd(s.seed + 7, take, lane, i) - 0.5) * 12 // no two hits quite alike
-      if (vel > lanes[lane][i]) lanes[lane][i] = clampVel(vel)
+      lanes[lane][i] = clampVel(vel)
     }
-  }
   // an open hat chokes the closed one on the same step
   for (let i = 0; i < steps; i++) if (lanes[5][i]) lanes[4][i] = 0
   return lanes
@@ -130,8 +173,31 @@ export function drummerFill(lanes: number[][], s: DrummerSettings, steps: number
   return out
 }
 
-/** The four patterns of a drummer part and the order they play in over eight bars. */
-export function drummerPart(s: DrummerSettings, steps = 16): { patterns: number[][][]; chain: number[]; swing: number } {
+/**
+ * The order the four patterns play in, one a bar, over a region of so many
+ * bars: the groove comes back with a crash, a variation now and then, and a
+ * fill to end each phrase. A phrase is eight bars, or four with fills turned
+ * well up; a shorter region is one phrase, so that its fill is still played.
+ */
+export function drummerChain(bars: number, fills: number): number[] {
+  const n = Math.max(1, Math.round(bars))
+  if (n === 1) return [0]
+  const phrase = Math.min(n, fills > 0.7 ? 4 : 8)
+  const out: number[] = []
+  for (let i = 0; i < n; i++) {
+    const k = i % phrase
+    // the last phrase may be cut short by the end of the region
+    const len = Math.min(phrase, n - (i - k))
+    if (k === 0) out.push(len > 1 ? 3 : 0)
+    else if (k === len - 1) out.push(fills > 0.05 ? 2 : 1)
+    else if (k % 4 === 3 || (len >= 4 && k === len - 2)) out.push(1)
+    else out.push(0)
+  }
+  return out
+}
+
+/** The four patterns of a drummer part and the order they play in over a region of `bars` bars. */
+export function drummerPart(s: DrummerSettings, steps = 16, bars = 8): { patterns: number[][][]; chain: number[]; swing: number } {
   const style = drummerStyle(s.style)
   const main = drummerBar(style, s, steps, 1)
   const alt = drummerBar(style, { ...s, complexity: Math.min(1, s.complexity + 0.12) }, steps, 2)
@@ -144,9 +210,7 @@ export function drummerPart(s: DrummerSettings, steps = 16): { patterns: number[
     land[10][0] = clampVel(70 + 55 * s.loudness)
     land[4][0] = 0
   }
-  // with fills turned well up there is one every four bars, otherwise every eight
-  const chain = s.fills > 0.7 ? [3, 0, 1, 2, 3, 0, 1, 2] : [3, 0, 0, 1, 0, 0, 1, 2]
-  return { patterns: [main, alt, fill, land], chain, swing: style.swing }
+  return { patterns: [main, alt, fill, land], chain: drummerChain(bars, s.fills), swing: style.swing }
 }
 
 /**
@@ -158,7 +222,10 @@ export function drummerPart(s: DrummerSettings, steps = 16): { patterns: number[
 export function applyDrummer(p: Project, t: Track, s: DrummerSettings, regionId?: string | null): string | null {
   if (t.kind !== 'inst' || t.inst?.type !== 'drums') return null
   const steps = Math.max(8, Math.min(32, Math.round(barBeats(p) / STEP)))
-  const part = drummerPart(s, steps)
+  const bar = barBeats(p)
+  const had = t.clips.find((c) => c.id === regionId && c.kind === 'pattern') ?? t.clips.find((c) => c.kind === 'pattern')
+  // the order is written for the region it will play in, so a four-bar beat gets its fill too
+  const part = drummerPart(s, steps, had ? Math.max(1, Math.round(had.len / bar)) : 8)
   const names = ['A', 'B', 'C', 'D']
   for (let i = 0; i < 4; i++) {
     let pat: Pattern | undefined = t.patterns[i]
@@ -171,9 +238,8 @@ export function applyDrummer(p: Project, t: Track, s: DrummerSettings, regionId?
   }
   t.swing = part.swing
   t.drummer = { ...s }
-  let clip = t.clips.find((c) => c.id === regionId && c.kind === 'pattern') ?? t.clips.find((c) => c.kind === 'pattern')
+  let clip = had
   if (!clip) {
-    const bar = barBeats(p)
     if (t.clips.some((c) => c.start < bar * 8 - 1e-6)) return null
     const first = !p.tracks.some((x) => x.clips.length > 0)
     clip = { id: uid(), kind: 'pattern', name: 'Drummer', start: 0, len: bar * 8, chain: part.chain }

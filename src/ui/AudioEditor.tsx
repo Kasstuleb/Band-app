@@ -215,7 +215,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
                 }}
               />
             </label>
-            <label className="field" title="Say how many bars this audio is. Band works out its tempo from that.">
+            <label className="field" title="Say how many bars this audio is. MUSI works out its tempo from that.">
               <span>It is</span>
               <select
                 aria-label="Length of this audio in bars"

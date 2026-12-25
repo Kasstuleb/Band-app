@@ -3,16 +3,39 @@ import { fromNorm } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
 import { faderToGain } from '../core/time'
 import { store } from '../state/store'
-import { claudeRuntime } from '../state/claude'
+import { claudeRuntime, local } from '../state/claude'
 import { ui } from '../state/ui'
+import { Pedal } from '../core/pedal'
 import { host } from './host'
 
-let sustain = false
-const sustained = new Set<number>()
+/** The sustain pedal: which notes it holds, and on which track. */
+const pedal = new Pedal((track, note) => host.noteOffOn(track, note))
+pedal.flipped = local.get('band.pedalFlip') === '1'
+if (pedal.flipped) ui.set({ pedalFlip: true })
 let seenAt = 0
 
+const showPedal = () => ui.set({ pedal: pedal.down, pedalSuspect: pedal.suspect && pedal.down, pedalFlip: pedal.flipped })
+
+/**
+ * Let go of the pedal and of every note a MIDI keyboard is holding. The
+ * message that says "pedal up" or "key up" can go missing: the keyboard is
+ * unplugged, a Bluetooth link drops, the tablet goes to sleep. So this runs
+ * whenever that may have happened, and when Stop is pressed.
+ */
+export function releasePedal() {
+  pedal.release()
+  showPedal()
+}
+
+/** For a pedal wired the other way round (it holds when it is up). Remembered on this device. */
+export function flipPedal(flipped: boolean) {
+  pedal.flip(flipped)
+  local.set('band.pedalFlip', flipped ? '1' : '0')
+  showPedal()
+}
+
 /** The track a keyboard plays: the selected instrument, or failing that the first instrument in the song. */
-const target = () => host.playTarget()
+const target = () => host.midiTarget()
 
 /** Apply a normalized 0..1 value to a learn target "trackId|pluginId|paramId". */
 export function applyTarget(tgt: string, norm: number, key: string) {
@@ -81,20 +104,20 @@ function onMessage(e: MIDIMessageEvent) {
   const d1 = d[1]
   const d2 = d[2] ?? 0
   if (cmd === 0x90 && d2 > 0) {
-    sustained.delete(d1)
-    host.noteOn(target(), d1, d2)
+    const t = target()
+    if (!t) return
+    pedal.noteOn(t, d1)
+    host.noteOn(t, d1, d2)
   } else if (cmd === 0x80 || cmd === 0x90) {
-    if (sustain) sustained.add(d1)
-    else host.noteOff(target(), d1)
+    pedal.noteOff(d1, target())
   } else if (cmd === 0xb0) {
     if (d1 === 64) {
-      sustain = d2 >= 64
-      if (!sustain) {
-        for (const n of sustained) host.noteOff(target(), n)
-        sustained.clear()
-      }
+      pedal.pedal(d2)
+      showPedal()
       return
     }
+    // "all sound off" and "all notes off": what a keyboard's own panic button sends
+    if (d1 === 120 || d1 === 123) return releasePedal()
     const cc = 'cc' + d1
     const learn = ui.state.learn
     if (learn) {
@@ -163,7 +186,21 @@ function hook() {
   } catch {
     /* an input that will not open is left out */
   }
-  if (names.join('|') !== ui.state.midiInputs.join('|')) ui.set({ midiInputs: names })
+  if (names.join('|') !== ui.state.midiInputs.join('|')) {
+    // a keyboard that has gone cannot say "pedal up" or "key up" any more
+    if (ui.state.midiInputs.some((n) => !names.includes(n))) releasePedal()
+    ui.set({ midiInputs: names })
+  }
+}
+
+// Stop lets go of the pedal too, so there is always a way out from inside the app
+host.onPanic.push(releasePedal)
+if (typeof document !== 'undefined') {
+  // while the app is out of sight (another app, a locked or sleeping tablet) messages from the keyboard may never arrive
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) releasePedal()
+  })
+  window.addEventListener('pagehide', releasePedal)
 }
 
 /**
@@ -221,17 +258,17 @@ export function midiHelp(): string {
   if (midiSupported()) return ''
   const ua = navigator.userAgent
   const touchApple = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
-  if (claudeRuntime()) return 'Inside Claude this app is not allowed to see MIDI keyboards. For a MIDI keyboard, open the web version of Band in Chrome or Edge. The computer keyboard and the keys on screen work here.'
+  if (claudeRuntime()) return 'Inside Claude this app is not allowed to see MIDI keyboards. For a MIDI keyboard, open the web version of MUSI in Chrome or Edge. The computer keyboard and the keys on screen work here.'
   if (touchApple) return 'Safari on iPad and iPhone gives web pages no way to see a MIDI keyboard, so one that is connected will not play here. A typing keyboard does: A S D F G H J K are the white keys. Or play the keys on screen, or use Chrome on a computer for the MIDI keyboard.'
-  if (/Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua)) return 'Safari cannot see MIDI keyboards. Open Band in Chrome or Edge to play with one. Your computer keyboard and the keys on screen work here.'
+  if (/Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua)) return 'Safari cannot see MIDI keyboards. Open MUSI in Chrome or Edge to play with one. Your computer keyboard and the keys on screen work here.'
   return 'This browser cannot see MIDI keyboards here. Chrome and Edge can. Your computer keyboard and the keys on screen work everywhere.'
 }
 
 /** What to tell someone about MIDI right now, and whether a button to try (again) makes sense. */
 export function midiStatus(state: string, inputs: string[]): { text: string; action: string } {
   if (!midiSupported()) return { text: midiHelp(), action: '' }
-  if (state === 'blocked') return { text: 'This browser has been told not to let Band use MIDI keyboards. Click the icon at the left end of the address bar, allow MIDI devices for this site, then try again.', action: 'Try again' }
-  if (state === 'asking') return { text: 'Waiting for the browser: it is asking whether Band may use MIDI devices. Choose Allow.', action: '' }
+  if (state === 'blocked') return { text: 'This browser has been told not to let MUSI use MIDI keyboards. Click the icon at the left end of the address bar, allow MIDI devices for this site, then try again.', action: 'Try again' }
+  if (state === 'asking') return { text: 'Waiting for the browser: it is asking whether MUSI may use MIDI devices. Choose Allow.', action: '' }
   if (state === 'failed') return { text: 'The browser could not start MIDI. Close other apps that use the keyboard, then try again.', action: 'Try again' }
   if (state !== 'on') return { text: 'A MIDI keyboard can play the selected instrument.', action: 'Connect a MIDI keyboard' }
   if (!inputs.length) return { text: 'No MIDI keyboard found. Plug it in and switch it on; a Bluetooth one has to be connected in the system’s own MIDI settings first.', action: 'Look again' }

@@ -1,7 +1,7 @@
 name: Build the downloadable apps
 
-# Builds Band as a Mac app (.dmg), a Windows app (installer .exe) and an Xcode
-# project for iPhone and iPad, and puts them on the "Band apps" release.
+# Builds MUSI (once called Band) as a Mac app (.dmg), a Windows app (installer .exe) and an Xcode
+# project for iPhone and iPad, and puts them on the "MUSI apps" release.
 # Runs when the app shells change, or by hand from the Actions tab.
 
 on:
@@ -90,4 +90,4 @@ jobs:
         run: |
           ls -la got
           gh release delete apps --yes --cleanup-tag || true
-          gh release create apps got/* --target "$GITHUB_SHA" --title "Band apps" --notes "Band as an app for Mac and Windows, and the Xcode project for iPhone and iPad. See the README, \"Band as a downloaded app\", for how to install each one. These files are not signed with paid Apple or Microsoft certificates, so the Mac and Windows ask for a confirmation the first time."
+          gh release create apps got/* --target "$GITHUB_SHA" --title "MUSI apps" --notes "MUSI as an app for Mac and Windows, and the Xcode project for iPhone and iPad. See the README, \"Band as a downloaded app\", for how to install each one. These files are not signed with paid Apple or Microsoft certificates, so the Mac and Windows ask for a confirmation the first time."

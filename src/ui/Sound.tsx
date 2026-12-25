@@ -13,7 +13,7 @@ import { pickFile } from '../state/files'
 import { deleteItem, exportItem, importItems, saveItem, useLibrary, type LibItem } from '../state/library'
 import { store, useProject } from '../state/store'
 import { askConfirm, askText, ui, useUI } from '../state/ui'
-import { applyPreset, auditionKind, importAudioFile, playExample, setExample, setParam, setTrackChain } from './actions'
+import { applyPreset, AUDIO_TYPES, auditionKind, importAudioFile, importDrumKit, playExample, setExample, setParam, setTrackChain } from './actions'
 import { CHAIN_PRESETS } from '../core/chains'
 import { Choice, Icon, IconBtn, Knob, Seg, useFrame } from './controls'
 import { SamplerEditor } from './SamplerEditor'
@@ -23,7 +23,7 @@ import { openMenu } from './ContextMenu'
 
 // ---------------------------------------------------------------- parameters
 
-function ParamGrid({ trackId, plugin, def, color }: { trackId: ID; plugin: PluginState; def: PluginDef; color: string }) {
+function ParamGrid({ trackId, plugin, def, color, roomy = false }: { trackId: ID; plugin: PluginState; def: PluginDef; color: string; roomy?: boolean }) {
   const learn = useUI((s) => s.learn)
   const adv = plugin.adv
   const groups = useMemo(() => {
@@ -51,7 +51,7 @@ function ParamGrid({ trackId, plugin, def, color }: { trackId: ID; plugin: Plugi
         def={p}
         value={v}
         label={label}
-        size={adv ? 44 : big ? 68 : 60}
+        size={roomy ? (adv ? 58 : big ? 88 : 84) : adv ? 44 : big ? 68 : 60}
         color={color}
         learning={learn === target}
         onChange={(x) => setParam(trackId, plugin.id, p.id, x)}
@@ -144,7 +144,7 @@ function ParamGrid({ trackId, plugin, def, color }: { trackId: ID; plugin: Plugi
     )
   }
   return (
-    <div className={`params ${adv ? 'adv' : 'simple'}`}>
+    <div className={`params ${adv ? 'adv' : 'simple'} ${roomy ? 'roomy' : ''}`}>
       {groups.map((g) => (
         <fieldset key={g.name} className="param-group">
           {g.name ? <legend>{g.name}</legend> : null}
@@ -231,6 +231,19 @@ function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState
         <button type="button" className="btn small" onClick={() => savePreset(plugin, def)}>
           Save as…
         </button>
+        {def.id === 'drums' ? (
+          <button
+            type="button"
+            className="btn small"
+            title="Make a kit from your own sound files, or a zip of them. Files are matched to drums by name: kick, snare, hat, tom, crash…"
+            onClick={async () => {
+              const files = await pickFile(AUDIO_TYPES + ',.zip,application/zip', true)
+              if (files.length) await importDrumKit(trackId, files)
+            }}
+          >
+            Kit from files…
+          </button>
+        ) : null}
         <button
           type="button"
           className="btn small"
@@ -476,14 +489,15 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
   const lib = useLibrary()
   const chains = lib.filter((i) => i.kind === 'chain')
   // open or shut by hand; until then the amp is open (it is what a guitar chain is about) and the rest are shut
-  const [opened, setOpened] = useState<Record<string, boolean>>({})
-  const setOpen = (id: string | null, on = true) => id && setOpened((o) => ({ ...o, [id]: on }))
+  // one effect is open at a time, so its controls get the whole width; null = all shut, undefined = not chosen yet
+  const [openId, setOpenId] = useState<string | undefined>(undefined)
+  const setOpen = (id: string | null) => id && setOpenId(id)
   const want = useUI((u) => u.fxOpen)
   useEffect(() => {
     if (!want) return
-    setOpened((o) => ({ ...o, [want]: true }))
+    setOpenId(want)
     ui.set({ fxOpen: null })
-    window.setTimeout(() => document.getElementById('fx-' + want)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30)
+    window.setTimeout(() => document.getElementById('fx-' + want)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 30)
   }, [want])
   const dragId = useRef<string | null>(null)
   const [over, setOver] = useState<number>(-1)
@@ -505,9 +519,18 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
       fx.length = 0
       fx.push(...fresh)
     })
-    setOpened({})
+    setOpenId(undefined)
   }
   const cats = [...new Set(all.map((e) => e.cat))]
+  // until one is picked the amp is open (it is what a guitar chain is about), or else the first effect
+  const shown = openId !== undefined && list.some((f) => f.id === openId) ? openId : (list.find((f) => f.type === 'amp') ?? list[0])?.id
+  const moveTo = (id: string, i: number) =>
+    edit((fx) => {
+      const from = fx.findIndex((f) => f.id === id)
+      if (from < 0 || from === i) return
+      const [m] = fx.splice(from, 1)
+      fx.splice(i, 0, m)
+    })
   return (
     <div className="fx" style={{ '--c': color } as CSSProperties}>
       <div className="toolbar">
@@ -593,7 +616,29 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
               <button type="button" className="fx-plus" aria-label={`Add an effect before ${def.name}`} title="Add an effect here" onClick={() => ui.set({ dialog: 'fxpick', fxAt: { track: trackId, at: i } })}>
                 +
               </button>
-              <button type="button" className={`fx-chip ${pl.bypass ? 'off' : ''}`} title={`${def.name}: ${pl.bypass ? 'switched off' : pl.preset || 'on'}. Tap to see its controls.`} onClick={() => ui.set({ fxOpen: pl.id })}>
+              <button
+                type="button"
+                className={`fx-chip ${pl.bypass ? 'off' : ''} ${pl.id === shown ? 'open' : ''} ${over === i ? 'over' : ''}`}
+                title={`${def.name}: ${pl.bypass ? 'switched off' : pl.preset || 'on'}. Tap to see its controls, drag to change the order.`}
+                aria-pressed={pl.id === shown}
+                onClick={() => ui.set({ fxOpen: pl.id })}
+                draggable
+                onDragStart={() => (dragId.current = pl.id)}
+                onDragEnd={() => ((dragId.current = null), setOver(-1))}
+                onDragOver={(e) => {
+                  if (dragId.current) {
+                    e.preventDefault()
+                    setOver(i)
+                  }
+                }}
+                onDragLeave={() => setOver(-1)}
+                onDrop={() => {
+                  const id = dragId.current
+                  dragId.current = null
+                  setOver(-1)
+                  if (id && id !== pl.id) moveTo(id, i)
+                }}
+              >
                 <span className="fx-led" aria-hidden="true" />
                 {pl.type === 'amp' ? 'Amp' : def.name}
               </button>
@@ -610,36 +655,10 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
         {list.map((pl, i) => {
           const def = getPlugin(pl.type)
           if (!def) return null
-          const isOpen = opened[pl.id] ?? (pl.type === 'amp' || list.length === 1)
+          if (pl.id !== shown) return null
           return (
-            <section
-              key={pl.id}
-              id={'fx-' + pl.id}
-              className={`fx-slot ${pl.bypass ? 'bypassed' : ''} ${over === i ? 'over' : ''}`}
-              onDragOver={(e) => {
-                if (dragId.current) {
-                  e.preventDefault()
-                  setOver(i)
-                }
-              }}
-              onDragLeave={() => setOver(-1)}
-              onDrop={() => {
-                const id = dragId.current
-                dragId.current = null
-                setOver(-1)
-                if (!id || id === pl.id) return
-                edit((fx) => {
-                  const from = fx.findIndex((f) => f.id === id)
-                  if (from < 0) return
-                  const [m] = fx.splice(from, 1)
-                  fx.splice(i, 0, m)
-                })
-              }}
-            >
+            <section key={pl.id} id={'fx-' + pl.id} className={`fx-slot open ${pl.bypass ? 'bypassed' : ''}`}>
               <header className="fx-head">
-                <span className="fx-grip" draggable onDragStart={() => (dragId.current = pl.id)} onDragEnd={() => ((dragId.current = null), setOver(-1))} title="Drag to reorder" aria-hidden="true">
-                  ⋮⋮
-                </span>
                 <IconBtn
                   icon="power"
                   label={pl.bypass ? `Turn ${def.name} on` : `Bypass ${def.name}`}
@@ -651,10 +670,10 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
                     })
                   }
                 />
-                <button type="button" className="fx-title" onClick={() => setOpen(pl.id, !isOpen)} aria-expanded={isOpen}>
+                <div className="fx-title">
                   <strong>{def.name}</strong>
                   <span className="hint ellipsis">{pl.preset}</span>
-                </button>
+                </div>
                 {def.presets.length > 1 ? (
                   <select
                     aria-label={`${def.name} preset`}
@@ -672,13 +691,13 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
                     ))}
                   </select>
                 ) : null}
-                {isOpen ? <ModeToggle trackId={trackId} plugin={pl} /> : null}
-                <IconBtn icon="up" label="Move earlier" disabled={i === 0} onClick={() => edit((fx) => void fx.splice(i - 1, 0, fx.splice(i, 1)[0]))} />
-                <IconBtn icon="down" label="Move later" disabled={i === list.length - 1} onClick={() => edit((fx) => void fx.splice(i + 1, 0, fx.splice(i, 1)[0]))} />
+                <ModeToggle trackId={trackId} plugin={pl} />
+                <IconBtn icon="left" label="Move earlier in the path" disabled={i === 0} onClick={() => edit((fx) => void fx.splice(i - 1, 0, fx.splice(i, 1)[0]))} />
+                <IconBtn icon="right" label="Move later in the path" disabled={i === list.length - 1} onClick={() => edit((fx) => void fx.splice(i + 1, 0, fx.splice(i, 1)[0]))} />
                 <IconBtn icon="trash" label={`Remove ${def.name}`} onClick={() => edit((fx) => void fx.splice(i, 1))} />
               </header>
-              {isOpen ? <p className="fx-desc">{def.desc}</p> : null}
-              {isOpen ? <ParamGrid trackId={trackId} plugin={pl} def={def} color={color} /> : null}
+              <p className="fx-desc">{def.desc}</p>
+              <ParamGrid trackId={trackId} plugin={pl} def={def} color={color} roomy />
             </section>
           )
         })}

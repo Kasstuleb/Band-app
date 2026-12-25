@@ -54,6 +54,22 @@ class Store {
     this.emit()
   }
 
+  /**
+   * Take in a change made on another device (a shared song). It is not an undo step here; instead it is made to
+   * every state Undo and Redo can go back to as well, so that undoing your own last edit does not also undo what
+   * the other person did in the meantime.
+   */
+  remote(fn: (p: Project) => void) {
+    const next = produce(this.project, (d) => void fn(d as Project))
+    if (next === this.project) return
+    const also = (list: Project[]) => list.slice(-60).map((s) => produce(s, (d) => void fn(d as Project)))
+    this.past = also(this.past)
+    this.future = also(this.future)
+    this.project = next
+    this.key = ''
+    this.emit()
+  }
+
   /** End a merged run so the next edit with the same key is a new undo step. */
   commit() {
     this.key = ''

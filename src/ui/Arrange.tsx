@@ -1,3 +1,4 @@
+import { pairColor } from '../core/factory'
 import { clipFades, clipGain, gainText } from '../core/fades'
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { host, PEAK_BUCKET } from '../audio/host'
@@ -180,7 +181,7 @@ function ArrToolbar() {
           <IconBtn icon="trash" label="Delete region" onClick={deleteSelectedClip} />
         </>
       ) : (
-        <span className="hint">Double-tap an empty spot on a track to make a region. Drag in the ruler to loop.</span>
+        <span className="hint">Double-tap an empty spot on a track to make a region. Drag in the ruler to loop; drag the loop bar to move it.</span>
       )}
       <span className="grow" />
       <IconBtn icon="auto" text label="Automation" on={!!(selTrack && autoLane[selTrack])} disabled={!track} onClick={() => track && toggleAutomation(track.id)} />
@@ -211,9 +212,11 @@ function ArrToolbar() {
   )
 }
 
+type LoopDrag = { x0: number; b0: number; moved: boolean; mode: 'new' | 'move' | 'start' | 'end'; start: number; end: number }
+
 function Ruler({ total, zoom, bar }: { total: number; zoom: number; bar: number }) {
   const loop = useProject((p) => p.loop)
-  const drag = useRef<{ x0: number; b0: number; moved: boolean } | null>(null)
+  const drag = useRef<LoopDrag | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const beatAt = (clientX: number) => {
     const r = ref.current!.getBoundingClientRect()
@@ -229,35 +232,70 @@ function Ruler({ total, zoom, bar }: { total: number; zoom: number; bar: number 
       </span>,
     )
   }
+  const begin = (e: React.PointerEvent, mode: LoopDrag['mode']) => {
+    e.stopPropagation()
+    ref.current!.setPointerCapture(e.pointerId)
+    drag.current = { x0: e.clientX, b0: beatAt(e.clientX), moved: false, mode, start: loop.start, end: loop.end }
+  }
   return (
     <div
       className="ruler"
       ref={ref}
       style={{ width: total * zoom, backgroundSize: `${bar * zoom}px 100%` }}
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId)
-        drag.current = { x0: e.clientX, b0: beatAt(e.clientX), moved: false }
-      }}
+      onPointerDown={(e) => begin(e, 'new')}
       onPointerMove={(e) => {
         const d = drag.current
         if (!d) return
         if (!d.moved && Math.abs(e.clientX - d.x0) < 6) return
         d.moved = true
         const g = snapBeats() || 0.25
-        const a = snapTo(d.b0, g)
-        const b = snapTo(beatAt(e.clientX), g)
-        if (a === b) return
-        store.update((p) => void (p.loop = { on: true, start: Math.min(a, b), end: Math.max(a, b) }), { key: 'loop-drag' })
+        const at = snapTo(beatAt(e.clientX), g)
+        let start = d.start
+        let end = d.end
+        if (d.mode === 'new') {
+          const a = snapTo(d.b0, g)
+          if (a === at) return
+          start = Math.min(a, at)
+          end = Math.max(a, at)
+        } else if (d.mode === 'move') {
+          // the whole bar slides, keeping its length
+          const len = d.end - d.start
+          start = Math.max(0, snapTo(d.start + (beatAt(e.clientX) - d.b0), g))
+          end = start + len
+        } else if (d.mode === 'start') {
+          start = Math.min(at, d.end - g)
+        } else {
+          end = Math.max(at, d.start + g)
+        }
+        if (start === loop.start && end === loop.end && loop.on) return
+        store.update((p) => void (p.loop = { on: true, start, end }), { key: 'loop-drag' })
       }}
       onPointerUp={(e) => {
         const d = drag.current
         drag.current = null
         store.commit()
-        if (d && !d.moved) host.seek(snapTo(beatAt(e.clientX), snapBeats()))
+        if (!d || d.moved) return
+        // a tap: on the bar it switches the loop on or off, anywhere else it moves the playhead
+        if (d.mode === 'new') host.seek(snapTo(beatAt(e.clientX), snapBeats()))
+        else store.update((p) => void (p.loop.on = !p.loop.on))
+      }}
+      onPointerCancel={() => {
+        drag.current = null
+        store.commit()
       }}
     >
       {marks}
-      <div className={`loop-band ${loop.on ? 'on' : ''}`} style={{ left: loop.start * zoom, width: Math.max(0, (loop.end - loop.start) * zoom) }} />
+      {loop.end > loop.start && (
+        <div
+          className={`loop-band ${loop.on ? 'on' : ''}`}
+          style={{ left: loop.start * zoom, width: Math.max(0, (loop.end - loop.start) * zoom) }}
+          title="Drag to move the loop, drag an end to resize it, tap to switch it on or off"
+          onPointerDown={(e) => begin(e, 'move')}
+        >
+          <span className="loop-grip lo" onPointerDown={(e) => begin(e, 'start')} />
+          <span className="loop-grip hi" onPointerDown={(e) => begin(e, 'end')} />
+        </div>
+      )}
     </div>
   )
 }
@@ -298,13 +336,15 @@ const TrackRow = memo(function TrackRow({ track, index, zoom, bpm, selected, sel
   }
   const lanePress = useLongPress((at) => openMenu(at, laneMenu(track.id, laneBeat(at.clientX)), track.name))
   const headPress = useLongPress((at) => openMenu(at, trackMenu(track.id), track.name))
+  const partner = useUI((s) => s.jamTrack === track.id)
   const def = track.inst ? getPlugin(track.inst.type) : null
   const sub = track.kind === 'audio' ? 'Audio' : track.kind === 'bus' ? 'Bus' : (track.inst?.preset || def?.name || '')
   const autoLane = lane ? track.auto.find((a) => a.id === lane) : undefined
   return (
-    <div className={`arr-row ${selected ? 'sel' : ''}`} style={{ '--c': track.color, height: ROW_H + (autoLane ? AUTO_H : 0) } as CSSProperties}>
+    <div className={`arr-row ${selected ? 'sel' : ''} ${track.kind}`} style={{ '--c': track.color, '--c2': pairColor(track.color), height: ROW_H + (autoLane ? AUTO_H : 0) } as CSSProperties}>
       <div
-        className="track-head"
+        className={`track-head ${partner ? 'jam-here' : ''}`}
+        title={partner ? 'The other person in the jam is on this track' : undefined}
         onPointerDown={(e) => {
           selectTrack(track.id)
           // press and hold anywhere on the header that is not a control of its own; the name counts as header

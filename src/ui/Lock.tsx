@@ -48,7 +48,7 @@ export function Lock({ children }: { children: ReactNode }) {
           void tryIt()
         }}
       >
-        <h1>Band</h1>
+        <h1>MUSI</h1>
         <p>This copy of the app is for invited people. Enter the passphrase you were given; this device will remember it.</p>
         <label htmlFor="lock-pass">Passphrase</label>
         <input

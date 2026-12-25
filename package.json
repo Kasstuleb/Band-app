@@ -1,7 +1,7 @@
 {
   "name": "band-app",
   "private": true,
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Band — a browser-based music production app (DAW). Offline-first PWA, no backend.",
   "license": "MIT",
   "type": "module",
@@ -16,8 +16,12 @@
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@fontsource-variable/unbounded": "^5.3.1",
+    "@fontsource/dm-mono": "^6.0.0",
     "fflate": "^0.8.4",
     "immer": "^11.2.26",
+    "peerjs": "^1.5.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

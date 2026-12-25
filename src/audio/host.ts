@@ -16,6 +16,8 @@ import { AUDITION_ID, clipsMsg, songMsg, trackMsg, type FromEngine, type ToEngin
 import type { StretchDone, StretchJob } from '../engine/stretch.worker'
 import workletUrl from '../engine/worklet.ts?worker&url'
 import { getAudio, putAudio } from '../state/audiostore'
+import { builtinAudio } from '../core/drumkit'
+import { anyClip } from '../core/ops'
 import { store } from '../state/store'
 import { local } from '../state/claude'
 import { ui } from '../state/ui'
@@ -285,8 +287,15 @@ class Host {
     if (!this.ctx) return
     this.loading.add(id)
     try {
-      const blob = await getAudio(id)
-      if (!blob) return
+      let blob = await getAudio(id)
+      if (!blob) {
+        // a sound that ships with the app (a recorded drum kit) is fetched once and then kept like any other audio
+        const url = builtinAudio(id)
+        const res = url ? await fetch(url) : null
+        if (!res || !res.ok) return
+        blob = await res.blob()
+        void putAudio(id, blob).catch(() => {})
+      }
       const buf = await this.ctx.decodeAudioData(await blob.arrayBuffer())
       this.addBuffer(id, buf)
     } catch (err) {
@@ -348,6 +357,52 @@ class Host {
     this.playing = true
     this.tickAt = performance.now()
     ui.set({ playing: true })
+    this.jam?.transport('play', this.beat, 0)
+  }
+
+  // ------------------------------------------------------------------ playing together on two devices
+
+  /** Set while a song is shared: told of every Play, Stop, jump and note on this device, to pass them on. */
+  jam: { transport(kind: 'play' | 'stop' | 'seek', beat: number, wait: number): void; note(track: ID, note: number, vel: number, on: boolean): void } | null = null
+
+  /** Do what the other device did, without telling it back. */
+  private fromJam(fn: () => void) {
+    const j = this.jam
+    this.jam = null
+    try {
+      fn()
+    } finally {
+      this.jam = j
+    }
+  }
+  /** The other device pressed Play, and is at this beat by now. */
+  jamPlay(beat: number) {
+    if (!this.node || this.recording) return
+    this.fromJam(() => {
+      if (this.playing) this.seek(beat)
+      else {
+        this.beat = Math.max(0, beat)
+        this.play()
+      }
+    })
+  }
+  jamStop(beat: number) {
+    this.fromJam(() => {
+      if (this.playing) this.stop()
+      this.seek(beat)
+    })
+  }
+  jamSeek(beat: number) {
+    this.fromJam(() => this.seek(beat))
+  }
+  /** A note played on the other device: heard here, never recorded here. */
+  jamNote(track: ID, note: number, vel: number, on: boolean) {
+    if (!store.track(track)) return
+    this.post(on ? { t: 'noteOn', id: track, note, vel, guest: true } : { t: 'noteOff', id: track, note, guest: true })
+  }
+  /** Audio that was missing has arrived (from the other device): take it in. */
+  gotAudio(id: ID) {
+    if (!this.buffers.has(id) && !this.loading.has(id)) void this.loadAudio(id)
   }
 
   stop() {
@@ -358,10 +413,11 @@ class Host {
       this.beat = this.now()
       this.playing = false
       ui.set({ playing: false })
+      this.jam?.transport('stop', this.beat, 0)
     } else {
       const lp = store.project.loop
       this.seek(lp.on && this.beat > lp.start ? lp.start : 0)
-      this.post({ t: 'panic' })
+      this.panic()
     }
   }
 
@@ -375,7 +431,7 @@ class Host {
 
   // ------------------------------------------------------------------ one drum pattern, looping by itself
 
-  private pv: { trackId: ID; pattern: number; step: number; cycleAt: number; log: number[] } | null = null
+  private pv: { trackId: ID; pattern: number; step: number; cycleAt: number; log: number[]; order: string | null; bar: number } | null = null
   private pvTimer = 0
 
   /**
@@ -383,16 +439,34 @@ class Host {
    * ear. The hits are given to the engine a little ahead with their exact
    * moment on the audio clock, so the groove is as tight as on the timeline,
    * and each pass reads the pattern afresh, so edits are heard at once.
+   *
+   * Given a beat region (`order`), it goes through that region's patterns in
+   * their order instead, bar after bar: the way to hear a drummer's variation
+   * and fill without leaving the editor.
    */
-  startPreview(trackId: ID, pattern: number) {
+  startPreview(trackId: ID, pattern: number, order: string | null = null) {
     if (!this.node || !this.ctx) return
     if (this.playing) this.stop()
     this.stopPreview()
     this.stopLoop()
-    this.pv = { trackId, pattern, step: 0, cycleAt: this.ctx.currentTime + 0.06, log: [] }
+    this.pv = { trackId, pattern, step: 0, cycleAt: this.ctx.currentTime + 0.06, log: [], order, bar: 0 }
+    if (order) this.pv.pattern = this.orderAt(order, 0) ?? pattern
     this.pvTimer = window.setInterval(() => this.pvTick(), 25)
     this.pvTick()
     ui.set({ preview: trackId })
+  }
+
+  /** The pattern a beat region plays in its bar number `bar`, going round. */
+  private orderAt(key: string, bar: number): number | null {
+    const c = anyClip(store.project, key)?.clip
+    if (!c || c.kind !== 'pattern') return null
+    const chain = c.chain.length ? c.chain : [0]
+    return chain[bar % chain.length]
+  }
+
+  /** A looping pattern is going through a region's order, not round one pattern. */
+  previewOrder(): boolean {
+    return !!this.pv?.order
   }
 
   stopPreview() {
@@ -409,7 +483,7 @@ class Host {
     const ctx = this.ctx
     if (!pv || !ctx) return
     const t = store.track(pv.trackId)
-    const pat = t?.patterns[pv.pattern]
+    let pat = t?.patterns[pv.pattern]
     if (!t || !pat || this.playing) return this.stopPreview()
     const spb = 60 / store.project.bpm
     // after a pause (a hidden tab) start again from now instead of catching up in a burst
@@ -422,6 +496,15 @@ class Host {
       if (pv.step >= pat.steps) {
         pv.step = 0
         pv.cycleAt += pat.steps * STEP * spb
+        if (pv.order) {
+          // on to the next bar of the region's order
+          pv.bar++
+          const next = this.orderAt(pv.order, pv.bar)
+          if (next !== null && t.patterns[next]) {
+            pv.pattern = next
+            pat = t.patterns[next]
+          }
+        }
       }
       const when = pv.cycleAt + stepBeat(pv.step, t.swing) * spb
       if (when >= horizon) break
@@ -558,6 +641,7 @@ class Host {
     this.seekAt = this.tickAt
     this.post({ t: 'seek', beat: this.beat })
     this.changed()
+    this.jam?.transport('seek', this.beat, 0)
   }
 
   async record() {
@@ -596,6 +680,17 @@ class Host {
       }, { undo: false })
       p = store.project
     }
+    if (!jam) {
+      // with two players, or a keyboard pinned to its own track, everyone who is playing gets recorded
+      const also = [ui.state.duo ? this.playTarget() : null, ui.state.duo ? this.duoTarget() : null, store.track(ui.state.midiTrack)?.kind === 'inst' ? ui.state.midiTrack : null]
+      const need = also.filter((id): id is ID => !!id && !store.track(id)?.arm)
+      if (need.length) {
+        store.update((d) => {
+          for (const t of d.tracks) if (need.includes(t.id)) t.arm = true
+        }, { undo: false })
+        p = store.project
+      }
+    }
     if (!jam && p.tracks.some((t) => t.kind === 'audio' && t.arm)) {
       const ok = await this.enableInput()
       if (!ok) return
@@ -610,6 +705,8 @@ class Host {
     this.playing = true
     this.recording = true
     this.tickAt = performance.now()
+    // someone playing along on another device starts when the count-in is over
+    this.jam?.transport('play', this.recStart, p.countIn ? (barBeats(p) * 60) / p.bpm : 0)
     if (p.countIn) this.beat -= barBeats(p)
     ui.set({ playing: true, recording: true })
   }
@@ -623,16 +720,54 @@ class Host {
     return store.project.tracks.find((t) => t.kind === 'inst')?.id ?? null
   }
 
+  /** The track a MIDI keyboard plays: the one it was pinned to, or else whatever the computer keyboard would play. */
+  midiTarget(): ID | null {
+    const pin = store.track(ui.state.midiTrack)
+    if (pin && pin.kind === 'inst') return pin.id
+    return this.playTarget()
+  }
+
+  /** The second player's track in two-player mode: the one chosen, or else the next instrument after the first player's. */
+  duoTarget(): ID | null {
+    const first = this.playTarget()
+    const pick = store.track(ui.state.duoTrack)
+    if (pick && pick.kind === 'inst' && pick.id !== first) return pick.id
+    const insts = store.project.tracks.filter((t) => t.kind === 'inst')
+    const i = insts.findIndex((t) => t.id === first)
+    return insts.length > 1 ? insts[(i + 1) % insts.length].id : null
+  }
+
   noteOn(trackId: ID | null, note: number, vel: number) {
     if (!trackId || note < 0 || note > 127) return
     this.held.set(note, trackId)
     this.post({ t: 'noteOn', id: trackId, note, vel })
+    this.jam?.note(trackId, note, vel, true)
   }
 
   noteOff(_trackId: ID | null, note: number) {
     const id = this.held.get(note) ?? _trackId
     this.held.delete(note)
-    if (id) this.post({ t: 'noteOff', id, note })
+    if (id) {
+      this.post({ t: 'noteOff', id, note })
+      this.jam?.note(id, note, 0, false)
+    }
+  }
+
+  /** End a note on exactly this track, whatever has been played on other tracks since. */
+  noteOffOn(trackId: ID, note: number) {
+    if (this.held.get(note) === trackId) this.held.delete(note)
+    this.post({ t: 'noteOff', id: trackId, note })
+    this.jam?.note(trackId, note, 0, false)
+  }
+
+  /** Called when everything is silenced (Stop while stopped): others that hold notes let go too. */
+  onPanic: (() => void)[] = []
+
+  /** Silence every instrument now and let go of every held note and pedal. */
+  panic() {
+    this.held.clear()
+    this.post({ t: 'panic' })
+    for (const fn of this.onPanic) fn()
   }
 
   /** Play a short audition phrase on a track (used by the preset browser). */

@@ -1,4 +1,5 @@
 /** Edits shared by several components. */
+import { assignKit, DRUM_IDS, kitOf, type DrumKitData } from '../core/drumkit'
 import { host } from '../audio/host'
 import { audioClip as audioClipOf, instTrack, midiClip, newTrack, patternClip } from '../core/factory'
 import { chain } from '../core/chains'
@@ -53,6 +54,8 @@ export function applyPreset(trackId: ID, pluginId: ID, preset: { name: string; p
     pl.params = { ...defaults(def), ...preset.params }
     pl.preset = preset.name
     if (preset.data !== undefined) pl.data = preset.data
+    // a drum kit is its recordings as well as its knobs: one with none of its own lets go of the last kit's
+    else if (pl.type === 'drums') delete pl.data
   })
 }
 
@@ -66,6 +69,21 @@ export function playExample(trackId: ID, kind: 'drums' | 'bass' | 'chord' | 'not
   if (!ui.state.example || !t || host.playing) return
   if (t.clips.length > 0 || t.slots.some((c) => !!c)) return
   host.audition(trackId, kind)
+}
+
+/** Put a skin on the page. Remembered on this device. */
+export function setSkin(skin: 'dark' | 'light') {
+  document.documentElement.dataset.skin = skin
+  // the browser's own bars (the address bar, the iPad's status bar) take the colour of the page
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', skin === 'light' ? '#e9e5db' : '#0c0b0e')
+  local.set('musi.skin', skin)
+  ui.set({ skin })
+}
+
+/** Hear a drum step the moment it is tapped, or only when the playhead reaches it. Remembered on this device. */
+export function setTapSound(on: boolean) {
+  ui.set({ tapSound: on })
+  local.set('band.tapSound', on ? '1' : '0')
 }
 
 /** Switch the example sound on or off, and remember it on this device. */
@@ -534,4 +552,93 @@ export async function goHome() {
     /* the song autosaves as it goes; this was only to be sure of the last second */
   }
   ui.set({ started: false, dialog: null })
+}
+
+// ---------------------------------------------------------------- drum kits made of sound files
+
+const AUDIO_EXT = /\.(wav|wave|mp3|m4a|aac|ogg|flac|aif|aiff)$/i
+
+/** The sound files in what was picked: the files themselves, and those inside any zip among them. */
+async function soundFiles(picked: File[]): Promise<{ name: string; blob: Blob }[]> {
+  const out: { name: string; blob: Blob }[] = []
+  for (const f of picked) {
+    if (/\.zip$/i.test(f.name)) {
+      const { unzipSync } = await import('fflate')
+      const inside = unzipSync(new Uint8Array(await f.arrayBuffer()))
+      for (const [path, data] of Object.entries(inside)) {
+        const name = path.split('/').pop() ?? path
+        // a Mac zip carries a hidden twin of every file
+        if (AUDIO_EXT.test(name) && !name.startsWith('._') && !path.includes('__MACOSX') && data.length) out.push({ name, blob: new Blob([data as Uint8Array<ArrayBuffer>]) })
+      }
+    } else if (AUDIO_EXT.test(f.name) || f.type.startsWith('audio/')) out.push({ name: f.name, blob: f })
+  }
+  return out
+}
+
+/**
+ * Make a drum kit from sound files (or a zip of them): each goes to the drum its name says ("kick", "snare",
+ * "hat open"...), the rest fill the drums that are left. Drums that get no file keep their synthesized sound.
+ */
+export async function importDrumKit(trackId: ID, picked: File[]): Promise<void> {
+  const files = await soundFiles(picked)
+  if (!files.length) return ui.toast('No sound files in there. A kit is made of WAV, MP3, M4A, FLAC or AIFF files, or a zip of them.', 5000)
+  const plan = assignKit(files.map((f) => f.name))
+  const samples: NonNullable<DrumKitData['samples']> = {}
+  let failed = 0
+  for (const { voice, file } of plan) {
+    const f = files.find((x) => x.name === file)
+    if (!f) continue
+    try {
+      const { id } = await host.importAudio(f.blob)
+      samples[voice] = { audioId: id }
+    } catch {
+      failed++
+    }
+  }
+  const got = Object.keys(samples)
+  if (!got.length) return ui.toast('Those files could not be read as sound.', 5000)
+  const zip = picked.find((f) => /\.zip$/i.test(f.name))
+  const name = zip ? zip.name.replace(/\.zip$/i, '') : 'Kit from files'
+  store.update((p) => {
+    const pl = p.tracks.find((t) => t.id === trackId)?.inst
+    if (!pl || pl.type !== 'drums') return
+    pl.data = { samples }
+    pl.preset = name
+    // a recording plays as it was recorded until its knobs are turned
+    for (const v of got) {
+      pl.params[v + '_decay'] = 0.5
+      pl.params[v + '_tone'] = 0.5
+      pl.params[v + '_tune'] = 0
+    }
+  })
+  const left = files.length - plan.length
+  ui.toast(`${got.length} drum${got.length > 1 ? 's' : ''} now play your files${left > 0 ? `; ${left} more did not fit on the twelve pads` : ''}${failed ? `; ${failed} could not be read` : ''}. “Save as…” keeps the kit.`, 6000)
+}
+
+/** Give one drum a sound file of its own, or (with no file) its built-in sound back. */
+export async function setDrumSample(trackId: ID, voice: number, file: Blob | null): Promise<void> {
+  const id = DRUM_IDS[voice]
+  let audioId = ''
+  if (file) {
+    try {
+      audioId = (await host.importAudio(file)).id
+    } catch {
+      return ui.toast('That file could not be read as sound.')
+    }
+  }
+  store.update((p) => {
+    const pl = p.tracks.find((t) => t.id === trackId)?.inst
+    if (!pl || pl.type !== 'drums') return
+    const kit = kitOf(pl.data)
+    const samples = { ...(kit.samples ?? {}) }
+    const names = { ...(kit.names ?? {}) }
+    delete names[id]
+    if (audioId) {
+      samples[id] = { audioId }
+      pl.params[id + '_decay'] = 0.5
+      pl.params[id + '_tone'] = 0.5
+      pl.params[id + '_tune'] = 0
+    } else delete samples[id]
+    pl.data = { samples, names }
+  })
 }

@@ -4,6 +4,10 @@
 const { app, BrowserWindow, session, shell, systemPreferences } = require('electron')
 const path = require('node:path')
 
+// The app was called Band until it became MUSI. It keeps its things where Band kept them, so that songs made
+// before the new name are still there after it.
+app.setPath('userData', path.join(app.getPath('appData'), 'Band'))
+
 const HOME = 'https://kasstuleb.github.io/Band-app/'
 const ORIGIN = new URL(HOME).origin
 /** What the app may do without a question: play from MIDI keyboards, record, go full screen, keep its songs. */
@@ -25,8 +29,8 @@ function open() {
     height: 880,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: '#1b1a20',
-    title: 'Band',
+    backgroundColor: '#0c0b0e',
+    title: 'MUSI',
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   })
   win.loadURL(HOME)

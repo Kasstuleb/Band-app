@@ -101,7 +101,7 @@ describe('instruments', () => {
   it('the drum machine has three kit characters and every voice sounds and decays', () => {
     const def = getPlugin('drums')!
     expect(def.presets.filter((p) => p.cat === 'Kit').length).toBeGreaterThanOrEqual(3)
-    expect(new Set(def.presets.map((p) => p.params.char)).size).toBe(3)
+    expect(new Set(def.presets.filter((p) => p.cat === 'Kit').map((p) => p.params.char)).size).toBe(3)
     for (const char of [0, 1, 2]) {
       DRUM_NOTES.forEach((note, i) => {
         const { L } = play(def, { char }, [note], 0.05, 7)

@@ -4,7 +4,17 @@ import { chain } from './chains'
 import { barBeats, DRUM_VOICES, uid } from './time'
 import { PROJECT_VERSION, type AudioClip, type MidiClip, type Note, type Pattern, type PatternClip, type PluginState, type Project, type Track } from './types'
 
-export const COLORS = ['#ff7a59', '#ffc53d', '#7ddc6e', '#3fd0e0', '#6f9bff', '#b88cff', '#ff7fb6', '#c8b46a']
+/** Track colours: eight flat inks. In the same order as the paler set they replace, so old songs map across. */
+export const COLORS = ['#ff5831', '#ffd93b', '#31db92', '#96deea', '#1569ff', '#9292ff', '#ff7bdd', '#ff8b0d']
+/** The ink each colour runs into where a track is a mix of others (a bus): red into pink, yellow into orange… */
+const PAIR: Record<string, string> = { '#ff5831': '#ff7bdd', '#ffd93b': '#ff8b0d', '#31db92': '#96deea', '#96deea': '#31db92', '#1569ff': '#9292ff', '#9292ff': '#1569ff', '#ff7bdd': '#ff5831', '#ff8b0d': '#ffd93b' }
+export const pairColor = (c: string) => PAIR[c.toLowerCase()] ?? c
+const OLD_COLORS = [
+  // the first MUSI drafts
+  ...['#f0431f', '#f5a31a', '#12a47f', '#3a9bd9', '#2b4ee6', '#7d55f2', '#e85fb4', '#a8323f'],
+  '#ff7a59', '#ffc53d', '#7ddc6e', '#3fd0e0', '#6f9bff', '#b88cff', '#ff7fb6', '#c8b46a']
+/** The colour a track made before the MUSI look has now. */
+export const freshColor = (c: string) => (OLD_COLORS.includes(c.toLowerCase()) ? COLORS[OLD_COLORS.indexOf(c.toLowerCase()) % 8] : c)
 
 /** A plugin instance with default parameters, optionally with a factory preset applied. */
 export function newPlugin(type: string, preset?: string): PluginState {
@@ -114,7 +124,7 @@ export function migrate(p: Project): Project {
   const out: Project = { ...base, ...p, master: { ...base.master, ...p.master }, loop: { ...base.loop, ...p.loop } }
   out.tracks = (p.tracks ?? []).map((t, i) => {
     const d = newTrack(t.kind, t.name, i)
-    return { ...d, ...t, inst: t.kind === 'inst' ? (t.inst ?? d.inst) : null }
+    return { ...d, ...t, color: freshColor(t.color ?? d.color), inst: t.kind === 'inst' ? (t.inst ?? d.inst) : null }
   })
   out.v = PROJECT_VERSION
   return out
@@ -285,7 +295,7 @@ export const TEMPLATES: Template[] = [
       const vocal = newTrack('audio', 'Vocal', 6)
       vocal.fx = chain('Vocal: clear and present')
       vocal.sends = [{ bus: reverb.id, level: 0.2 }]
-      const dr = instTrack('drums', 'Club Punch Kit', 'Drums', 3)
+      const dr = instTrack('drums', 'Rehearsal Room Kit', 'Drums', 3)
       dr.patterns = [
         drawPattern('A', { kick: 'X.....x.x.x.....', snare: '....X.......X...', chat: 'x.x.x.x.x.x.x.x.' }),
         drawPattern('B', { kick: 'X.....x.x.x.....', snare: '....X.......X.xx', chat: 'x.x.x.x.x.x.x...', cym: '................' }),

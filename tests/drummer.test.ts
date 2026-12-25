@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_STYLES, drummerBar, drummerPart, drummerStyle, type DrummerSettings } from '../src/core/drummer'
-import { instTrack, midiClip, newProject } from '../src/core/factory'
+import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_STYLES, drummerBar, drummerChain, drummerPart, drummerStyle, type DrummerSettings } from '../src/core/drummer'
+import { instTrack, midiClip, newProject, patternClip } from '../src/core/factory'
 
 const hits = (lanes: number[][], lane?: number) => (lane === undefined ? lanes : [lanes[lane]]).reduce((a, l) => a + l.filter((v) => v > 0).length, 0)
 const at = (lanes: number[][], lane: number) => lanes[lane].map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0)
@@ -70,6 +70,55 @@ describe('the drummer', () => {
     // the backbone is the same in both takes
     expect(at(c.patterns[0], 1).filter((i) => i === 4 || i === 12)).toEqual([4, 12])
     expect(at(c.patterns[0], 0)[0]).toBe(0)
+  })
+
+  it('"Another take" always changes the groove you hear: in every style, at every setting of the pad', () => {
+    const on = (lanes: number[][]) => JSON.stringify(lanes.map((l) => l.map((v) => (v > 0 ? 1 : 0))))
+    for (const st of DRUMMER_STYLES) {
+      for (const complexity of [0, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 0.9, 1]) {
+        for (let seed = 1; seed <= 24; seed++) {
+          const a = drummerPart(S({ style: st.id, complexity, seed }))
+          const b = drummerPart(S({ style: st.id, complexity, seed: seed + 1 }))
+          expect(on(b.patterns[0]), `${st.id} at ${complexity}, take ${seed} to ${seed + 1}`).not.toBe(on(a.patterns[0]))
+          // and it stays the same beat: the backbone is untouched and only a few hits move
+          const main = drummerBar(st, S({ style: st.id, complexity: 0, seed: 1 }), 16, 1)
+          let moved = 0
+          for (let l = 0; l < 12; l++)
+            for (let i = 0; i < 16; i++) {
+              if (!!a.patterns[0][l][i] !== !!b.patterns[0][l][i]) moved++
+              if (main[l][i] && l !== 4) expect(b.patterns[0][l][i] > 0, `${st.id} backbone lane ${l} step ${i}`).toBe(true)
+            }
+          expect(moved, `${st.id} at ${complexity}`).toBeLessThanOrEqual(6)
+        }
+      }
+    }
+  })
+
+  it('on a region shorter than eight bars the fill is still played: the order is written to fit the region', () => {
+    // every starter song has a four-bar beat: the drummer used to give it the first half of an eight-bar order, and the fill never came
+    const p = newProject()
+    const d = instTrack('drums', 'Club Punch Kit', 'Drums', 0)
+    d.clips = [patternClip(0, 16, [0, 0, 0, 1])]
+    p.tracks = [d]
+    applyDrummer(p, d, S({ fills: 0.5 }))
+    const clip = d.clips[0]
+    if (clip.kind !== 'pattern') throw new Error('not a beat')
+    expect(clip.len).toBe(16)
+    expect(clip.chain).toEqual([3, 0, 1, 2])
+    // the fill pattern really is a fill: its last beat differs from the groove's
+    expect(d.patterns[2].lanes).not.toEqual(d.patterns[1].lanes)
+    // with fills off there is none, at any length
+    for (const bars of [1, 2, 3, 4, 6, 8, 12]) expect(drummerChain(bars, 0), `${bars} bars`).not.toContain(2)
+    // with fills on, every length from two bars up ends on one, and the order is as long as the region
+    for (const bars of [2, 3, 4, 5, 6, 8, 12, 16]) {
+      const ch = drummerChain(bars, 0.5)
+      expect(ch.length, `${bars} bars`).toBe(bars)
+      expect(ch[bars - 1], `${bars} bars`).toBe(2)
+    }
+    expect(drummerChain(1, 0.5)).toEqual([0])
+    expect(drummerChain(8, 0.5)).toEqual([3, 0, 0, 1, 0, 0, 1, 2])
+    expect(drummerChain(8, 0.9)).toEqual([3, 0, 1, 2, 3, 0, 1, 2])
+    expect(drummerChain(16, 0.5)).toEqual([3, 0, 0, 1, 0, 0, 1, 2, 3, 0, 0, 1, 0, 0, 1, 2])
   })
 
   it('a fill clears the end of the bar for the snare and toms, and the bar after it lands on a crash', () => {

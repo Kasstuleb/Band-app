@@ -61,11 +61,11 @@ final class MIDIBridge {
     /// Start listening, or look again for keyboards. Safe to call many times.
     func start() {
         if client == 0 {
-            MIDIClientCreateWithBlock("Band" as CFString, &client) { [weak self] _ in
+            MIDIClientCreateWithBlock("MUSI" as CFString, &client) { [weak self] _ in
                 // something was plugged in or taken out
                 DispatchQueue.main.async { self?.connect() }
             }
-            MIDIInputPortCreateWithBlock(client, "Band in" as CFString, &port) { [weak self] list, refCon in
+            MIDIInputPortCreateWithBlock(client, "MUSI in" as CFString, &port) { [weak self] list, refCon in
                 let uid = Int32(truncatingIfNeeded: Int(bitPattern: refCon))
                 self?.read(list, id: String(uid))
             }
@@ -117,17 +117,15 @@ final class MIDIBridge {
     }
 
     /// Cut a run of bytes into whole messages: note on and off, controllers, pitch bend and so on.
-    private func split(_ bytes: [UInt8], id: String) -> [[UInt8]] {
+    private func split(_ all: [UInt8], id: String) -> [[UInt8]] {
         var out: [[UInt8]] = []
         var status = running[id] ?? 0
+        // clock, "still here" and the like are single bytes that may turn up anywhere, even in the middle of
+        // another message; they are of no use to the page, so they go first and never cut a message in two
+        let bytes = all.filter { $0 < 0xF8 }
         var i = 0
         while i < bytes.count {
             let byte = bytes[i]
-            if byte >= 0xF8 {
-                // clock and the like: one byte, of no use to the page
-                i += 1
-                continue
-            }
             if byte >= 0xF0 {
                 // system messages: skip to the next status byte
                 status = 0
@@ -146,8 +144,10 @@ final class MIDIBridge {
             let kind = status & 0xF0
             let need = (kind == 0xC0 || kind == 0xD0) ? 1 : 2
             if i + need > bytes.count { break }
-            if bytes[i..<(i + need)].contains(where: { $0 >= 0x80 }) {
-                // cut short by a new status byte: let the loop pick that up
+            if let cut = bytes[i..<(i + need)].firstIndex(where: { $0 >= 0x80 }) {
+                // cut short by a new status byte: drop what there was of this message and go on from
+                // that byte (going on from here instead would look at the same bytes for ever)
+                i = cut
                 continue
             }
             out.append([status] + bytes[i..<(i + need)])

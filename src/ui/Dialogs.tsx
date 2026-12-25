@@ -5,6 +5,7 @@ import { host } from '../audio/host'
 import { initMidi, targetName } from '../audio/midi'
 import { MidiLine } from './Keys'
 import { COLORS, migrate, newPlugin, TEMPLATES } from '../core/factory'
+import { jam, meeting, tidyCode } from '../state/jam'
 import { uid } from '../core/time'
 import type { Project } from '../core/types'
 import { instruments } from '../engine/registry'
@@ -17,8 +18,8 @@ import { deleteProject, importProject, lastProjectId, listProjects, loadProject,
 import { store, useProject } from '../state/store'
 import { applyUpdate, checkForUpdate } from '../state/update'
 import { answerPrompt, askConfirm, ui, useUI } from '../state/ui'
-import { addInstrumentTrack, addPlainTrack, changeTrackInstrument, addAmpTrack } from './actions'
-import { Icon, IconBtn } from './controls'
+import { addInstrumentTrack, addPlainTrack, changeTrackInstrument, addAmpTrack, setSkin } from './actions'
+import { Icon, IconBtn, Seg } from './controls'
 
 export function Dialog({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
   const close = onClose ?? (() => ui.set({ dialog: null }))
@@ -149,7 +150,7 @@ export function Start() {
     <div className="start">
       <div className="start-inner">
         <div className="start-hero">
-          <h1>Band</h1>
+          <h1>MUSI</h1>
           <p>Make a song with synths, drum machines and your own recordings. {inClaude ? 'Everything stays on this device.' : 'Everything stays on this device, and it works without a connection.'}</p>
           <div className="start-pads" aria-hidden="true">
             {pads.map((row, r) => (
@@ -179,7 +180,7 @@ export function Start() {
             </button>
             {install === 'available' || install === 'installed' ? (
               <button type="button" className="btn" onClick={() => void installApp()}>
-                <Icon n="export" /> {install === 'installed' ? 'Open the Band app' : 'Install Band as an app'}
+                <Icon n="export" /> {install === 'installed' ? 'Open the MUSI app' : 'Install MUSI as an app'}
               </button>
             ) : null}
             <FolderNote state={folderState} inClaude={inClaude} />
@@ -208,7 +209,7 @@ function FolderNote({ state, inClaude }: { state: 'none' | 'ask' | 'denied' | 'o
         <button type="button" className="btn" onClick={() => void useFolder(true)}>
           <Icon n="folder" /> Keep my songs in a folder on this Mac
         </button>
-        <p className="hint">Claude will ask whether Band may use files on this computer. Band only reads and writes inside {FOLDER_LABEL}. Until then, songs are kept inside the app and may not last for ever.</p>
+        <p className="hint">Claude will ask whether MUSI may use files on this computer. MUSI only reads and writes inside {FOLDER_LABEL}. Until then, songs are kept inside the app and may not last for ever.</p>
       </>
     )
   }
@@ -223,7 +224,7 @@ function FolderNote({ state, inClaude }: { state: 'none' | 'ask' | 'denied' | 'o
     )
   }
   if (!inClaude) return null
-  return <p className="hint">{state === 'error' ? `Band could not use ${FOLDER_LABEL}. ` : ''}Songs made here are kept by Claude on this device and may not last for ever. Use the menu’s “Save a copy as file” for anything you want to keep.</p>
+  return <p className="hint">{state === 'error' ? `MUSI could not use ${FOLDER_LABEL}. ` : ''}Songs made here are kept by Claude on this device and may not last for ever. Use the menu’s “Save a copy as file” for anything you want to keep.</p>
 }
 
 function Settings() {
@@ -239,6 +240,7 @@ function Settings() {
     const iv = window.setInterval(() => setLoad(host.load), 1000)
     return () => window.clearInterval(iv)
   }, [])
+  const skin = useUI((s) => s.skin)
   const install = useUI((s) => s.install)
   const folderState = useUI((s) => s.folder)
   const inClaude = !!claudeRuntime()
@@ -247,6 +249,18 @@ function Settings() {
   return (
     <Dialog title="Settings">
       <dl className="info">
+        <dt>Look</dt>
+        <dd>
+          <Seg
+            label="Skin"
+            value={skin}
+            onChange={(v) => setSkin(v)}
+            options={[
+              { v: 'dark', label: 'Dark', title: 'Near-black, with glows of colour' },
+              { v: 'light', label: 'Light', title: 'Warm paper and ink' },
+            ]}
+          />
+        </dd>
         <dt>Audio</dt>
         <dd>{ctx ? `${ctx.sampleRate} Hz, about ${Math.round(((ctx as AudioContext & { outputLatency?: number }).outputLatency || ctx.baseLatency || 0) * 1000)} ms output delay` : 'Not started'}</dd>
         <dt>Audio load</dt>
@@ -312,10 +326,10 @@ function Settings() {
               'Running as an app installed from Claude.'
             ) : install === 'available' || install === 'installed' ? (
               <button type="button" className="btn small" onClick={() => void installApp()}>
-                {install === 'installed' ? 'Open the Band app' : 'Install Band as an app'}
+                {install === 'installed' ? 'Open the MUSI app' : 'Install MUSI as an app'}
               </button>
             ) : (
-              'Running inside Claude. To get Band as an app with its own window, open this page in the Claude desktop app and choose “Install as app”.'
+              'Running inside Claude. To get MUSI as an app with its own window, open this page in the Claude desktop app and choose “Install as app”.'
             )
           ) : standalone ? (
             'Running as an installed app.'
@@ -402,7 +416,7 @@ function Help() {
         <dt>Tempo</dt>
         <dd>Recordings follow the song’s tempo. For a file you brought in, open it in the editor, switch on “Follow tempo” and say its tempo or how many bars it is.</dd>
         <dt>Ctrl or ⌘ + S</dt>
-        <dd>Save now. Band also saves by itself as you work.</dd>
+        <dd>Save now. MUSI also saves by itself as you work.</dd>
         <dt>Knobs</dt>
         <dd>Drag up or down. Hold Shift for fine steps. Double-click to reset. Right-click (or press and hold) to automate it or link a MIDI controller.</dd>
       </dl>
@@ -541,11 +555,11 @@ function UpdateRow() {
   const ready = useUI((s) => s.update)
   const [said, setSaid] = useState('')
   const [busy, setBusy] = useState(false)
-  if (claudeRuntime()) return <>Band {__APP_VERSION__}. This copy changes when it is updated in Claude: close it and open it again to get the newest.</>
+  if (claudeRuntime()) return <>MUSI {__APP_VERSION__}. This copy changes when it is updated in Claude: close it and open it again to get the newest.</>
   if (ready) {
     return (
       <>
-        Band {__APP_VERSION__}. A newer one has arrived.{' '}
+        MUSI {__APP_VERSION__}. A newer one has arrived.{' '}
         <button type="button" className="btn small primary" onClick={() => void applyUpdate()}>
           Reload now
         </button>
@@ -554,7 +568,7 @@ function UpdateRow() {
   }
   return (
     <>
-      Band {__APP_VERSION__}.{' '}
+      MUSI {__APP_VERSION__}.{' '}
       <button
         type="button"
         className="btn small"
@@ -566,7 +580,7 @@ function UpdateRow() {
           setBusy(false)
           setSaid(
             a === 'latest'
-              ? `Band ${__APP_VERSION__} is the newest version.`
+              ? `MUSI ${__APP_VERSION__} is the newest version.`
               : a === 'offline'
                 ? 'Could not look: this device seems to be offline.'
                 : a === 'none'
@@ -577,7 +591,7 @@ function UpdateRow() {
       >
         Check for a new version
       </button>{' '}
-      <span role="status">{said || 'Band also looks by itself every time it is opened online.'}</span>
+      <span role="status">{said || 'MUSI also looks by itself every time it is opened online.'}</span>
     </>
   )
 }
@@ -589,7 +603,7 @@ function UpdateBar() {
   if (!ready || later) return null
   return (
     <div className="update-bar" role="status">
-      <span>A new version of Band is ready.</span>
+      <span>A new version of MUSI is ready.</span>
       <button type="button" className="btn primary" onClick={() => void applyUpdate()}>
         Reload now
       </button>
@@ -597,6 +611,73 @@ function UpdateBar() {
         Later
       </button>
     </div>
+  )
+}
+
+function JamDialog() {
+  const j = useUI((s) => s.jam)
+  const [code, setCode] = useState('')
+  const go = async (fn: () => Promise<void>) => {
+    try {
+      await host.start()
+    } catch {
+      /* the jam still works for editing; sound starts on the next tap */
+    }
+    void fn()
+  }
+  return (
+    <Dialog title="Jam together">
+      {!j ? (
+        <>
+          <p className="hint">Two devices, one song. Everything either of you plays, records or changes shows up on both, as it happens.</p>
+          <div className="jam-choice">
+            <button type="button" className="btn primary" onClick={() => void go(() => jam.start(meeting()))}>
+              Start a jam with this song
+            </button>
+            <span className="jam-or">or join one</span>
+            <form
+              className="jam-join"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (code.length === 5) void go(() => jam.join(meeting(), code))
+              }}
+            >
+              <input className="jam-code-in" aria-label="Jam code" placeholder="CODE" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={code} onChange={(e) => setCode(tidyCode(e.target.value))} />
+              <button type="submit" className="btn" disabled={code.length !== 5}>
+                Join
+              </button>
+            </form>
+          </div>
+          <p className="hint small">
+            Joining opens the other person's song here and keeps a copy on this device. Both devices need the internet to find each other; after that they talk to each other directly and the song is not stored anywhere else. Over the internet there is always a small delay, so
+            playing tightly in time with each other works best with the metronome on.
+          </p>
+        </>
+      ) : (
+        <>
+          {j.state === 'opening' ? <p className="hint">Getting a code…</p> : null}
+          {j.state === 'joining' ? <p className="hint">Looking for the jam {j.code}…</p> : null}
+          {j.state === 'on' && j.role === 'host' ? (
+            <>
+              <p className="hint">On the other device: open MUSI, choose Jam and type this code.</p>
+              <div className="jam-code" aria-label="Jam code">
+                {j.code}
+              </div>
+              <p className="hint">{j.people === 0 ? 'Waiting for someone to join…' : j.people === 1 ? 'One other device is in the jam.' : `${j.people} other devices are in the jam.`}</p>
+            </>
+          ) : null}
+          {j.state === 'on' && j.role === 'guest' ? <p className="hint">You are in the jam {j.code}. The song is on both devices and stays on this one when the jam ends.</p> : null}
+          <div className="form-row">
+            <button type="button" className="btn" onClick={() => (jam.end(), ui.set({ dialog: null }))}>
+              {j.role === 'host' ? 'End the jam' : 'Leave the jam'}
+            </button>
+            <button type="button" className="btn primary" onClick={() => ui.set({ dialog: null })}>
+              Done
+            </button>
+          </div>
+        </>
+      )}
+    </Dialog>
   )
 }
 
@@ -629,6 +710,7 @@ export function Dialogs({ extra }: { extra?: ReactNode }) {
           <FxPicker />
         </Dialog>
       ) : null}
+      {dialog === 'jam' ? <JamDialog /> : null}
       {dialog === 'settings' ? <Settings /> : null}
       {dialog === 'help' ? <Help /> : null}
       {extra}

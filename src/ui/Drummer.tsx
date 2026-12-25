@@ -96,7 +96,7 @@ export function DrummerPanel({ track, clipKey }: { track: Track; clipKey: string
       <div className="drummer-more">
         <Knob def={FILLS} value={s.fills} size={56} onChange={(v) => write({ fills: v }, 'drummer-fills')} onEnd={() => store.commit()} />
         <button type="button" className="btn small" title="The same settings, played a little differently" onClick={() => write({ seed: s.seed + 1 })}>
-          Another take
+          Another take{on && s.seed > 1 ? ` · ${s.seed}` : ''}
         </button>
         {on && Math.abs(bpm - style.bpm) > 8 ? (
           <button type="button" className="btn small" title={`${style.name} feels best around ${style.bpm} beats per minute`} onClick={() => store.update((p) => void (p.bpm = style.bpm))}>

@@ -13,7 +13,7 @@ export interface UIState {
   zoom: number
   /** snap grid in beats (0 = off) */
   snap: number
-  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades' | 'fxpick'
+  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades' | 'fxpick' | 'jam'
   /** where the effect being picked will go: the track (or 'master') and the place in its chain */
   fxAt: { track: string; at: number } | null
   /** the effect whose controls should be shown and scrolled to */
@@ -32,8 +32,18 @@ export interface UIState {
   midi: 'idle' | 'asking' | 'on' | 'blocked' | 'failed' | 'none'
   /** when the last MIDI message came in (0 = never) */
   midiAt: number
+  /** the sustain pedal of a MIDI keyboard is down */
+  pedal: boolean
+  /** the pedal looks wired the other way round: it has been "down" since the first thing it said */
+  pedalSuspect: boolean
+  /** the pedal is treated as wired the other way round */
+  pedalFlip: boolean
   /** play a short example when a sound is picked (never on a track that already has music) */
+  /** the look: near-black with colour glows, or warm paper with ink */
+  skin: 'dark' | 'light'
   example: boolean
+  /** tapping a drum step plays its hit at once; off, a step is only heard when the playhead reaches it */
+  tapSound: boolean
   inputOn: boolean
   /** the automation lane shown under a track: trackId -> lane id */
   /** id of the track whose drum pattern is looping by itself, if any */
@@ -47,6 +57,18 @@ export interface UIState {
   autoLane: Record<string, string>
   /** which pads / keys octave the on-screen keyboard shows */
   octave: number
+  /** a jam: this song shared with other devices ('opening' = getting a code, 'joining' = looking for the jam) */
+  jam: { role: 'host' | 'guest'; code: string; people: number; state: 'opening' | 'joining' | 'on' } | null
+  /** the track the other person in the jam has selected */
+  jamTrack: string | null
+  /** two players on this device: the Keys tab shows two keyboards or pad sets, each on its own track */
+  duo: boolean
+  /** the second player's track */
+  duoTrack: string | null
+  /** the second player's octave */
+  octave2: number
+  /** a MIDI keyboard pinned to one track, whatever is selected (null = it plays the selected track) */
+  midiTrack: string | null
   /** a question for the user: text entry (value is a string) or yes/no (value is null) */
   prompt: { title: string; value: string | null; ok: string } | null
   /** height of the bottom panel in pixels (0 = collapsed) */
@@ -80,7 +102,12 @@ class UI {
     fxAt: null,
     fxOpen: null,
     midiAt: 0,
+    pedal: false,
+    pedalSuspect: false,
+    pedalFlip: false,
+    skin: 'dark',
     example: true,
+    tapSound: true,
     inputOn: false,
     autoLane: {},
     autoWrite: false,
@@ -88,6 +115,12 @@ class UI {
     preview: null,
     audition: null,
     octave: 3,
+    jam: null,
+    jamTrack: null,
+    duo: false,
+    duoTrack: null,
+    octave2: 3,
+    midiTrack: null,
     prompt: null,
     panelH: 340,
     install: 'none',

@@ -29,6 +29,7 @@ import { TopBar } from './TopBar'
 export function App() {
   const started = useUI((s) => s.started)
   const view = useUI((s) => s.view)
+  const skin = useUI((s) => s.skin)
   useEffect(() => {
     shortcuts.onDelete = deleteSelectedClip
     shortcuts.onDuplicate = duplicateSelectedClip
@@ -36,7 +37,7 @@ export function App() {
     shortcuts.onCut = cutSelectedClip
     shortcuts.onPaste = () => pasteCopiedClip()
     shortcuts.onSave = () => {
-      void flushSave().then(() => ui.toast('Saved. Band saves by itself as you work.'))
+      void flushSave().then(() => ui.toast('Saved. MUSI saves by itself as you work.'))
       return true
     }
   }, [])
@@ -111,8 +112,11 @@ export function App() {
         <MenuBar />
         <TopBar />
       </div>
-      <main className="main">{view === 'mixer' ? <Mixer /> : view === 'launcher' ? <Launcher /> : <Arrange />}</main>
-      <Bottom />
+      {/* drawn afresh when the skin changes: the editors paint their canvases in its colours */}
+      <main className="main" key={'main-' + skin}>
+        {view === 'mixer' ? <Mixer /> : view === 'launcher' ? <Launcher /> : <Arrange />}
+      </main>
+      <Bottom key={'bottom-' + skin} />
       <Dialogs extra={<ExtraDialogs />} />
       <ContextMenuHost />
       <TooltipHost />
