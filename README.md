@@ -64,6 +64,15 @@ songs and recordings stay on your device.
 Every control has a Simple view with a few big knobs and an Advanced view with
 everything.
 
+## Several songs
+
+Band keeps as many songs as you like on the device. The **Home** button at the
+left of the top bar (or **File → All songs**) leaves the song you are in,
+which is saved first, and shows the list of your songs next to the templates:
+start a new one, open another, or delete one. A song is renamed by typing in
+its name in the top bar. **File → Save a copy as file** writes a song to a
+file, to keep or to open on another device.
+
 ## Install it as an app
 
 Open **<https://kasstuleb.github.io/Band-app/>** once while online. After that

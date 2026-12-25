@@ -695,6 +695,50 @@ in the browser app itself.
 - The path strip does not reorder by dragging; the grip in the list below
   still does that.
 
+## After phase 3: downloadable apps and a Home button
+
+Asked for: files to install Band as an ordinary app on a Mac, a PC, an iPad
+and an iPhone, and a way out of a song to start another.
+
+### Works
+
+- **Home.** A Home button at the left of the top bar, and "All songs" in the
+  File menu, stop playback, save the song and show the list of songs and the
+  templates. Checked in Chrome: the song is in the list, a new one can be
+  started, and the first opens again as it was left.
+- **Top bar on narrow screens.** Below 1150 px it used to scroll sideways
+  with no sign that there was more, which hid the Tracks / Mixer / Clips
+  switch on an iPad held upright. It now wraps to a second row. Checked at
+  820 px and 1024 px.
+- **Mac and Windows apps.** `desktop/` is a small shell that opens the live
+  Band in its own window, with its own browser engine, so Web MIDI is there
+  on both. A workflow builds `Band-mac-arm64.dmg`, `Band-mac-x64.dmg` and
+  `Band-Setup.exe` and puts them in the "Band apps" release. All three were
+  built on GitHub's machines.
+- **iPhone and iPad app.** `ios/` is a native shell round the same page with
+  a bridge from the system's MIDI to the page, since Apple's browser engine
+  has no Web MIDI. The workflow compiles it for the simulator and publishes
+  the Xcode project as a zip.
+- **Updates.** The shells hold no copy of Band. They load it from the web
+  address and the service worker keeps it for offline use, so a change pushed
+  to the repository reaches every installed app the next time it is opened
+  online.
+
+### Not checked
+
+- None of the four apps was opened by me. The Mac and Windows ones were built
+  but not launched: no Mac or PC here. The iOS one was compiled but never run,
+  on a simulator or a device, so its MIDI bridge is untested code.
+- None is signed with a paid certificate. The Mac and Windows each ask for a
+  confirmation the first time; the README has the steps.
+
+### Rough
+
+- An iPhone or iPad cannot install an app from a file. The free way is
+  through Xcode on a Mac with an Apple ID, and it has to be repeated every
+  seven days. The lasting way is Apple's paid developer programme.
+- The shells need the internet the first time they are opened.
+
 ## After phase 3: running as a Claude artifact
 
 The build also runs inside Claude's artifact viewer, which is a sandboxed
