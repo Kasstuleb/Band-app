@@ -1,160 +1,174 @@
 /*
- * The start page: a dark page of large rounded cards, in paper, red and near-black, with tight grotesque type.
+ * The start page: the collage poster on cream (the carpet hung like a print, the man in the hat in front of the
+ * name, pen marks), set in a tight grotesque with one bright red, and below it two large rounded cards.
  * The same in both skins.
  */
 .start.gt {
   --g-ink: #0c0c0b;
-  --g-paper: #f1f0ec;
+  --g-ground: #efe9dc;
+  --g-paper: #f6f2e8;
   --g-red: #e3002b;
   --g-dark: #161615;
   --g-mute: #a3a199;
   --g-type: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
-  background: var(--g-ink);
-  color: var(--g-paper);
+  background: var(--g-ground);
+  color: var(--g-ink);
 }
 .start.gt::before {
-  display: none;
+  background: var(--g-ground);
+}
+/* a little paper grain, far quieter than a photocopy */
+.start.gt::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 .gt-wrap {
-  max-width: 1360px;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: 0 8px 8px;
+  padding: 0 clamp(14px, 3vw, 40px) clamp(14px, 3vw, 40px);
   padding-top: env(safe-area-inset-top);
 }
 
 .gt-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: 56px;
-  padding: 0 14px;
-  font-size: 15px;
-}
-.gt-mark {
+  gap: clamp(16px, 4vw, 56px);
+  height: 54px;
+  border-bottom: 1px solid var(--g-ink);
   font-family: var(--g-type);
-  font-weight: 700;
-  font-size: 22px;
-  letter-spacing: -0.05em;
+  font-weight: 500;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
 }
-.gt-kicker {
-  color: var(--g-paper);
+.gt-star {
+  margin-left: auto;
+  font-size: 20px;
+  color: var(--g-red);
 }
 
+/* ---- the poster ---- */
+.gt-hero {
+  position: relative;
+  height: clamp(430px, 66vh, 640px);
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--g-ink);
+}
+.gt-art {
+  position: absolute;
+  inset: 0;
+  /* the figures stand on the rule under the poster and are cut off by it */
+  clip-path: inset(-60px -60px 0 -60px);
+}
+.gt-figs {
+  z-index: 2;
+  pointer-events: none;
+}
+.gt-art img {
+  position: absolute;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+/* the carpet, in colour, hung like a print */
+.gt-carpet {
+  right: 5%;
+  top: 5%;
+  height: 84%;
+  transform: rotate(1.2deg);
+  box-shadow: 0 18px 40px rgba(40, 20, 10, 0.22);
+}
+.gt-hat {
+  right: 27%;
+  bottom: -7%;
+  height: 86%;
+  filter: drop-shadow(0 12px 16px rgba(40, 20, 10, 0.2));
+}
+.gt-inset {
+  position: absolute;
+  right: 0.5%;
+  top: 9%;
+  width: clamp(78px, 10.5%, 132px);
+  aspect-ratio: 1;
+  padding: 5px;
+  background: var(--g-paper);
+  box-shadow: 0 8px 20px rgba(40, 20, 10, 0.22);
+  transform: rotate(5deg);
+}
+.gt-inset img {
+  position: static;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gt-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--g-ink);
+  opacity: 0.5;
+}
+.start.gt h1 {
+  position: absolute;
+  z-index: 1;
+  left: -0.05em;
+  bottom: 0.04em;
+  margin: 0;
+  font-family: var(--g-type);
+  font-weight: 600;
+  font-size: clamp(130px, 25vw, 330px);
+  line-height: 0.74;
+  letter-spacing: -0.075em;
+  text-transform: none;
+  color: var(--g-red);
+  text-shadow: none;
+}
+.gt-say {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  top: clamp(18px, 3vw, 34px);
+  width: min(44%, 30em);
+}
+.gt-lede {
+  margin: 0;
+  font-family: var(--g-type);
+  font-weight: 500;
+  font-size: clamp(24px, 3vw, 40px);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  word-spacing: 0.06em;
+  color: var(--g-ink);
+}
+.gt-note {
+  margin: 14px 0 0;
+  max-width: 22em;
+  font-size: 15px;
+  line-height: 1.4;
+  color: rgba(12, 12, 11, 0.7);
+}
+
+/* ---- the two cards ---- */
 .gt-grid {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: 8px;
 }
-
 .gt-card {
   position: relative;
   min-width: 0;
   border-radius: 22px;
   padding: clamp(20px, 2.6vw, 34px);
   overflow: hidden;
-}
-
-/* ---- the picture card ---- */
-.gt-art {
-  display: grid;
-  place-items: center;
-  min-height: clamp(420px, 70vh, 680px);
-  background: var(--g-dark);
-  color: var(--g-paper);
-}
-.gt-frame {
-  position: relative;
-  height: min(76%, 520px);
-  aspect-ratio: 0.7;
-  max-width: 78%;
-}
-.gt-frame img {
-  position: absolute;
-  display: block;
-  user-select: none;
-  -webkit-user-drag: none;
-}
-.gt-carpet {
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-/* he stands in front of the carpet, feet on its lower edge */
-.gt-hat {
-  left: -38%;
-  bottom: -9%;
-  height: 96%;
-  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.35));
-}
-.gt-inset {
-  position: absolute;
-  right: clamp(16px, 2.4vw, 30px);
-  top: clamp(16px, 2.4vw, 30px);
-  width: clamp(72px, 9vw, 112px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--g-red);
-}
-.gt-inset img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  mix-blend-mode: multiply;
-}
-.gt-marks {
-  position: absolute;
-  left: clamp(14px, 2vw, 26px);
-  bottom: clamp(14px, 2vw, 26px);
-  width: 54px;
-  height: 54px;
-  opacity: 0.8;
-}
-
-/* ---- the red card: what it is, and the name ---- */
-.gt-hero {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 40px;
-  background: var(--g-red);
-  color: var(--g-ink);
-}
-.gt-lede {
-  margin: 0;
-  max-width: 17em;
-  font-family: var(--g-type);
-  font-weight: 500;
-  font-size: clamp(27px, 3.3vw, 44px);
-  line-height: 1.04;
-  letter-spacing: -0.035em;
-  word-spacing: 0.06em;
-}
-.gt-foot {
-  display: flex;
-  align-items: flex-end;
-  gap: clamp(14px, 2vw, 28px);
-}
-.start.gt h1 {
-  margin: 0 0 -0.12em -0.05em;
-  font-family: var(--g-type);
-  font-weight: 600;
-  font-size: clamp(120px, 17vw, 250px);
-  line-height: 0.78;
-  letter-spacing: -0.07em;
-  text-transform: none;
-  color: var(--g-ink);
-  text-shadow: none;
-}
-.gt-foot p {
-  margin: 0 0 0.5em;
-  max-width: 15em;
-  font-size: 16px;
-  line-height: 1.4;
-  color: var(--g-ink);
 }
 
 /* ---- the lists ---- */
@@ -170,7 +184,8 @@
   padding: 0;
 }
 .gt-new {
-  background: var(--g-paper);
+  order: -1;
+  background: var(--g-red);
   color: var(--g-ink);
 }
 .gt-carry {
@@ -188,7 +203,7 @@
   display: block;
   padding: 16px 0 18px;
   border: 0;
-  border-top: 1px solid rgba(12, 12, 11, 0.22);
+  border-top: 1px solid rgba(12, 12, 11, 0.3);
   border-radius: 0 !important;
   background: none;
   box-shadow: none;
@@ -197,7 +212,7 @@
 }
 .start.gt .tile:hover strong,
 .start.gt .tile-main:hover strong {
-  color: var(--g-red);
+  color: var(--g-paper);
 }
 .start.gt .tile strong {
   display: block;
@@ -214,7 +229,7 @@
   margin-top: 6px;
   font-size: 14px;
   line-height: 1.4;
-  color: rgba(12, 12, 11, 0.66);
+  color: var(--g-ink);
 }
 .start.gt .tile-main {
   color: inherit;
@@ -297,31 +312,38 @@
   color: var(--g-mute);
 }
 
-/* ---- narrower screens: one column, the name first ---- */
+/* ---- narrower screens: the text above, the collage under it, one column of cards ---- */
 @media (max-width: 820px) {
   .gt-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .gt-hero {
-    order: -1;
-    min-height: min(62vh, 460px);
+    height: clamp(520px, 78vh, 700px);
   }
-  .gt-art {
-    min-height: 360px;
+  .gt-say {
+    width: 100%;
   }
-  .gt-frame {
-    height: 290px;
+  .gt-carpet {
+    right: 16%;
+    top: 27%;
+    height: 50%;
+  }
+  .gt-hat {
+    right: 1%;
+    bottom: -5%;
+    height: 56%;
+  }
+  .gt-inset {
+    top: 24%;
+    right: 2%;
+  }
+  .gt-marks {
+    display: none;
   }
   .start.gt h1 {
-    font-size: clamp(120px, 38vw, 230px);
+    font-size: clamp(104px, 31vw, 260px);
   }
-  .gt-foot {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 22px;
-  }
-  .gt-foot p {
-    order: -1;
-    margin: 0;
+  .gt-kicker {
+    display: none;
   }
 }

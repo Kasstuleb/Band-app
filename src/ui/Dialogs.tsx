@@ -150,30 +150,35 @@ export function Start() {
   return (
     <div className="start gt">
       <div className="gt-wrap">
-        <header className="gt-top">
-          <span className="gt-mark">musi</span>
-          <span className="gt-kicker">A studio for songs</span>
-        </header>
-        <div className="gt-grid">
-          <div className="gt-card gt-art poster-art" aria-hidden="true">
-            <div className="gt-frame">
-              <img className="gt-carpet" src={carpetArt} alt="" />
-              <img className="gt-hat" src={hatArt} alt="" />
-            </div>
+        <div className="gt-top" aria-hidden="true">
+          <span>N° 01</span>
+          <span>A studio for songs</span>
+          <span className="gt-kicker">Synths / drums / tape</span>
+          <span className="gt-star">✱</span>
+        </div>
+        <div className="gt-hero">
+          <div className="gt-art poster-art" aria-hidden="true">
+            <img className="gt-carpet" src={carpetArt} alt="" />
+            <svg className="gt-marks" aria-hidden="true" focusable="false" viewBox="0 0 600 520" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M330 26c40-6 96 3 150-4 30-3 60 2 96-2" strokeWidth="1.6" />
+              <path d="M286 190l44 46M332 188l-48 50M308 182l2 62M278 214l62-2" strokeWidth="2.2" />
+              <path d="M590 96c5 70-6 150 3 224 4 40-3 92 2 150" strokeWidth="1.4" />
+              <path d="M356 118l28 0-9-8m9 8l-9 8" strokeWidth="1.8" />
+            </svg>
+          </div>
+          <h1>musi</h1>
+          <div className="gt-art gt-figs" aria-hidden="true">
+            <img className="gt-hat" src={hatArt} alt="" />
             <span className="gt-inset">
               <img src={thumbArt} alt="" />
             </span>
-            <svg className="gt-marks" aria-hidden="true" focusable="false" viewBox="0 0 120 120" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M24 26l44 46M70 24l-48 50M46 18l2 62M16 50l62-2" strokeWidth="2.4" />
-            </svg>
           </div>
-          <div className="gt-card gt-hero">
+          <div className="gt-say">
             <p className="gt-lede">Make a song with synths, drum machines and your own recordings.</p>
-            <div className="gt-foot">
-              <h1>musi</h1>
-              <p>{inClaude ? 'Everything stays on this device.' : 'Everything stays on this device, and it works without a connection.'}</p>
-            </div>
+            <p className="gt-note">{inClaude ? 'Everything stays on this device.' : 'Everything stays on this device, and it works without a connection.'}</p>
           </div>
+        </div>
+        <div className="gt-grid">
           <section className="gt-card gt-carry">
             <h2>Carry on</h2>
             {last ? (
