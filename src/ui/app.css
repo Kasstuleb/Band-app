@@ -3651,3 +3651,128 @@ input[type='range'].range {
   gap: 8px;
   white-space: nowrap;
 }
+
+/* ------------------------------------------------------------ effects with room to breathe */
+
+/* The whole panel scrolls as one page: the toolbar goes up out of the way, the path stays, and the open effect
+   gets everything underneath. */
+.fx {
+  overflow: auto;
+  display: block;
+}
+
+.fx > .toolbar {
+  position: static;
+}
+
+.fx > .fx-path {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.fx > .fx-list {
+  overflow: visible;
+  gap: 10px;
+  padding: 12px;
+}
+
+.fx-chip.open {
+  background: color-mix(in srgb, var(--c) 22%, var(--panel-3));
+  box-shadow: inset 0 0 0 2px var(--c);
+}
+
+.fx-slot.open {
+  padding-bottom: 6px;
+}
+
+.fx-slot.open .fx-head {
+  padding: 8px 8px 4px;
+}
+
+.fx-slot.open .fx-title strong {
+  font-size: 18px;
+}
+
+.fx-slot.open .fx-desc {
+  padding: 0 18px 4px 18px;
+  font-size: 14px;
+  max-width: 70ch;
+}
+
+/* simple: a few big knobs spread across the card */
+.params.roomy {
+  padding: 18px 18px 20px;
+  gap: 18px;
+}
+
+.params.roomy.simple .param-group {
+  flex: 1 1 100%;
+}
+
+.params.roomy.simple .param-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 26px 12px;
+  align-items: end;
+  justify-items: center;
+}
+
+.params.roomy.simple .knob-label {
+  font-size: 14.5px;
+  margin-top: 4px;
+}
+
+.params.roomy .knob-track,
+.params.roomy .knob-value {
+  stroke-width: 5;
+}
+
+/* advanced: every control, in groups that each get a clear box and space between the knobs */
+.params.roomy.adv {
+  gap: 14px;
+}
+
+.params.roomy.adv .param-group {
+  padding: 8px 16px 14px;
+}
+
+.params.roomy.adv .param-group legend {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.params.roomy.adv .param-row {
+  gap: 16px 18px;
+}
+
+.params.roomy.adv .knob-label {
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.fx-slot.open .amp-knobs {
+  gap: 14px 34px;
+  padding: 18px 24px;
+}
+
+.fx-chip.over {
+  outline: 2px dashed var(--text);
+  outline-offset: 2px;
+}
+
+.fx-slot.open .fx-head {
+  gap: 8px;
+  padding-left: 12px;
+}
+
+.fx > .fx-list > .empty {
+  padding: 40px 0;
+}
+
+.fx-slot.open .amp-knobs .knob-label {
+  font-size: 14.5px;
+  margin-top: 4px;
+  color: var(--text);
+}
