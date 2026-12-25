@@ -1,0 +1,92 @@
+name: Build the downloadable apps
+
+# Builds Band as a Mac app (.dmg), a Windows app (installer .exe) and an Xcode
+# project for iPhone and iPad, and puts them on the "Band apps" release.
+# Runs when the app shells change, or by hand from the Actions tab.
+
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', 'ios/**', '.github/workflows/apps.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apps
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            args: --mac dmg --arm64 --x64
+            files: desktop/dist/*.dmg
+          - os: windows-latest
+            args: --win nsis --x64
+            files: desktop/dist/*.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm install
+          npx electron-builder ${{ matrix.args }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make the Xcode project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Check that it compiles (for the simulator, which needs no signing)
+        working-directory: ios
+        run: |
+          xcodebuild -project Band.xcodeproj -scheme Band -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
+          exit ${PIPESTATUS[0]}
+      - name: Pack the project
+        run: |
+          mkdir out
+          cp -R ios out/Band-iOS
+          rm -rf out/Band-iOS/build
+          (cd out && zip -qr Band-iOS-Xcode-project.zip Band-iOS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-project
+          path: out/Band-iOS-Xcode-project.zip
+          if-no-files-found: error
+
+  release:
+    needs: [desktop, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: got
+          merge-multiple: true
+      - name: Put the files on the "Band apps" release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -la got
+          gh release delete apps --yes --cleanup-tag || true
+          gh release create apps got/* --target "$GITHUB_SHA" --title "Band apps" --notes "Band as an app for Mac and Windows, and the Xcode project for iPhone and iPad. See the README, \"Band as a downloaded app\", for how to install each one. These files are not signed with paid Apple or Microsoft certificates, so the Mac and Windows ask for a confirmation the first time."

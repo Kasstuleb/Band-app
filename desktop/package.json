@@ -1,0 +1,40 @@
+{
+  "name": "band-desktop",
+  "version": "1.0.0",
+  "description": "Band as a Mac and Windows app: a window of its own round the web app, with MIDI allowed.",
+  "license": "MIT",
+  "author": "Kasstuleb and Band contributors",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.kasstuleb.band",
+    "productName": "Band",
+    "files": ["main.js", "offline.html"],
+    "afterPack": "./adhoc-sign.js",
+    "mac": {
+      "category": "public.app-category.music",
+      "target": ["dmg"],
+      "identity": null,
+      "artifactName": "Band-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Band records from your microphone or audio interface, and plays a guitar or bass through its amps.",
+        "NSBluetoothAlwaysUsageDescription": "Band can be played from a Bluetooth MIDI keyboard."
+      }
+    },
+    "win": {
+      "target": ["nsis"],
+      "artifactName": "Band-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    }
+  }
+}

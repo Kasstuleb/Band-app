@@ -1,0 +1,48 @@
+# The iPhone and iPad app: a window round the web app, with MIDI added.
+# `xcodegen generate` turns this into Band.xcodeproj (the GitHub workflow does it).
+name: Band
+options:
+  bundleIdPrefix: io.github.kasstuleb
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Band:
+    type: application
+    platform: iOS
+    sources:
+      - Band
+    info:
+      path: Band/Info.plist
+      properties:
+        CFBundleDisplayName: Band
+        UILaunchScreen: {}
+        ITSAppUsesNonExemptEncryption: false
+        NSMicrophoneUsageDescription: Band records from the microphone or an audio interface, and plays a guitar or bass through its amps.
+        NSBluetoothAlwaysUsageDescription: Band can be played from a Bluetooth MIDI keyboard.
+        # lets the web app keep itself for offline use inside this app
+        WKAppBoundDomains:
+          - kasstuleb.github.io
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.kasstuleb.band
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic
