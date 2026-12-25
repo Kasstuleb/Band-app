@@ -1,6 +1,7 @@
 /** Edits shared by several components. */
 import { host } from '../audio/host'
 import { audioClip as audioClipOf, instTrack, midiClip, newTrack, patternClip } from '../core/factory'
+import { addLoop, KEY_DEFAULT, loopById, LOOPS, type AddedLoop, type Loop, type SongKey } from '../core/loops'
 import { anyClip, changeInstrument, cloneClip, compatible, deleteClip, duplicateClip, duplicateTrack as dupTrack, findClip, findPlugin, findSlot, moveTrack as mvTrack, pasteClip, removeTrack, splitClip } from '../core/ops'
 import { barBeats, faderToGain, floorTo, gainToFader, patternBeats } from '../core/time'
 import type { Clip, ID, PluginState } from '../core/types'
@@ -404,3 +405,69 @@ export function zoomBy(f: number) {
 
 /** File types offered when picking an audio file. */
 export const AUDIO_TYPES = 'audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.aif,.aiff'
+
+// ---------------------------------------------------------------- loops
+
+/**
+ * Put a loop from the library into the song at the playhead: on a track that
+ * already has its sound, on the selected track (keeping that track's sound),
+ * or on a new track.
+ */
+export function addLoopToSong(l: Loop, how: 'auto' | 'selected' | 'new' = 'auto'): boolean {
+  const sel = how === 'selected' ? ui.state.selTrack : null
+  if (how === 'selected') {
+    const t = store.track(sel)
+    if (!t || t.kind !== 'inst') {
+      ui.toast('Select an instrument track first')
+      return false
+    }
+    if ((t.inst?.type === 'drums') !== (l.kind === 'drums')) {
+      ui.toast(l.kind === 'drums' ? 'A drum loop needs a drum machine track' : 'This loop has notes: it needs an instrument that plays notes, not the drum machine')
+      return false
+    }
+  }
+  let r: AddedLoop | null = null
+  store.update((p) => {
+    r = addLoop(p, l, host.now(), sel, how === 'new')
+  })
+  const done = r as AddedLoop | null
+  if (!done) return false
+  ui.set({ selClip: done.clip, selTrack: done.track })
+  armOnly(done.track)
+  const bar = Math.floor(done.at / barBeats(store.project) + 1e-6) + 1
+  const where = done.newTrack ? `on a new track, ${store.track(done.track)?.name ?? ''}` : `on ${store.track(done.track)?.name ?? 'its track'}`
+  ui.toast(`${l.name} is at bar ${bar} ${where}.${done.tempo ? ` The tempo is now ${done.tempo} to suit it.` : ''}`, 3600)
+  return true
+}
+
+/** Put every loop of a set into the song, side by side from the same bar. */
+export function addLoopSet(set: string): boolean {
+  const loops = LOOPS.filter((l) => l.set === set)
+  if (!loops.length) return false
+  let first: AddedLoop | null = null
+  let tempo: number | null = null
+  store.update((p) => {
+    const at = host.now()
+    for (const l of loops) {
+      const r = addLoop(p, l, at)
+      if (r && !first) first = r
+      if (r?.tempo) tempo = r.tempo
+    }
+  })
+  const done = first as AddedLoop | null
+  if (!done) return false
+  ui.set({ selClip: done.clip, selTrack: done.track })
+  armOnly(done.track)
+  ui.toast(`${set}: ${loops.length} parts added, each on its own track.${tempo ? ` The tempo is now ${tempo}.` : ''} Press Space to hear them together.`, 4200)
+  return true
+}
+
+/** Set the key that loops are added in. A loop being heard starts again in the new key. */
+export function setSongKey(key: Partial<SongKey>) {
+  store.update((p) => {
+    p.key = { ...(p.key ?? KEY_DEFAULT), ...key }
+  })
+  const playing = host.auditioning()
+  const l = playing ? loopById(playing) : undefined
+  if (l) host.startLoop(l)
+}

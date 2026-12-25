@@ -72,7 +72,7 @@ export type ToEngine =
    */
   | { t: 'noteAt'; id: ID; note: number; vel: number; frame: number; time?: number }
   /** forget the notes still waiting for their moment on this track */
-  | { t: 'unschedule'; id: ID }
+  | { t: 'unschedule'; id: ID; off?: boolean }
   | { t: 'audio'; id: ID; ch: Float32Array[]; sr: number }
   | { t: 'rmAudio'; id: ID }
   | { t: 'launch'; id: ID; slot: number; now?: boolean }
@@ -331,7 +331,11 @@ export class Engine {
       }
       case 'unschedule': {
         const tr = this.tracks.get(m.id)
-        if (tr) tr.sched.length = 0
+        if (tr) {
+          tr.sched.length = 0
+          // notes whose end was still to come would hang without it
+          if (m.off) tr.inst?.dsp.allOff?.()
+        }
         break
       }
       case 'recOn': {

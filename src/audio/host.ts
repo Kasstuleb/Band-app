@@ -6,7 +6,8 @@
 import { Capture, writePlayed } from '../core/capture'
 import { follows, isStretched, playProject, playTrack, stretchesNeeded } from '../core/follow'
 import { pickTake, setTake, splitTakes } from '../core/takes'
-import { audioClip, midiClip } from '../core/factory'
+import { audioClip, instTrack, midiClip, note } from '../core/factory'
+import { KEY_DEFAULT, loopBeats, loopNotes, type Loop, type LoopNote } from '../core/loops'
 import { barBeats, beatsToSec, DRUM_NOTES, floorTo, secToBeats, STEP, stepBeat, uid } from '../core/time'
 import type { ID, Note, Project, Track } from '../core/types'
 import { encodeWav } from '../core/wav'
@@ -32,6 +33,9 @@ export interface RecAudio {
 export const PEAK_BUCKET = 512
 
 type AudioSessionNav = Navigator & { audioSession?: { type: string } }
+
+/** The engine track a loop from the library is heard on before it is used. It is not part of the song. */
+const AUDITION = '__audition'
 
 class Host {
   ctx: AudioContext | null = null
@@ -335,6 +339,7 @@ class Host {
   play() {
     if (!this.node) return
     this.stopPreview()
+    if (this.au && !this.au.inSong) this.loopInSong()
     this.post({ t: 'play', beat: this.beat })
     this.playing = true
     this.tickAt = performance.now()
@@ -343,6 +348,7 @@ class Host {
 
   stop() {
     if (!this.node) return
+    this.stopLoop()
     if (this.playing) {
       this.post({ t: 'stop' })
       this.beat = this.now()
@@ -358,6 +364,7 @@ class Host {
   toggle() {
     // Space stops whatever is sounding: a pattern looping by itself, or the song
     if (this.pv) this.stopPreview()
+    else if (this.au && !this.playing) this.stopLoop()
     else if (this.playing) this.stop()
     else this.play()
   }
@@ -377,6 +384,7 @@ class Host {
     if (!this.node || !this.ctx) return
     if (this.playing) this.stop()
     this.stopPreview()
+    this.stopLoop()
     this.pv = { trackId, pattern, step: 0, cycleAt: this.ctx.currentTime + 0.06, log: [] }
     this.pvTimer = window.setInterval(() => this.pvTick(), 25)
     this.pvTick()
@@ -426,6 +434,88 @@ class Host {
     }
   }
 
+  // ------------------------------------------------------------------ a loop from the library, heard before it is used
+
+  private au: { loop: string; notes: LoopNote[]; len: number; i: number; cycleAt: number; inSong: boolean } | null = null
+  private auTimer = 0
+
+  /**
+   * Play a loop from the library on its own sound, round and round, at the
+   * song's tempo and in its key. With the song running it plays along with the
+   * song, bar for bar; with the song stopped it plays by itself.
+   */
+  startLoop(l: Loop) {
+    if (!this.node || !this.ctx) return
+    this.stopPreview()
+    this.stopLoop()
+    const p = store.project
+    const t = instTrack(l.inst, l.preset, 'Loop', 0)
+    t.id = AUDITION
+    this.post(trackMsg(t))
+    const notes = loopNotes(l, p.key ?? KEY_DEFAULT)
+    const len = loopBeats(l)
+    this.au = { loop: l.id, notes, len, i: 0, cycleAt: this.ctx.currentTime + 0.08, inSong: this.playing }
+    if (this.playing) this.loopInSong()
+    else {
+      this.auTimer = window.setInterval(() => this.auTick(), 25)
+      this.auTick()
+    }
+    ui.set({ audition: l.id })
+  }
+
+  /** Hand the loop to the engine as a region that repeats from the start of the song, so it stays in step with it. */
+  private loopInSong() {
+    const au = this.au
+    if (!au) return
+    window.clearInterval(this.auTimer)
+    this.post({ t: 'unschedule', id: AUDITION, off: true })
+    au.inSong = true
+    const clip = midiClip(0, 1e7, au.notes.map((n) => note(n.start, n.len, n.pitch, n.vel)))
+    clip.loop = au.len
+    this.post({ t: 'clips', id: AUDITION, clips: [clip], patterns: [], swing: 0, slots: [] })
+  }
+
+  stopLoop() {
+    if (!this.au) return
+    window.clearInterval(this.auTimer)
+    this.au = null
+    this.post({ t: 'clips', id: AUDITION, clips: [], patterns: [], swing: 0, slots: [] })
+    this.post({ t: 'unschedule', id: AUDITION, off: true })
+    ui.set({ audition: null })
+  }
+
+  /** The id of the loop being heard, or null. */
+  auditioning(): string | null {
+    return this.au?.loop ?? null
+  }
+
+  private auTick() {
+    const au = this.au
+    const ctx = this.ctx
+    if (!au || !ctx || au.inSong) return
+    const spb = 60 / store.project.bpm
+    if (au.cycleAt + au.len * spb < ctx.currentTime - 0.3) {
+      au.cycleAt = ctx.currentTime + 0.06
+      au.i = 0
+    }
+    const horizon = ctx.currentTime + 0.16
+    for (let guard = 0; guard < 256; guard++) {
+      if (au.i >= au.notes.length) {
+        // nothing more this time round: wait for the next pass to come into reach
+        if (au.cycleAt + au.len * spb >= horizon) break
+        au.i = 0
+        au.cycleAt += au.len * spb
+        if (!au.notes.length) break
+      }
+      const n = au.notes[au.i]
+      const when = au.cycleAt + n.start * spb
+      if (when >= horizon) break
+      this.post({ t: 'noteAt', id: AUDITION, note: n.pitch, vel: n.vel, frame: 0, time: when })
+      this.post({ t: 'noteAt', id: AUDITION, note: n.pitch, vel: 0, frame: 0, time: when + Math.max(0.03, n.len * spb - 0.005) })
+      au.i++
+    }
+  }
+
   /** The step of a looping pattern that is sounding right now, or -1. */
   previewStep(trackId: ID, pattern: number): number {
     const pv = this.pv
@@ -469,6 +559,7 @@ class Host {
   async record() {
     if (!this.node) return
     this.stopPreview()
+    if (!this.recording) this.stopLoop()
     if (this.recording) {
       this.stop()
       return

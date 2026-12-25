@@ -1,0 +1,184 @@
+/**
+ * The drummer: writes drum parts so you do not have to. Pick a style, say how
+ * busy and how loud, and it fills four patterns (the groove, a variation, a
+ * fill, and the groove with a crash to land on) and the order to play them in.
+ *
+ * Each style is a grid of how much every hit matters: 9 is the backbone and is
+ * always played, lower numbers only come in as "Complexity" goes up. That is
+ * all a style is, so adding one is adding a few lines here.
+ */
+import { newPattern } from './factory'
+import { barBeats, STEP, uid } from './time'
+import type { Pattern, Project, Track } from './types'
+
+export interface DrummerSettings {
+  style: string
+  /** 0 = only the backbone, 1 = everything the style has */
+  complexity: number
+  /** 0 = brushed and quiet, 1 = hit hard */
+  loudness: number
+  /** 0 = none, up to 1 = a long fill every four bars */
+  fills: number
+  /** a different number gives a different take of the same settings */
+  seed: number
+}
+
+export const DRUMMER_DEFAULT: DrummerSettings = { style: 'rock', complexity: 0.45, loudness: 0.6, fills: 0.5, seed: 1 }
+
+// lanes of a pattern, by the letters used below
+const LANE: Record<string, number> = { k: 0, s: 1, c: 2, r: 3, h: 4, o: 5, l: 6, m: 7, t: 8, b: 9, y: 10, a: 11 }
+
+export interface DrummerStyle {
+  id: string
+  name: string
+  desc: string
+  /** tempo it feels best at */
+  bpm: number
+  swing: number
+  /** importance of each hit, per voice: k kick, s snare, c clap, r rim, h closed hat, o open hat, b cowbell, y cymbal, a shaker; g = quiet ghost notes on the snare */
+  g: Record<string, string>
+  /** played softly, the snare becomes a rim click */
+  softRim?: boolean
+}
+
+export const DRUMMER_STYLES: DrummerStyle[] = [
+  { id: 'rock', name: 'Rock', desc: 'Straight eighths, snare on two and four.', bpm: 120, swing: 0, g: { k: '9.....5.9.5....3', s: '....9.......9...', g: '.......3.3....2.', h: '9.9.9.9.9.9.9.9.', o: '..............4.' } },
+  { id: 'pop', name: 'Pop', desc: 'A tidy backbeat with claps.', bpm: 110, swing: 0, g: { k: '9.....7.5.7.....', s: '....9.......9...', c: '....6.......6...', h: '9.9.9.9.9.9.9.9.', o: '..............5.', a: '3.3.3.3.3.3.3.3.' } },
+  { id: 'halftime', name: 'Half-time', desc: 'Heavy and slow: the snare lands once a bar.', bpm: 140, swing: 0, g: { k: '9.....6...5..4..', s: '........9.......', g: '..............3.', h: '9.9.9.9.9.9.9.9.', o: '......5.........', y: '4...............' } },
+  { id: 'funk', name: 'Funk', desc: 'Sixteenths on the hat, a kick that dodges the beat, quiet ghost notes.', bpm: 100, swing: 0.15, g: { k: '9..6......8..5..', s: '....9.......9...', g: '..3....5.5....4.', h: '9797979797979797', o: '......5.......5.' } },
+  { id: 'boombap', name: 'Boom bap', desc: 'Swung hip-hop: fat kick, cracking snare.', bpm: 90, swing: 0.55, g: { k: '9......5..8..3..', s: '....9.......9...', g: '...............2', h: '9.9.9.9.9.9.9.9.', o: '......4.........' } },
+  { id: 'lofi', name: 'Lo-fi', desc: 'Dusty, lazy and soft.', bpm: 78, swing: 0.6, softRim: true, g: { k: '9......6..7.....', s: '....9.......9...', h: '9.9.9.9.9.9.9.9.', a: '.4.4.4.4.4.4.4.4', o: '..............3.' } },
+  { id: 'trap', name: 'Trap', desc: 'Slow snare on three, busy hats, long low kicks.', bpm: 140, swing: 0, g: { k: '9......6..7....4', s: '........9.......', c: '........9.......', h: '9797979797979797', o: '..............5.', r: '...3......3.....' } },
+  { id: 'house', name: 'House', desc: 'Four on the floor, clap on two and four, open hat between.', bpm: 124, swing: 0, g: { k: '9...9...9...9...', c: '....9.......9...', o: '..9...9...9...9.', h: '8..58..58..58..5', a: '4444444444444444', r: '.......3......3.' } },
+  { id: 'techno', name: 'Techno', desc: 'Relentless kick, ticking hats, rim shots off the beat.', bpm: 130, swing: 0, g: { k: '9...9...9...9...', o: '..9...9...9...9.', h: '7777777777777777', r: '...6..6...6..6..', c: '....6.......6...' } },
+  { id: 'garage', name: 'Two-step', desc: 'Skipping kick, swung hats, snare on two and four.', bpm: 132, swing: 0.5, g: { k: '9.........9..4..', s: '....9.......9...', h: '9.99.99.9.99.99.', o: '......5.........', r: '.......4......3.' } },
+  { id: 'dnb', name: 'Drum and bass', desc: 'Fast breakbeat: kick, snare, kick-kick, snare.', bpm: 172, swing: 0, g: { k: '9.4.......9...3.', s: '....9.......9...', g: '.......4.4....3.', h: '9.9.9.9.9.9.9.9.', o: '..............4.' } },
+  { id: 'disco', name: 'Disco', desc: 'Four on the floor with open hats on every off-beat.', bpm: 118, swing: 0, g: { k: '9...9...9...9...', s: '....9.......9...', c: '....5.......5...', o: '..9...9...9...9.', h: '9..69..69..69..6' } },
+  { id: 'motown', name: 'Soul stomp', desc: 'Snare on all four beats, tambourine-like shaker.', bpm: 126, swing: 0, g: { k: '9.....6.9.6.....', s: '9...9...9...9...', h: '9.9.9.9.9.9.9.9.', a: '6.6.6.6.6.6.6.6.' } },
+  { id: 'reggae', name: 'One drop', desc: 'Kick and rim together on three, nothing on one.', bpm: 76, swing: 0.4, softRim: true, g: { k: '3.......9.......', r: '........9.......', s: '..............2.', h: '9.9.9.9.9.9.9.9.', o: '..............4.' } },
+  { id: 'bossa', name: 'Bossa', desc: 'Gentle Latin: rim clicks, a soft two-note kick, shaker.', bpm: 130, swing: 0, softRim: true, g: { k: '9..9....9..9....', r: '9..9..9...9.9...', h: '9.9.9.9.9.9.9.9.', a: '5555555555555555' } },
+  { id: 'ballad', name: 'Ballad', desc: 'Slow and open, with room for a voice.', bpm: 70, swing: 0, softRim: true, g: { k: '9.........6.....', s: '........9.......', h: '9.9.9.9.9.9.9.9.', o: '..............3.', y: '3...............' } },
+]
+
+export const drummerStyle = (id: string) => DRUMMER_STYLES.find((s) => s.id === id) ?? DRUMMER_STYLES[0]
+
+/** A repeatable random number in 0..1 from a few integers. */
+function rnd(seed: number, a: number, b: number, c = 0): number {
+  let x = (Math.imul(seed | 0, 374761393) + Math.imul(a | 0, 668265263) + Math.imul(b | 0, 2246822519) + Math.imul(c | 0, 3266489917)) | 0
+  x = Math.imul(x ^ (x >>> 13), 1274126177)
+  x ^= x >>> 16
+  return (x >>> 0) / 4294967296
+}
+
+const clampVel = (v: number) => Math.max(1, Math.min(127, Math.round(v)))
+
+/**
+ * One bar of a style. `take` picks which of the hits that are on the edge of
+ * being played come in, so two takes differ a little, as two bars from a
+ * drummer do.
+ */
+export function drummerBar(style: DrummerStyle, s: DrummerSettings, steps: number, take: number): number[][] {
+  const lanes: number[][] = Array.from({ length: 12 }, () => new Array<number>(steps).fill(0))
+  const base = 52 + 72 * s.loudness
+  const rim = !!style.softRim && s.loudness < 0.35
+  for (const [key, row] of Object.entries(style.g)) {
+    const ghost = key === 'g'
+    let lane = LANE[ghost ? 's' : key]
+    if (lane === undefined) continue
+    if (lane === 1 && rim) lane = 3
+    for (let i = 0; i < steps; i++) {
+      const ch = row[i % 16]
+      if (ch === '.' || ch === undefined) continue
+      const need = (9 - Number(ch)) / 8 // 9 -> 0 (always) ... 1 -> 1 (only at full complexity)
+      // hits near the edge come and go from take to take
+      const edge = need > 0 ? (rnd(s.seed, take, lane, i) - 0.5) * 0.14 : 0
+      if (s.complexity + edge < need) continue
+      const beat = i % 4 === 0
+      const eighth = i % 4 === 2
+      let vel: number
+      if (ghost) vel = 30 + 24 * s.loudness
+      else if (lane === 4 || lane === 11) vel = base * (beat ? 0.86 : eighth ? 0.66 : 0.5) // hats and shaker lean on the beat
+      else if (lane === 5) vel = base * 0.8
+      else vel = base * (need === 0 ? 1 : 0.84)
+      vel += (rnd(s.seed + 7, take, lane, i) - 0.5) * 12 // no two hits quite alike
+      if (vel > lanes[lane][i]) lanes[lane][i] = clampVel(vel)
+    }
+  }
+  // an open hat chokes the closed one on the same step
+  for (let i = 0; i < steps; i++) if (lanes[5][i]) lanes[4][i] = 0
+  return lanes
+}
+
+/** Replace the end of a bar with a fill: a run round the snare and toms that grows towards the next bar. */
+export function drummerFill(lanes: number[][], s: DrummerSettings, steps: number): number[][] {
+  const out = lanes.map((l) => l.slice())
+  const len = Math.min(steps, s.fills > 0.7 ? 8 : s.complexity < 0.25 ? 2 : 4)
+  const from = steps - len
+  const base = 60 + 67 * s.loudness
+  for (let i = from; i < steps; i++) for (const lane of [1, 2, 3, 4, 5, 6, 7, 8, 11]) out[lane][i] = 0
+  for (let k = 0; k < len; k++) {
+    const i = from + k
+    const where = k / len // 0 at the start of the fill, towards 1 at its end
+    // busier fills play every step, plainer ones every other
+    const dense = s.complexity > 0.55 || rnd(s.seed, 99, k) < s.complexity
+    if (!dense && k % 2 === 1 && k !== len - 1) continue
+    // down the drums: snare, high tom, mid tom, low tom
+    const lane = len <= 2 ? 1 : where < 0.34 ? 1 : where < 0.56 ? 8 : where < 0.78 ? 7 : 6
+    out[lane][i] = clampVel(base * (0.7 + 0.3 * where) + (rnd(s.seed, 55, k) - 0.5) * 8)
+    if (i % 4 === 0) out[0][i] = clampVel(base * 0.9)
+  }
+  return out
+}
+
+/** The four patterns of a drummer part and the order they play in over eight bars. */
+export function drummerPart(s: DrummerSettings, steps = 16): { patterns: number[][][]; chain: number[]; swing: number } {
+  const style = drummerStyle(s.style)
+  const main = drummerBar(style, s, steps, 1)
+  const alt = drummerBar(style, { ...s, complexity: Math.min(1, s.complexity + 0.12) }, steps, 2)
+  // the variation leans into the next bar: a kick just before it
+  if (s.complexity > 0.4 && !alt[0][steps - 1] && !alt[0][steps - 2]) alt[0][steps - 1] = clampVel((52 + 72 * s.loudness) * 0.8)
+  const fill = s.fills > 0.05 ? drummerFill(alt, s, steps) : alt.map((l) => l.slice())
+  const land = main.map((l) => l.slice())
+  if (s.fills > 0.05 && s.loudness > 0.25) {
+    // after a fill the groove comes back with a crash
+    land[10][0] = clampVel(70 + 55 * s.loudness)
+    land[4][0] = 0
+  }
+  // with fills turned well up there is one every four bars, otherwise every eight
+  const chain = s.fills > 0.7 ? [3, 0, 1, 2, 3, 0, 1, 2] : [3, 0, 0, 1, 0, 0, 1, 2]
+  return { patterns: [main, alt, fill, land], chain, swing: style.swing }
+}
+
+/**
+ * Write a drummer part onto a drum track: patterns A to D, the swing, and a
+ * region that plays them. An existing beat region is given the new order; with
+ * none on the track, an eight-bar region is made at the start. Returns the id
+ * of the region that plays the part.
+ */
+export function applyDrummer(p: Project, t: Track, s: DrummerSettings, regionId?: string | null): string | null {
+  if (t.kind !== 'inst' || t.inst?.type !== 'drums') return null
+  const steps = Math.max(8, Math.min(32, Math.round(barBeats(p) / STEP)))
+  const part = drummerPart(s, steps)
+  const names = ['A', 'B', 'C', 'D']
+  for (let i = 0; i < 4; i++) {
+    let pat: Pattern | undefined = t.patterns[i]
+    if (!pat) {
+      pat = newPattern(names[i], steps)
+      t.patterns[i] = pat
+    }
+    pat.steps = steps
+    pat.lanes = part.patterns[i]
+  }
+  t.swing = part.swing
+  t.drummer = { ...s }
+  let clip = t.clips.find((c) => c.id === regionId && c.kind === 'pattern') ?? t.clips.find((c) => c.kind === 'pattern')
+  if (!clip) {
+    const bar = barBeats(p)
+    if (t.clips.some((c) => c.start < bar * 8 - 1e-6)) return null
+    const first = !p.tracks.some((x) => x.clips.length > 0)
+    clip = { id: uid(), kind: 'pattern', name: 'Drummer', start: 0, len: bar * 8, chain: part.chain }
+    t.clips.push(clip)
+    if (first) p.loop = { on: true, start: 0, end: bar * 8 }
+  } else if (clip.kind === 'pattern') clip.chain = part.chain
+  return clip.id
+}

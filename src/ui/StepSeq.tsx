@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { host } from '../audio/host'
 import { shortcuts } from '../audio/keyboard'
 import { newPattern } from '../core/factory'
@@ -10,6 +10,7 @@ import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
 import { addRegion, clipboard } from './actions'
 import { IconBtn, Knob, useFrame } from './controls'
+import { DrummerPanel } from './Drummer'
 import { key, openMenu, type CtxItem } from './ContextMenu'
 
 const LETTERS = 'ABCDEFGHIJKLMNOP'
@@ -49,6 +50,8 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
   const grid = useRef<HTMLDivElement>(null)
   const shown = useRef(-2)
   const looping = useUI((s) => s.preview) === track.id
+  /** the grid of steps, or the drummer that fills it for you */
+  const [mode, setMode] = useState<'grid' | 'drummer'>('grid')
   const drag = useRef<{ v: number; s: number; y0: number; base: number; wasOn: boolean; moved: boolean } | null>(null)
 
   const edit = (fn: (t: Track) => void, key?: string) =>
@@ -225,6 +228,14 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
           size={22}
           onClick={() => (looping ? host.stopPreview() : host.startPreview(track.id, idx))}
         />
+        <div className="seg" role="group" aria-label="Write the beat yourself, or let the drummer">
+          <button type="button" className={mode === 'grid' ? 'on' : ''} aria-pressed={mode === 'grid'} onClick={() => setMode('grid')} title="Switch each step on and off yourself">
+            Grid
+          </button>
+          <button type="button" className={mode === 'drummer' ? 'on' : ''} aria-pressed={mode === 'drummer'} onClick={() => setMode('drummer')} title="Pick a style and let the drummer write the beat">
+            Drummer
+          </button>
+        </div>
         <div className="seg" role="group" aria-label="Pattern">
           {track.patterns.map((p, i) => (
             <button type="button" key={p.id} className={i === idx ? 'on' : ''} aria-pressed={i === idx} onClick={() => ui.set({ pattern: i })} title={`Pattern ${LETTERS[i]}`}>
@@ -318,7 +329,8 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
           </button>
         )}
       </div>
-      <div className="seq-scroll">
+      {mode === 'drummer' ? <DrummerPanel track={track} clipKey={clipKey} /> : null}
+      <div className="seq-scroll" hidden={mode === 'drummer'}>
         <div className="seq-grid" ref={grid} style={{ '--steps': pat.steps } as CSSProperties}>
           <div className="seq-cursor" ref={cursor} />
           {DRUM_VOICES.map((name, v) => (

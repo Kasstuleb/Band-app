@@ -174,6 +174,7 @@ export function viewMenu(): CtxItem[] {
     { label: 'Sound', checked: panel === 'sound', onClick: show('sound') },
     { label: 'Effects', checked: panel === 'fx', onClick: show('fx') },
     { label: 'Keys', checked: panel === 'keys', onClick: show('keys') },
+    { label: 'Loops', checked: panel === 'loops', onClick: show('loops') },
     { label: 'Zoom in', icon: 'plus', sep: true, onClick: () => zoomBy(1.4) },
     { label: 'Zoom out', icon: 'minus', onClick: () => zoomBy(1 / 1.4) },
   ]

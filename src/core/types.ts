@@ -145,6 +145,8 @@ export interface Track {
   patterns: Pattern[]
   /** 0..1 swing for pattern clips */
   swing: number
+  /** the settings of the drummer, when it wrote this track's patterns */
+  drummer?: { style: string; complexity: number; loudness: number; fills: number; seed: number }
   /** linear gain, 1 = 0 dB */
   vol: number
   /** -1..1 */
@@ -178,6 +180,8 @@ export interface Project {
   scenes: number
   /** MIDI learn map: "cc74" -> "trackId|pluginId|paramId" (pluginId 'mix' for vol/pan) */
   midiMap: Record<string, string>
+  /** the key loops are added in: root 0 = C ... 11 = B; 'own' plays each loop in the scale it was written in */
+  key?: { root: number; scale: 'own' | 'major' | 'minor' }
   created: number
   modified: number
 }

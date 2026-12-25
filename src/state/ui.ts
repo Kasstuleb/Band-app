@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 export type View = 'arrange' | 'mixer' | 'launcher'
-export type Panel = 'editor' | 'sound' | 'fx' | 'keys' | null
+export type Panel = 'editor' | 'sound' | 'fx' | 'keys' | 'loops' | null
 
 export interface UIState {
   started: boolean
@@ -26,6 +26,8 @@ export interface UIState {
   /** the automation lane shown under a track: trackId -> lane id */
   /** id of the track whose drum pattern is looping by itself, if any */
   preview: string | null
+  /** id of the loop from the library that is being heard, if any */
+  audition: string | null
   /** audio files being stretched to the tempo right now */
   fitting: number
   /** while playing, knob and fader moves are written into automation lanes */
@@ -66,6 +68,7 @@ class UI {
     autoWrite: false,
     fitting: 0,
     preview: null,
+    audition: null,
     octave: 3,
     prompt: null,
     panelH: 340,

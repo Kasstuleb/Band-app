@@ -15,6 +15,7 @@ import { Icon, IconBtn } from './controls'
 import { Dialogs, Start } from './Dialogs'
 import { ExtraDialogs } from './Extras'
 import { Keys } from './Keys'
+import { Loops } from './Loops'
 import { Launcher } from './Launcher'
 import { importMidiFile } from './menu'
 import { MenuBar } from './MenuBar'
@@ -89,6 +90,7 @@ const TABS: { id: Exclude<Panel, null>; label: string; icon: string }[] = [
   { id: 'sound', label: 'Sound', icon: 'wave' },
   { id: 'fx', label: 'Effects', icon: 'mixer' },
   { id: 'keys', label: 'Keys', icon: 'keys' },
+  { id: 'loops', label: 'Loops', icon: 'loop' },
 ]
 
 function Bottom() {
@@ -115,6 +117,7 @@ function Bottom() {
     if (selTrack === 'master') body = <FxChain trackId="master" color="#f1ece4" name="the whole song" />
     else body = track ? <FxChain trackId={track.id} color={track.color} name={track.name} /> : <div className="empty">Select a track to add effects.</div>
   } else if (panel === 'keys') body = <Keys track={track} />
+  else if (panel === 'loops') body = <Loops />
 
   return (
     <section className={`bottom ${open ? '' : 'closed'}`} style={{ height: open ? height : undefined }} aria-label="Editors">

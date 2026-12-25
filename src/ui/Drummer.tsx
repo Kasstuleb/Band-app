@@ -1,0 +1,110 @@
+import { useRef, type CSSProperties } from 'react'
+import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_STYLES, drummerStyle, type DrummerSettings } from '../core/drummer'
+import type { Track } from '../core/types'
+import { P } from '../engine/plugin'
+import { store, useProject } from '../state/store'
+import { ui } from '../state/ui'
+import { Knob } from './controls'
+
+const FILLS = P('fills', 'Fills', 0, 1, 0.5, { unit: '%' })
+
+/**
+ * The drummer's controls: a style, a pad for how busy and how loud, and how
+ * often to fill. Every change rewrites the track's patterns A to D at once, so
+ * with the song or the pattern playing the change is heard as it is made.
+ */
+export function DrummerPanel({ track, clipKey }: { track: Track; clipKey: string | null }) {
+  const bpm = useProject((p) => p.bpm)
+  const pad = useRef<HTMLDivElement>(null)
+  const on = !!track.drummer
+  const s: DrummerSettings = track.drummer ?? DRUMMER_DEFAULT
+  const style = drummerStyle(s.style)
+
+  const write = (next: Partial<DrummerSettings>, key?: string) => {
+    let region: string | null = null
+    const hadRegion = track.clips.some((c) => c.kind === 'pattern')
+    store.update(
+      (p) => {
+        const t = p.tracks.find((x) => x.id === track.id)
+        if (t) region = applyDrummer(p, t, { ...(t.drummer ?? DRUMMER_DEFAULT), ...next }, clipKey)
+      },
+      { key },
+    )
+    if (region && !hadRegion) {
+      ui.set({ selClip: region })
+      ui.toast('The drummer’s part is on the timeline, bars 1 to 8. Press Space to hear it.', 4000)
+    }
+  }
+
+  const move = (e: React.PointerEvent) => {
+    const r = pad.current?.getBoundingClientRect()
+    if (!r) return
+    const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))
+    const y = Math.min(1, Math.max(0, 1 - (e.clientY - r.top) / r.height))
+    write({ complexity: Math.round(x * 100) / 100, loudness: Math.round(y * 100) / 100 }, 'drummer-pad')
+  }
+
+  return (
+    <div className="drummer" style={{ '--c': track.color } as CSSProperties}>
+      <div className="drummer-styles" role="group" aria-label="Drummer style">
+        {DRUMMER_STYLES.map((st) => (
+          <button type="button" key={st.id} className={on && st.id === s.style ? 'on' : ''} aria-pressed={on && st.id === s.style} onClick={() => write({ style: st.id })}>
+            <strong>{st.name}</strong>
+            <span>{st.desc}</span>
+          </button>
+        ))}
+      </div>
+      <div className="drummer-feel">
+        <div className="drummer-pad-wrap">
+          <span className="pad-label top">Loud</span>
+          <span className="pad-label bottom">Soft</span>
+          <span className="pad-label left">Simple</span>
+          <span className="pad-label right">Complex</span>
+          <div
+            className="drummer-pad"
+            ref={pad}
+            role="slider"
+            tabIndex={0}
+            aria-label="Drummer feel. Left to right: simple to complex. Bottom to top: soft to loud."
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(s.complexity * 100)}
+            aria-valuetext={`${Math.round(s.complexity * 100)}% complex, ${Math.round(s.loudness * 100)}% loud`}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId)
+              move(e)
+            }}
+            onPointerMove={(e) => {
+              if (e.buttons || e.pointerType === 'touch') move(e)
+            }}
+            onPointerUp={() => store.commit()}
+            onKeyDown={(e) => {
+              const d = e.shiftKey ? 0.1 : 0.05
+              const k = e.key
+              if (k !== 'ArrowLeft' && k !== 'ArrowRight' && k !== 'ArrowUp' && k !== 'ArrowDown') return
+              e.preventDefault()
+              e.stopPropagation()
+              const cx = Math.min(1, Math.max(0, s.complexity + (k === 'ArrowRight' ? d : k === 'ArrowLeft' ? -d : 0)))
+              const ly = Math.min(1, Math.max(0, s.loudness + (k === 'ArrowUp' ? d : k === 'ArrowDown' ? -d : 0)))
+              write({ complexity: Math.round(cx * 100) / 100, loudness: Math.round(ly * 100) / 100 }, 'drummer-pad')
+            }}
+          >
+            <span className="drummer-puck" style={{ left: `${s.complexity * 100}%`, top: `${(1 - s.loudness) * 100}%` }} />
+          </div>
+        </div>
+      </div>
+      <div className="drummer-more">
+        <Knob def={FILLS} value={s.fills} size={56} onChange={(v) => write({ fills: v }, 'drummer-fills')} onEnd={() => store.commit()} />
+        <button type="button" className="btn small" title="The same settings, played a little differently" onClick={() => write({ seed: s.seed + 1 })}>
+          Another take
+        </button>
+        {on && Math.abs(bpm - style.bpm) > 8 ? (
+          <button type="button" className="btn small" title={`${style.name} feels best around ${style.bpm} beats per minute`} onClick={() => store.update((p) => void (p.bpm = style.bpm))}>
+            Set tempo to {style.bpm}
+          </button>
+        ) : null}
+        <p className="hint">{on ? 'The drummer writes patterns A to D and the order they play in. Open the grid to change any hit by hand.' : 'Pick a style and the drummer writes this track’s beat. Patterns A to D are replaced; undo brings them back.'}</p>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest'
+import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_STYLES, drummerBar, drummerPart, drummerStyle, type DrummerSettings } from '../src/core/drummer'
+import { instTrack, midiClip, newProject } from '../src/core/factory'
+
+const hits = (lanes: number[][], lane?: number) => (lane === undefined ? lanes : [lanes[lane]]).reduce((a, l) => a + l.filter((v) => v > 0).length, 0)
+const at = (lanes: number[][], lane: number) => lanes[lane].map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0)
+const S = (over: Partial<DrummerSettings>): DrummerSettings => ({ ...DRUMMER_DEFAULT, ...over })
+
+describe('the drummer', () => {
+  it('every style is written properly: sixteen steps a row, digits and dots only', () => {
+    expect(DRUMMER_STYLES.length).toBeGreaterThanOrEqual(14)
+    expect(new Set(DRUMMER_STYLES.map((s) => s.id)).size).toBe(DRUMMER_STYLES.length)
+    for (const st of DRUMMER_STYLES) {
+      for (const [k, row] of Object.entries(st.g)) {
+        expect(row.length, `${st.id}.${k}`).toBe(16)
+        expect(/^[.1-9]+$/.test(row), `${st.id}.${k}`).toBe(true)
+        expect('kscrhoby ag'.includes(k) || 'lmt'.includes(k), `${st.id}.${k}`).toBe(true)
+      }
+      expect(st.bpm).toBeGreaterThan(50)
+    }
+  })
+
+  it('every style plays something at its simplest, and more as complexity goes up', () => {
+    for (const st of DRUMMER_STYLES) {
+      const simple = drummerBar(st, S({ style: st.id, complexity: 0 }), 16, 1)
+      const busy = drummerBar(st, S({ style: st.id, complexity: 1 }), 16, 1)
+      expect(hits(simple), st.id).toBeGreaterThanOrEqual(3)
+      expect(hits(busy), st.id).toBeGreaterThan(hits(simple))
+      // nothing is lost on the way up: every backbone hit is still there
+      for (let l = 0; l < 12; l++) for (let i = 0; i < 16; i++) if (simple[l][i] && l !== 4) expect(busy[l][i] > 0, `${st.id} lane ${l} step ${i}`).toBe(true)
+    }
+  })
+
+  it('knows its styles: rock has the snare on two and four, house a kick on every beat, one drop none on one', () => {
+    const rock = drummerBar(drummerStyle('rock'), S({ style: 'rock', complexity: 0 }), 16, 1)
+    expect(at(rock, 1)).toEqual([4, 12])
+    expect(at(rock, 0)).toEqual([0, 8])
+    expect(at(rock, 4)).toEqual([0, 2, 4, 6, 8, 10, 12, 14])
+    const house = drummerBar(drummerStyle('house'), S({ style: 'house', complexity: 0 }), 16, 1)
+    expect(at(house, 0)).toEqual([0, 4, 8, 12])
+    expect(at(house, 5)).toEqual([2, 6, 10, 14])
+    const drop = drummerBar(drummerStyle('reggae'), S({ style: 'reggae', complexity: 0.3 }), 16, 1)
+    expect(at(drop, 0)).toEqual([8])
+    const half = drummerBar(drummerStyle('halftime'), S({ style: 'halftime', complexity: 0 }), 16, 1)
+    expect(at(half, 1)).toEqual([8])
+  })
+
+  it('louder means harder hits, and played softly a ballad uses the rim instead of the snare', () => {
+    const st = drummerStyle('rock')
+    const soft = drummerBar(st, S({ loudness: 0.1 }), 16, 1)
+    const loud = drummerBar(st, S({ loudness: 1 }), 16, 1)
+    expect(loud[1][4]).toBeGreaterThan(soft[1][4] + 40)
+    expect(loud[0][0]).toBeLessThanOrEqual(127)
+    expect(soft[4][0]).toBeGreaterThan(0)
+    // hats lean on the beat
+    expect(loud[4][0]).toBeGreaterThan(loud[4][2])
+    const ballad = drummerStyle('ballad')
+    const quiet = drummerBar(ballad, S({ style: 'ballad', loudness: 0.2 }), 16, 1)
+    const strong = drummerBar(ballad, S({ style: 'ballad', loudness: 0.8 }), 16, 1)
+    expect([hits(quiet, 1), hits(quiet, 3)]).toEqual([0, 1])
+    expect([hits(strong, 1), hits(strong, 3)]).toEqual([1, 0])
+  })
+
+  it('the same settings give the same part; another take differs a little, not a lot', () => {
+    const a = drummerPart(S({ style: 'funk', complexity: 0.5 }))
+    const b = drummerPart(S({ style: 'funk', complexity: 0.5 }))
+    expect(a).toEqual(b)
+    const c = drummerPart(S({ style: 'funk', complexity: 0.5, seed: 2 }))
+    expect(c.patterns).not.toEqual(a.patterns)
+    // the backbone is the same in both takes
+    expect(at(c.patterns[0], 1).filter((i) => i === 4 || i === 12)).toEqual([4, 12])
+    expect(at(c.patterns[0], 0)[0]).toBe(0)
+  })
+
+  it('a fill clears the end of the bar for the snare and toms, and the bar after it lands on a crash', () => {
+    const part = drummerPart(S({ style: 'rock', complexity: 0.6, fills: 0.5 }))
+    const [main, , fill, land] = part.patterns
+    // last beat of the fill: no hats, a run on snare and toms
+    for (let i = 12; i < 16; i++) expect(fill[4][i] + fill[5][i], `hat at ${i}`).toBe(0)
+    expect(hits([fill[1].slice(12), fill[6].slice(12), fill[7].slice(12), fill[8].slice(12)])).toBeGreaterThanOrEqual(3)
+    expect(hits(fill, 6) + hits(fill, 7) + hits(fill, 8)).toBeGreaterThan(0)
+    // the first three beats of the fill bar are still the groove
+    expect(at(fill, 1).includes(4)).toBe(true)
+    expect(land[10][0]).toBeGreaterThan(0)
+    expect(main[10][0]).toBe(0)
+    expect(part.chain).toEqual([3, 0, 0, 1, 0, 0, 1, 2])
+    // turned up: a long fill every four bars
+    const many = drummerPart(S({ style: 'rock', complexity: 0.6, fills: 1 }))
+    expect(many.chain).toEqual([3, 0, 1, 2, 3, 0, 1, 2])
+    for (let i = 8; i < 16; i++) expect(many.patterns[2][4][i]).toBe(0)
+    // turned off: no fill and no crash
+    const none = drummerPart(S({ style: 'rock', fills: 0 }))
+    expect(none.patterns[3][10][0]).toBe(0)
+    expect(none.patterns[2]).toEqual(none.patterns[1])
+  })
+
+  it('writes patterns A to D, the swing and an eight-bar region onto a drum track, and loops a first part', () => {
+    const p = newProject()
+    const keys = instTrack('polysynth', 'Init Saw', 'Keys', 0)
+    const d = instTrack('drums', 'Club Punch Kit', 'Drums', 1)
+    p.tracks = [keys, d]
+    p.loop = { on: false, start: 0, end: 16 }
+    const id = applyDrummer(p, d, S({ style: 'boombap' }))
+    expect(id).not.toBeNull()
+    expect(d.patterns.length).toBe(4)
+    expect(d.patterns.every((x) => x.steps === 16 && x.lanes.length === 12)).toBe(true)
+    expect(d.swing).toBe(0.55)
+    expect(d.drummer?.style).toBe('boombap')
+    expect(d.clips.map((c) => [c.kind, c.start, c.len, c.kind === 'pattern' && c.chain.length])).toEqual([['pattern', 0, 32, 8]])
+    expect(p.loop).toEqual({ on: true, start: 0, end: 32 })
+    // changing the settings rewrites the patterns and keeps the one region
+    const before = JSON.stringify(d.patterns[0].lanes)
+    expect(applyDrummer(p, d, S({ style: 'house' }))).toBe(id)
+    expect(d.clips.length).toBe(1)
+    expect(JSON.stringify(d.patterns[0].lanes)).not.toBe(before)
+    expect(d.swing).toBe(0)
+    // it only writes on drum machines
+    expect(applyDrummer(p, keys, S({}))).toBeNull()
+    // and stays out of the way of notes drawn by hand at the start of the track
+    const d2 = instTrack('drums', 'Club Punch Kit', 'Drums 2', 2)
+    d2.clips = [midiClip(0, 4)]
+    expect(applyDrummer(p, d2, S({}))).toBeNull()
+    expect(d2.patterns[0].lanes[0][0]).toBeGreaterThan(0)
+  })
+
+  it('follows the time signature: twelve steps to a bar in three-four', () => {
+    const p = newProject()
+    p.sigNum = 3
+    const d = instTrack('drums', 'Club Punch Kit', 'Drums', 0)
+    p.tracks = [d]
+    applyDrummer(p, d, S({ style: 'pop' }))
+    expect(d.patterns[0].steps).toBe(12)
+    expect(d.patterns[0].lanes[0].length).toBe(12)
+    expect(d.clips[0].len).toBe(24)
+  })
+})
