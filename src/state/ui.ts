@@ -13,7 +13,7 @@ export interface UIState {
   zoom: number
   /** snap grid in beats (0 = off) */
   snap: number
-  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'help'
+  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help'
   toast: string
   playing: boolean
   recording: boolean
@@ -24,6 +24,8 @@ export interface UIState {
   midiInputs: string[]
   inputOn: boolean
   /** the automation lane shown under a track: trackId -> lane id */
+  /** id of the track whose drum pattern is looping by itself, if any */
+  preview: string | null
   /** audio files being stretched to the tempo right now */
   fitting: number
   /** while playing, knob and fader moves are written into automation lanes */
@@ -63,6 +65,7 @@ class UI {
     autoLane: {},
     autoWrite: false,
     fitting: 0,
+    preview: null,
     octave: 3,
     prompt: null,
     panelH: 340,

@@ -3,6 +3,7 @@
 import { BLOCK, Engine, type ToEngine } from './engine'
 
 declare const sampleRate: number
+declare const currentFrame: number
 declare function registerProcessor(name: string, ctor: unknown): void
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -17,7 +18,12 @@ class BandProcessor extends AudioWorkletProcessor {
   constructor() {
     super()
     this.engine = new Engine(sampleRate, (m, transfer) => this.port.postMessage(m, transfer ?? []))
-    this.port.onmessage = (e: MessageEvent) => this.engine.handle(e.data as ToEngine)
+    this.port.onmessage = (e: MessageEvent) => {
+      const m = e.data as ToEngine
+      // the host names a moment on the audio clock in seconds; the engine counts frames of the same clock
+      if (m.t === 'noteAt' && m.time !== undefined) m.frame = Math.round(m.time * sampleRate)
+      this.engine.handle(m)
+    }
   }
   process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const out = outputs[0]
@@ -29,6 +35,7 @@ class BandProcessor extends AudioWorkletProcessor {
     const iR = inp && inp[1] ? inp[1] : null
     const n = oL.length
     const t0 = Date.now()
+    this.engine.clock = currentFrame
     if (n <= BLOCK) {
       this.engine.process(oL, oR, iL, iR, n)
     } else {

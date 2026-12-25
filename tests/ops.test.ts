@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TEMPLATES, drawPattern, newPlugin, newTrack } from '../src/core/factory'
-import { duplicateClip, duplicateTrack, findClip, moveTrack, pasteClip, quantizeNotes, splitClip } from '../src/core/ops'
+import { changeInstrument, compatible, duplicateClip, duplicateTrack, findClip, moveTrack, pasteClip, quantizeNotes, splitClip } from '../src/core/ops'
 import { barBeats, faderToGain, formatPos, gainToFader, stepBeat } from '../src/core/time'
 import { encodeWav } from '../src/core/wav'
 import { instTrack, midiClip, newProject, note, patternClip } from './helpers'
@@ -182,5 +182,66 @@ describe('tracks: duplicate, move; regions: paste', () => {
     expect(pasteClip(p, src, 'nope', 8)).toBeNull()
     expect(pasteClip(p, src, a.id, -3)).not.toBeNull()
     expect(Math.min(...a.clips.map((x) => x.start))).toBe(0)
+  })
+})
+
+describe('changing a track\'s instrument', () => {
+  it('notes stay notes, effects and mix stay, and automation of the old instrument goes', () => {
+    const t = instTrack('polysynth', 'Init Saw', 'Lead', 0)
+    t.clips = [midiClip(0, 4, [{ id: 'n1', start: 0, len: 1, pitch: 60, vel: 100 }], 'Riff')]
+    t.fx = [newPlugin('tapedelay')]
+    t.vol = 0.5
+    const oldId = t.inst!.id
+    t.auto = [
+      { id: 'l1', target: 'mix:vol', on: true, points: [{ t: 0, v: 0.5 }] },
+      { id: 'l2', target: `${oldId}:cutoff`, on: true, points: [{ t: 0, v: 0.2 }] },
+      { id: 'l3', target: `${t.fx[0].id}:mix`, on: true, points: [{ t: 0, v: 0.9 }] },
+    ]
+    expect(changeInstrument(t, 'organ')).toBe(true)
+    expect(t.inst!.type).toBe('organ')
+    expect(t.inst!.id).not.toBe(oldId)
+    expect(t.clips[0].kind === 'midi' && t.clips[0].notes.map((n) => n.pitch)).toEqual([60])
+    expect(t.fx[0].type).toBe('tapedelay')
+    expect(t.vol).toBe(0.5)
+    expect(t.auto.map((l) => l.id)).toEqual(['l1', 'l3'])
+    expect(t.patterns.length).toBe(0)
+    // the same instrument again changes nothing
+    const id = t.inst!.id
+    expect(changeInstrument(t, 'organ')).toBe(false)
+    expect(t.inst!.id).toBe(id)
+  })
+
+  it('a drum machine that becomes a synth keeps its beat as notes, in the same places, swing included', () => {
+    const t = instTrack('drums', 'Club Punch Kit', 'Drums', 0)
+    t.swing = 0.5
+    t.patterns[0].lanes[0][0] = 100 // kick on 1
+    t.patterns[0].lanes[0][8] = 90 // kick on 3
+    t.patterns[0].lanes[4][1] = 70 // a swung hat
+    t.patterns[1].lanes[1][4] = 110 // pattern B: snare on 2
+    t.clips = [patternClip(4, 8, [0, 1], 'Beat')]
+    t.slots = [patternClip(0, 4, [1], 'Fill')]
+    const id = t.clips[0].id
+    expect(changeInstrument(t, 'fm')).toBe(true)
+    const c = t.clips[0]
+    expect([c.id, c.kind, c.start, c.len, c.name]).toEqual([id, 'midi', 4, 8, 'Beat'])
+    expect(c.kind === 'midi' && c.notes.map((n) => [n.start, n.pitch, n.vel])).toEqual([
+      [0, 36, 100],
+      [0.25 + 0.5 * 0.125, 42, 70],
+      [2, 36, 90],
+      [5, 38, 110],
+    ])
+    expect(t.slots[0]!.kind === 'midi' && t.slots[0]!.notes.map((n) => [n.start, n.pitch])).toEqual([[1, 38]])
+    expect(t.patterns).toEqual([])
+    expect(compatible(patternClip(0, 4), t)).toBe(false)
+  })
+
+  it('a synth that becomes a drum machine gets patterns to fill and keeps its notes', () => {
+    const t = instTrack('polysynth', 'Init Saw', 'Lead', 0)
+    t.clips = [midiClip(0, 4, [{ id: 'n1', start: 0, len: 1, pitch: 36, vel: 100 }])]
+    expect(changeInstrument(t, 'drums')).toBe(true)
+    expect(t.patterns.length).toBe(4)
+    expect(t.clips[0].kind).toBe('midi')
+    // audio tracks and buses have no instrument to change
+    expect(changeInstrument(newTrack('audio', 'Voice', 1), 'organ')).toBe(false)
   })
 })

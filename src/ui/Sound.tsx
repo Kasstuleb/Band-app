@@ -212,6 +212,11 @@ export function SoundPanel({ track }: { track: Track }) {
           <strong className="plugin-name">{def.name}</strong>
           <span className="hint ellipsis">{plugin.preset}</span>
           <span className="grow" />
+          {track.kind === 'inst' ? (
+            <button type="button" className="btn small" title="Give this track another instrument and keep its music" onClick={() => ui.set({ dialog: 'instrument' })}>
+              Change instrument
+            </button>
+          ) : null}
           <ModeToggle trackId={track.id} plugin={plugin} />
         </div>
         <div className="sound-scroll">

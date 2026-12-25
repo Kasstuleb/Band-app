@@ -1,3 +1,4 @@
+import { midiHelp } from '../audio/midi'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { host } from '../audio/host'
 import { zonesOf } from '../core/sampler'
@@ -20,6 +21,11 @@ export function Keys({ track }: { track: Track | undefined }) {
   const pads = kitPads ?? DRUM_VOICES.map((label, i) => ({ note: DRUM_NOTES[i], label }))
   return (
     <div className="keys-panel" style={{ '--c': track.color } as CSSProperties}>
+      {midiHelp() ? (
+        <p className="midi-note" role="note">
+          {midiHelp()}
+        </p>
+      ) : null}
       <div className="toolbar">
         <strong className="plugin-name">{track.name}</strong>
         <span className="hint">{drums ? 'Tap the pads. Higher on a pad is softer.' : 'Slide between keys to glide. Lower on a key is louder.'}</span>

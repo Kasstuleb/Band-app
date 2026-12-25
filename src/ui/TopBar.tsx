@@ -1,24 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { host } from '../audio/host'
 import { formatPos } from '../core/time'
-import { claudeRuntime } from '../state/claude'
-import { pickFile } from '../state/files'
-import { exportProject, flushSave, importProject, openProject } from '../state/projects'
-import { saveItem } from '../state/library'
 import { store, useHistory, useProject } from '../state/store'
-import { askText, ui, useUI, type View } from '../state/ui'
+import { ui, useUI, type View } from '../state/ui'
 import { Icon, IconBtn, Seg, useFrame } from './controls'
 import { toggleAutoWrite } from './autowrite'
-import { EXTRA_MENU, LAUNCHER } from './menu'
+import { key, MAC, openMenu, type CtxItem } from './ContextMenu'
+import { LAUNCHER, MENUS } from './menu'
 
-export interface MenuItem {
-  label: string
-  icon?: string
-  onClick: () => void
-  sep?: boolean
-}
-
-export function Menu({ button, items, label }: { button: ReactNode; items: MenuItem[]; label: string }) {
+/** A button that opens a list of actions under itself (the song menu, where there is no menu bar). */
+export function Menu({ button, items, label }: { button: ReactNode; items: () => CtxItem[]; label: string }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ top: 0, left: 0 })
@@ -44,15 +35,16 @@ export function Menu({ button, items, label }: { button: ReactNode; items: MenuI
       </button>
       {open ? (
         <div className="menu-list" role="menu" style={pos}>
-          {items.map((it) => (
+          {items().map((it) => (
             <button
               type="button"
               role="menuitem"
               key={it.label}
               className={it.sep ? 'sep' : ''}
+              disabled={it.disabled}
               onClick={() => {
                 setOpen(false)
-                it.onClick()
+                it.onClick?.()
               }}
             >
               {it.icon ? <Icon n={it.icon} size={18} /> : <span className="icon-gap" />}
@@ -148,6 +140,13 @@ function Signature() {
   )
 }
 
+/** Where there is no menu bar (a touch screen), the menu button leads to each of its menus. */
+function allMenus(): CtxItem[] {
+  const r = document.querySelector('.topbar .menu-btn')?.getBoundingClientRect()
+  const at = { clientX: r ? r.left : 8, clientY: r ? r.bottom + 6 : 60 }
+  return MENUS.map((m) => ({ label: m.label, icon: m.id === 'file' ? 'folder' : m.id === 'edit' ? 'pencil' : m.id === 'track' ? 'mixer' : m.id === 'region' ? 'grid' : m.id === 'transport' ? 'play' : m.id === 'view' ? 'wave' : 'help', onClick: () => openMenu(at, m.items(), m.label) }))
+}
+
 export function TopBar() {
   const playing = useUI((s) => s.playing)
   const recording = useUI((s) => s.recording)
@@ -159,52 +158,6 @@ export function TopBar() {
   const name = useProject((p) => p.name)
   const hist = useHistory()
 
-  const items: MenuItem[] = [
-    { label: 'New song…', icon: 'plus', onClick: () => ui.set({ dialog: 'new' }) },
-    { label: 'Open song…', icon: 'folder', onClick: () => ui.set({ dialog: 'open' }) },
-    {
-      label: 'Save a copy as file',
-      icon: 'export',
-      sep: true,
-      onClick: async () => {
-        await flushSave()
-        if ((await exportProject(store.project)) && !claudeRuntime()) ui.toast('Song file saved to your downloads')
-      },
-    },
-    {
-      label: 'Open a song file…',
-      icon: 'import',
-      onClick: async () => {
-        const [f] = await pickFile('.band,.zip,application/octet-stream')
-        if (!f) return
-        try {
-          openProject(await importProject(f))
-          ui.toast('Song imported')
-        } catch (err) {
-          ui.toast(err instanceof Error ? err.message : 'Could not open that file')
-        }
-      },
-    },
-    {
-      label: 'Save as template…',
-      icon: 'save',
-      onClick: async () => {
-        const n = await askText('Name this template', store.project.name)
-        if (!n) return
-        const p = JSON.parse(JSON.stringify(store.project)) as typeof store.project
-        for (const t of p.tracks) {
-          t.clips = t.clips.filter((c) => c.kind !== 'audio')
-          t.slots = t.slots.map((c) => (c && c.kind === 'audio' ? null : c))
-        }
-        await saveItem({ kind: 'template', name: n, project: p })
-        ui.toast(`Template “${n}” saved`)
-      },
-    },
-    ...EXTRA_MENU,
-    { label: 'Settings', icon: 'gear', sep: true, onClick: () => ui.set({ dialog: 'settings' }) },
-    { label: 'Keys and shortcuts', icon: 'help', onClick: () => ui.set({ dialog: 'help' }) },
-  ]
-
   // the window (or the tab) is named after the song, as a desktop app would be
   useEffect(() => {
     document.title = name.trim() ? `${name.trim()} - Band` : 'Band'
@@ -213,17 +166,17 @@ export function TopBar() {
 
   return (
     <header className="topbar">
-      <Menu label="Song menu" items={items} button={<Icon n="menu" />} />
+      <Menu label="Menu" items={allMenus} button={<Icon n="menu" />} />
       <input className="song-name" aria-label="Song name" value={name} onChange={(e) => store.update((p) => void (p.name = e.target.value), { key: 'name' })} />
-      <IconBtn icon="undo" label="Undo" disabled={!hist.undo} onClick={() => store.undo()} />
-      <IconBtn icon="redo" label="Redo" disabled={!hist.redo} onClick={() => store.redo()} />
+      <IconBtn icon="undo" label="Undo" keys={key('Z')} disabled={!hist.undo} onClick={() => store.undo()} />
+      <IconBtn icon="redo" label="Redo" keys={MAC ? '⇧⌘Z' : 'Ctrl+Y'} disabled={!hist.redo} onClick={() => store.redo()} />
 
       <div className="transport">
-        <IconBtn icon="start" label="Back to start" onClick={() => host.seek(store.project.loop.on ? store.project.loop.start : 0)} />
-        <IconBtn icon={playing ? 'stop' : 'play'} label={playing ? 'Stop' : 'Play'} className={`play ${playing ? 'on' : ''}`} size={24} onClick={() => host.toggle()} />
-        <IconBtn icon="rec" label={recording ? 'Stop recording' : 'Record'} className={`rec ${recording ? 'on' : ''}`} size={24} onClick={() => void host.record()} />
-        <IconBtn icon="loop" label="Loop" on={loopOn} onClick={() => store.update((p) => void (p.loop.on = !p.loop.on), { undo: false })} />
-        <IconBtn icon="metro" label="Metronome" on={metro} onClick={() => store.update((p) => void (p.metro = !p.metro), { undo: false })} />
+        <IconBtn icon="start" label="Back to start" keys={MAC ? '↩' : 'Enter'} onClick={() => host.seek(store.project.loop.on ? store.project.loop.start : 0)} />
+        <IconBtn icon={playing ? 'stop' : 'play'} label={playing ? 'Stop' : 'Play'} keys="Space" className={`play ${playing ? 'on' : ''}`} size={24} onClick={() => (playing ? host.stop() : host.play())} />
+        <IconBtn icon="rec" label={recording ? 'Stop recording' : 'Record'} keys="R" className={`rec ${recording ? 'on' : ''}`} size={24} onClick={() => void host.record()} />
+        <IconBtn icon="loop" label="Loop the shaded bars" on={loopOn} onClick={() => store.update((p) => void (p.loop.on = !p.loop.on), { undo: false })} />
+        <IconBtn icon="metro" label="Metronome" keys="M" on={metro} onClick={() => store.update((p) => void (p.metro = !p.metro), { undo: false })} />
         <button type="button" className={`btn count ${countIn ? 'on' : ''}`} aria-pressed={countIn} title="Count in one bar before recording" onClick={() => store.update((p) => void (p.countIn = !p.countIn), { undo: false })}>
           1-2-3
         </button>

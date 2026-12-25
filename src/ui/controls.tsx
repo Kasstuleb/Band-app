@@ -82,7 +82,7 @@ export function Icon({ n, size = 20 }: { n: string; size?: number }) {
 }
 
 /** Button with an icon and an accessible name. */
-export function IconBtn(props: { icon: string; label: string; onClick?: (e: React.MouseEvent) => void; on?: boolean; className?: string; disabled?: boolean; size?: number; text?: boolean; style?: CSSProperties }) {
+export function IconBtn(props: { icon: string; label: string; onClick?: (e: React.MouseEvent) => void; on?: boolean; className?: string; disabled?: boolean; size?: number; text?: boolean; style?: CSSProperties; /** the key that does the same, shown in the hover label */ keys?: string }) {
   return (
     <button
       type="button"
@@ -91,6 +91,7 @@ export function IconBtn(props: { icon: string; label: string; onClick?: (e: Reac
       aria-label={props.label}
       aria-pressed={props.on}
       title={props.label}
+      data-keys={props.keys}
       disabled={props.disabled}
       style={props.style}
     >
@@ -222,7 +223,7 @@ export function Knob({ def, value, onChange, onEnd, label, size = 46, color, onM
           set(n - Math.sign(e.deltaY) * (def.opts || def.int ? 1 / (def.max - def.min) : 0.02))
         }}
       >
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
           <path d={arc(c, c, r, A0, A1)} className="knob-track" />
           <path d={arc(c, c, r, bipolar ? zang : A0, ang)} className="knob-value" />
           <circle cx={c} cy={c} r={r - 5} className="knob-cap" />

@@ -10,6 +10,7 @@ import { store } from '../state/store'
 import { ui } from '../state/ui'
 import {
   addRegion,
+  AUDIO_TYPES,
   confirmDeleteTrack,
   copiedClip,
   copySelectedClip,
@@ -31,7 +32,6 @@ import { toggleAutomation } from './Automation'
 import { toggleAutoWrite } from './autowrite'
 import { key, type CtxItem } from './ContextMenu'
 
-const AUDIO_TYPES = 'audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.aif,.aiff'
 
 /** A region on the timeline. */
 export function clipMenu(clipId: ID, trackId: ID): CtxItem[] {
@@ -134,6 +134,7 @@ export function trackMenu(trackId: ID): CtxItem[] {
   const canDown = i < p.tracks.length - 1 && (p.tracks[i + 1].kind === 'bus') === (t.kind === 'bus')
   return [
     { label: 'Rename…', onClick: () => void renameTrack(trackId) },
+    { label: 'Change instrument…', icon: 'keys', disabled: t.kind !== 'inst', onClick: () => ui.set({ dialog: 'instrument' }) },
     { label: 'Duplicate track', icon: 'copy', onClick: () => duplicateTrack(trackId) },
     { label: 'Move up', icon: 'up', disabled: !canUp, onClick: () => moveTrack(trackId, -1) },
     { label: 'Move down', icon: 'down', disabled: !canDown, onClick: () => moveTrack(trackId, 1) },
@@ -152,7 +153,25 @@ export function trackMenu(trackId: ID): CtxItem[] {
     { label: 'Record moves while the song plays', checked: ui.state.autoWrite, onClick: () => toggleAutoWrite() },
     { label: 'Sound', icon: 'wave', sep: true, disabled: t.kind === 'bus', onClick: () => ui.set({ panel: 'sound' }) },
     { label: 'Effects', icon: 'mixer', onClick: () => ui.set({ panel: 'fx' }) },
-    { label: 'Delete track', icon: 'trash', danger: true, sep: true, onClick: () => void confirmDeleteTrack(trackId) },
+    { label: 'New track…', icon: 'plus', sep: true, onClick: () => ui.set({ dialog: 'addTrack' }) },
+    { label: 'Delete track', icon: 'trash', danger: true, onClick: () => void confirmDeleteTrack(trackId) },
+  ]
+}
+
+/** The empty space under the tracks, or beside the mixer strips. */
+export function tracksMenu(): CtxItem[] {
+  const c = copiedClip()
+  const sel = store.track(ui.state.selTrack)
+  return [
+    { label: 'New track…', icon: 'plus', onClick: () => ui.set({ dialog: 'addTrack' }) },
+    {
+      label: 'Add an audio file…',
+      icon: 'import',
+      onClick: async () => {
+        for (const f of await pickFile(AUDIO_TYPES, true)) await importAudioFile(f, f.name)
+      },
+    },
+    { label: 'Paste', hint: key('V'), sep: true, disabled: !c || !sel || !compatible(c, sel), onClick: () => void pasteCopiedClip() },
   ]
 }
 

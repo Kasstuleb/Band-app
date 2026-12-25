@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { host } from '../audio/host'
-import { initMidi, midiSupported, targetName } from '../audio/midi'
+import { initMidi, midiHelp, midiSupported, targetName } from '../audio/midi'
 import { COLORS, migrate, newPlugin, TEMPLATES } from '../core/factory'
 import { uid } from '../core/time'
 import type { Project } from '../core/types'
@@ -13,7 +13,7 @@ import { deleteItem, exportItem, importItems, useLibrary } from '../state/librar
 import { deleteProject, importProject, lastProjectId, listProjects, loadProject, openProject, type ProjectMeta } from '../state/projects'
 import { store, useProject } from '../state/store'
 import { answerPrompt, askConfirm, ui, useUI } from '../state/ui'
-import { addInstrumentTrack, addPlainTrack } from './actions'
+import { addInstrumentTrack, addPlainTrack, changeTrackInstrument } from './actions'
 import { Icon, IconBtn } from './controls'
 
 export function Dialog({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
@@ -249,7 +249,7 @@ function Settings() {
         <dt>Audio load</dt>
         <dd>{ctx ? `${Math.round(load * 100)}% of what this device can play in real time` : 'Not started'}</dd>
         <dt>MIDI keyboards</dt>
-        <dd>{midiSupported() ? (midi.length ? midi.join(', ') : 'None connected. Plug one in and it will appear here.') : 'MIDI keyboards cannot be used here. The on-screen keys and your computer keyboard work everywhere.'}</dd>
+        <dd>{midiSupported() ? (midi.length ? midi.join(', ') : 'None connected. Plug one in and it will appear here.') : midiHelp()}</dd>
         <dt>Controller links</dt>
         <dd>
           {Object.keys(links).length ? (
@@ -374,6 +374,14 @@ function Help() {
         <dd>In the Clips view, tap a clip to start it on the next bar and a scene number to start a whole row. Press Record there and what you launch is written to the timeline, ready to edit and export.</dd>
         <dt>Automation</dt>
         <dd>Tap the lane to add a point, drag a point to move it, double-tap a point to remove it. Or switch on “Record moves”, press play and move a knob or a fader: the move is written for you.</dd>
+        <dt>Drum grid</dt>
+        <dd>Tap a step to switch it on and hear it. The green play button at its left loops the pattern by itself while you build it. Your first beat on a track is put on the timeline for you.</dd>
+        <dt>Menus</dt>
+        <dd>With a mouse: the menu bar along the top, and a right-click on almost anything. On a touch screen: the menu button, and press and hold. Rest the mouse on a button to see its name and its key.</dd>
+        <dt>Another instrument</dt>
+        <dd>Track ▸ Change instrument, or the button in Sound. The track keeps its music.</dd>
+        <dt>MIDI keyboards</dt>
+        <dd>They work in Chrome and Edge on a computer. Safari, on a Mac, iPad or iPhone, cannot see them: there, play the keys on screen or your computer keyboard.</dd>
         <dt>Takes</dt>
         <dd>Record audio with the loop on and every pass is kept as a take. Pick the one to keep in the region’s menu or in the editor.</dd>
         <dt>Tempo</dt>
@@ -383,6 +391,40 @@ function Help() {
         <dt>Knobs</dt>
         <dd>Drag up or down. Hold Shift for fine steps. Double-click to reset. Right-click (or press and hold) to automate it or link a MIDI controller.</dd>
       </dl>
+    </Dialog>
+  )
+}
+
+/** Pick another instrument for the selected track. */
+function ChangeInstrument() {
+  const id = useUI((s) => s.selTrack)
+  const track = useProject((p) => p.tracks.find((t) => t.id === id) ?? null)
+  if (!track || track.kind !== 'inst') {
+    return (
+      <Dialog title="Change instrument">
+        <p className="hint">Select an instrument track first.</p>
+      </Dialog>
+    )
+  }
+  const cur = track.inst?.type
+  return (
+    <Dialog title={`Instrument for ${track.name}`}>
+      <p className="hint">The track keeps its regions, effects and mix. {cur === 'drums' ? 'Its beats become ordinary notes.' : ''}</p>
+      <div className="tiles">
+        {instruments().map((d, i) => (
+          <button
+            type="button"
+            key={d.id}
+            className={`tile ${d.id === cur ? 'current' : ''}`}
+            aria-pressed={d.id === cur}
+            style={{ '--c': COLORS[i % COLORS.length] } as CSSProperties}
+            onClick={() => (d.id === cur ? ui.set({ dialog: null }) : changeTrackInstrument(track.id, d.id))}
+          >
+            <strong>{d.name}</strong>
+            <span>{d.id === cur ? 'Playing now. ' : ''}{d.desc}</span>
+          </button>
+        ))}
+      </div>
     </Dialog>
   )
 }
@@ -492,6 +534,7 @@ export function Dialogs({ extra }: { extra?: ReactNode }) {
         </Dialog>
       ) : null}
       {dialog === 'addTrack' ? <AddTrack /> : null}
+      {dialog === 'instrument' ? <ChangeInstrument /> : null}
       {dialog === 'settings' ? <Settings /> : null}
       {dialog === 'help' ? <Help /> : null}
       {extra}

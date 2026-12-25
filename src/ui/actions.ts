@@ -1,7 +1,7 @@
 /** Edits shared by several components. */
 import { host } from '../audio/host'
 import { audioClip as audioClipOf, instTrack, midiClip, newTrack, patternClip } from '../core/factory'
-import { anyClip, cloneClip, compatible, deleteClip, duplicateClip, duplicateTrack as dupTrack, findClip, findPlugin, findSlot, moveTrack as mvTrack, pasteClip, removeTrack, splitClip } from '../core/ops'
+import { anyClip, changeInstrument, cloneClip, compatible, deleteClip, duplicateClip, duplicateTrack as dupTrack, findClip, findPlugin, findSlot, moveTrack as mvTrack, pasteClip, removeTrack, splitClip } from '../core/ops'
 import { barBeats, faderToGain, floorTo, gainToFader, patternBeats } from '../core/time'
 import type { Clip, ID, PluginState } from '../core/types'
 import { defaults, toNorm } from '../engine/plugin'
@@ -279,7 +279,7 @@ export async function fillSlot(trackId: ID, index: number, pick: () => Promise<F
 let copied: Clip | null = null
 export const copiedClip = () => copied
 /** What the last copy was, so paste knows what to paste: a region, or notes in the piano roll. */
-export const clipboard: { kind: 'clip' | 'notes' | null } = { kind: null }
+export const clipboard: { kind: 'clip' | 'notes' | 'pattern' | null } = { kind: null }
 
 export function copySelectedClip(): boolean {
   const f = anyClip(store.project, ui.state.selClip)
@@ -378,3 +378,29 @@ export function pasteIntoSlot(trackId: ID, index: number): boolean {
   ui.set({ selTrack: trackId, selClip: `slot:${trackId}:${index}` })
   return true
 }
+
+/** Give a track another instrument, keeping its music, and let it be heard. */
+export function changeTrackInstrument(trackId: ID, type: string) {
+  const def = getPlugin(type)
+  const t = store.track(trackId)
+  if (!def || !t || t.kind !== 'inst') return
+  const wasDrums = t.inst?.type === 'drums'
+  let changed = false
+  store.update((p) => {
+    const x = p.tracks.find((y) => y.id === trackId)
+    if (x) changed = changeInstrument(x, type)
+  })
+  ui.set({ dialog: null })
+  if (!changed) return
+  ui.set({ selTrack: trackId, panel: type === 'drums' && !store.track(trackId)?.clips.length ? 'editor' : 'sound' })
+  ui.toast(wasDrums && type !== 'drums' ? `${t.name} now plays ${def.name}. Its beats were kept as notes.` : `${t.name} now plays ${def.name}. Its regions were kept.`, 3500)
+  window.setTimeout(() => host.audition(trackId, type === 'drums' ? 'drums' : 'chord'), 80)
+}
+
+/** Zoom the timeline in or out by a factor. */
+export function zoomBy(f: number) {
+  ui.set({ zoom: Math.min(160, Math.max(6, ui.state.zoom * f)) })
+}
+
+/** File types offered when picking an audio file. */
+export const AUDIO_TYPES = 'audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.aif,.aiff'

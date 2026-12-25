@@ -197,13 +197,13 @@ def run(page, ctx, browser, BASE, SHOTS, check, band, errors):
 
     # --- export / import as one file
     with page.expect_download() as dl:
-        page.get_by_role('button', name='Song menu').click()
+        song_menu(page)
         page.get_by_role('menuitem', name='Save a copy as file').click()
     path = dl.value.path()
     import os
     check('project exports as one file', os.path.getsize(path) > 1000, f'{dl.value.suggested_filename}, {os.path.getsize(path)} bytes')
     with page.expect_file_chooser() as fc:
-        page.get_by_role('button', name='Song menu').click()
+        song_menu(page)
         page.get_by_role('menuitem', name='Open a song file').click()
     fc.value.set_files(path)
     page.wait_for_function('document.querySelector(".toast") && document.querySelector(".toast").textContent.includes("imported")', timeout=8000)
@@ -227,6 +227,7 @@ def run(page, ctx, browser, BASE, SHOTS, check, band, errors):
     phase2(page, SHOTS, check, band)
     phase3(page, SHOTS, check, band)
     menus(browser, BASE, SHOTS, check, band)
+    basics(browser, BASE, SHOTS, check, band)
     extras(browser, BASE, SHOTS, check, band)
     touch(browser, BASE, SHOTS, check, band)
     sixteen(browser, BASE, check, band)
@@ -347,7 +348,7 @@ def phase2(page, SHOTS, check, band):
     check('the bus receives the send (reverb sounds)', pk > 0.003, f'peak={pk:.4f}')
 
     # --- export: mixdown
-    page.get_by_role('button', name='Song menu').click()
+    song_menu(page)
     page.get_by_role('menuitem', name='Export audio').click()
     with page.expect_download(timeout=120000) as dl:
         page.get_by_role('button', name='Export WAV').click()
@@ -362,7 +363,7 @@ def phase2(page, SHOTS, check, band):
     want = band(page, '(() => { const p = store.project; let e = 0; for (const t of p.tracks) for (const c of t.clips) e = Math.max(e, c.start + (c.kind === "audio" ? c.len * p.bpm / 60 : c.len)); return e * 60 / p.bpm })()')
     check('mixdown exports a stereo WAV of the whole song with a tail', w.getnchannels() == 2 and w.getsampwidth() == 3 and want <= secs <= want + 8.5 and 0.05 < mx / full <= 1.0, f'{dl.value.suggested_filename}: {secs:.1f}s (song {want:.1f}s), {w.getframerate()} Hz, peak {mx / full:.2f}')
     # --- export: stems
-    page.get_by_role('button', name='Song menu').click()
+    song_menu(page)
     page.get_by_role('menuitem', name='Export audio').click()
     page.get_by_role('button', name='Each track').click()
     with page.expect_download(timeout=240000) as dl:
@@ -591,7 +592,7 @@ def phase3(page, SHOTS, check, band):
 
     # --- MIDI files
     with page.expect_download() as dl:
-        page.get_by_role('button', name='Song menu').click()
+        song_menu(page)
         page.get_by_role('menuitem', name='Export MIDI file').click()
     mid = SHOTS / 'song.mid'
     dl.value.save_as(str(mid))
@@ -600,7 +601,7 @@ def phase3(page, SHOTS, check, band):
     check('MIDI export: a type-1 file with a tempo track and one track per instrument that has notes', raw[:4] == b'MThd' and raw[8:10] == bytes([0, 1]) and ntrk == 2, f'{len(raw)} bytes, {ntrk} tracks')
     n0 = band(page, 'store.project.tracks.length')
     with page.expect_file_chooser() as fc:
-        page.get_by_role('button', name='Song menu').click()
+        song_menu(page)
         page.get_by_role('menuitem', name='Import MIDI file…').click()
     fc.value.set_files(str(mid))
     page.wait_for_function(f'window.__band.store.project.tracks.length > {n0}', timeout=8000)
@@ -951,6 +952,18 @@ def menus(browser, BASE, SHOTS, check, band):
     h = tp.locator('.track-head').nth(2).bounding_box()
     hold(h['x'] + 3, h['y'] + h['height'] / 2)
     check('touch: so does a press on the colour strip of the header', tp.locator('.ctx [role^=menuitem]', has_text='Duplicate track').count() == 1)
+    tp.keyboard.press('Escape')
+    tp.touchscreen.tap(900, 600)
+    time.sleep(0.2)
+    check('touch: there is no menu bar, the menu button stands in for it', not tp.locator('.menubar').is_visible() and tp.locator('.topbar .menu-btn').is_visible())
+    tp.locator('.topbar .menu-btn').tap()
+    tops = tp.evaluate("[...document.querySelectorAll('.menu-list [role=menuitem]')].map(e => e.textContent.trim())")
+    tp.locator('.menu-list [role=menuitem]', has_text='Edit').tap()
+    tp.wait_for_selector('.ctx')
+    subs = tp.evaluate("[...document.querySelectorAll('.ctx [role^=menuitem]')].map(e => e.textContent.trim())")
+    small = tp.evaluate("Math.min(...[...document.querySelectorAll('.ctx [role^=menuitem]')].map(e => e.getBoundingClientRect().height))")
+    check('touch: the menu button opens File, Edit, Track, Region, Transport, View, Help', tops == ['File', 'Edit', 'Track', 'Region', 'Transport', 'View', 'Help'] and any(x.startswith('Copy') for x in subs) and small >= 44, json_s(tops))
+    tp.touchscreen.tap(900, 600)
     tctx.close()
 
 
@@ -1184,6 +1197,285 @@ def extras(browser, BASE, SHOTS, check, band):
     ctx.close()
 
 
+NAMELESS = """(() => {
+  // every control a person can press must say what it is: to a screen reader, and to the hover label
+  const name = (el) => (el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('data-tip') || el.getAttribute('alt') || (el.getAttribute('aria-labelledby') && document.getElementById(el.getAttribute('aria-labelledby'))?.textContent) || (el.labels && el.labels[0] && el.labels[0].textContent) || el.closest('label')?.textContent || el.textContent || '').trim()
+  const bad = []
+  for (const el of document.querySelectorAll('button, [role=button], input, select, textarea, [role=slider], [role=menuitem], a[href]')) {
+    if (el.closest('[aria-hidden=true]') || el.type === 'hidden' || el.type === 'file') continue
+    if (!name(el)) bad.push((el.className || el.tagName) + ' in ' + (el.parentElement?.className || '?'))
+  }
+  for (const el of document.querySelectorAll('img:not([alt]), canvas:not([aria-hidden]):not([aria-label]):not([role=presentation]), svg:not([aria-hidden]):not([aria-label])')) bad.push(el.tagName + ' in ' + (el.parentElement?.className || '?'))
+  return [...new Set(bad)]
+})()"""
+
+
+def basics(browser, BASE, SHOTS, check, band):
+    """The first minutes with an empty song: make a beat and hear it, find things in menus, read what buttons do."""
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, device_scale_factor=1)
+    page = ctx.new_page()
+    errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+    page.goto(BASE)
+    page.wait_for_selector('.start h1')
+    nameless = {'start screen': page.evaluate(NAMELESS)}
+    page.get_by_role('button', name='Empty song').click()
+    page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+    page.wait_for_selector('.track-head')
+
+    def items():
+        return page.evaluate("[...document.querySelectorAll('.ctx [role^=menuitem]')].map(e => e.textContent.trim())")
+
+    # --- the drum grid uses the width it has
+    page.locator('.track-head').nth(1).click(position={'x': 8, 'y': 8})
+    band(page, 'ui.set({panel: "editor"})')
+    page.wait_for_selector('.seq-grid')
+    sc = page.locator('.seq-scroll').bounding_box()
+    last = page.get_by_role('button', name='Kick step 16', exact=True).bounding_box()
+    first = page.get_by_role('button', name='Kick step 1', exact=True).bounding_box()
+    check('grid: the drum grid fills the width of the panel', sc['x'] + sc['width'] - (last['x'] + last['width']) < 20 and first['width'] > 60, f"steps {first['width']:.0f} px wide, {sc['x'] + sc['width'] - (last['x'] + last['width']):.0f} px left over of {sc['width']:.0f}")
+    band(page, 'store.update(p => { p.tracks[1].patterns[0].steps = 32; for (const l of p.tracks[1].patterns[0].lanes) while (l.length < 32) l.push(0) }, {undo: false})')
+    time.sleep(0.1)
+    w32 = page.get_by_role('button', name='Kick step 1', exact=True).bounding_box()['width']
+    check('grid: with more steps than fit, the steps stay finger-sized and the grid scrolls', w32 >= 44 and page.evaluate("(() => { const s = document.querySelector('.seq-scroll'); return s.scrollWidth > s.clientWidth })()") is (w32 * 32 > sc['width'] - 130), f'{w32:.0f} px')
+    band(page, 'store.update(p => { p.tracks[1].patterns[0].steps = 16; for (const l of p.tracks[1].patterns[0].lanes) l.length = 16 }, {undo: false})')
+    page.screenshot(path=str(SHOTS / '90-grid.png'))
+
+    # --- the first hit puts the beat on the timeline, so that play plays it
+    did = band(page, 'store.project.tracks[1].id')
+    page.get_by_role('button', name='Kick step 1', exact=True).click()
+    time.sleep(0.2)
+    st = band(page, '({lane: store.project.tracks[1].patterns[0].lanes[0][0], clips: store.project.tracks[1].clips.map(c => [c.kind, c.start, c.len]), loop: store.project.loop, sel: ui.state.selClip === (store.project.tracks[1].clips[0] || {}).id, toast: ui.state.toast})')
+    check('beat: the first hit puts the beat on the timeline at bars 1 to 4', st['lane'] == 100 and st['clips'] == [['pattern', 0, 16]] and st['sel'], json_s(st['clips']))
+    check('beat: and loops it, with a line that says so', st['loop'] == {'on': True, 'start': 0, 'end': 16} and 'timeline' in (st['toast'] or ''), json_s([st['loop'], st['toast']]))
+    for nm in ['Kick step 9', 'Snare step 5', 'Snare step 13', 'Closed Hat step 3', 'Closed Hat step 7', 'Closed Hat step 11', 'Closed Hat step 15']:
+        page.get_by_role('button', name=nm, exact=True).click()
+    check('beat: later hits add no more regions', band(page, 'store.project.tracks[1].clips.length') == 1)
+    page.keyboard.press('Space')
+    time.sleep(1.3)
+    pk = peak_over(page, 4, 0.8)
+    lit = page.evaluate("getComputedStyle(document.querySelector('.seq-cursor')).display")
+    check('beat: Space plays it straight away, with a light on the step that sounds', band(page, 'host.playing') is True and pk > 0.02 and lit == 'block', f'peak={pk:.3f}')
+    page.keyboard.press('Space')
+
+    # --- one pattern, looping by itself
+    posted = "(() => { window.__posted = []; const h = window.__band.host; const post = h.post.bind(h); h.post = (m, t) => { if (m.t === 'noteAt' && m.vel > 0) window.__posted.push([m.note, m.time]); post(m, t) } })()"
+    page.evaluate(posted)
+    band(page, 'store.update(p => { p.loop.on = false }, {undo: false})')
+    page.get_by_role('button', name='Loop this pattern by itself').click()
+    time.sleep(2.6)
+    pk = peak_over(page, 4, 0.8)
+    st = band(page, '({preview: ui.state.preview, playing: host.playing, beat: host.now()})')
+    lit = page.evaluate("(() => { const c = document.querySelector('.seq-cursor'); return [getComputedStyle(c).display, c.offsetWidth] })()")
+    check('loop: a pattern loops by itself while the song stands still', st['preview'] == did and st['playing'] is False and pk > 0.02 and lit[0] == 'block' and abs(lit[1] - first['width']) < 3, f"peak={pk:.3f}, song at beat {st['beat']:.2f}")
+    kicks = [t for n, t in page.evaluate('window.__posted') if n == 36]
+    gaps = [round(kicks[i + 1] - kicks[i], 6) for i in range(len(kicks) - 1)]
+    bpm = band(page, 'store.project.bpm')
+    check('loop: its hits are timed on the audio clock, exactly two beats apart round and round', len(kicks) >= 3 and all(abs(g - 2 * 60 / bpm) < 1e-6 for g in gaps), json_s(gaps[:6]))
+    # an edit is heard on the next pass: add a kick and see it scheduled
+    page.evaluate('window.__posted.length = 0')
+    page.get_by_role('button', name='Cowbell step 1', exact=True).click()
+    time.sleep(2.3)
+    cow = [t for n, t in page.evaluate('window.__posted') if n == 56]
+    check('loop: a step added while it loops plays on the next pass', len(cow) >= 1)
+    page.screenshot(path=str(SHOTS / '91-pattern-loop.png'))
+    page.keyboard.press('Space')
+    time.sleep(0.5)
+    check('loop: Space stops the pattern and does not start the song', band(page, 'ui.state.preview') is None and band(page, 'host.playing') is False)
+    n_posted = page.evaluate('window.__posted.length')
+    time.sleep(1.2)
+    quiet = peak_over(page, 4, 0.5)
+    check('loop: and it falls silent', quiet < 0.02 and page.evaluate('window.__posted.length') == n_posted, f'peak={quiet:.3f}')
+    page.get_by_role('button', name='Loop this pattern by itself').click()
+    time.sleep(0.3)
+    page.locator('.transport .play').click()
+    time.sleep(0.3)
+    check('loop: starting the song takes over from the pattern loop', band(page, 'ui.state.preview') is None and band(page, 'host.playing') is True)
+    page.locator('.transport .play').click()
+
+    # --- right-click a step, and the pattern's own menu
+    page.get_by_role('button', name='Rim step 2', exact=True).click(button='right')
+    page.wait_for_selector('.ctx')
+    got = items()
+    still_off = band(page, 'store.project.tracks[1].patterns[0].lanes[3][1]') == 0
+    page.locator('.ctx [role^=menuitem]', has_text='Soft').click()
+    check('grid: right-click a step offers loud, medium, soft and the pattern, without switching the step', still_off and all(any(w in g for g in got) for w in ['Loud', 'Medium', 'Soft', 'Off', 'Copy pattern', 'Paste over']) and band(page, 'store.project.tracks[1].patterns[0].lanes[3][1]') == 60, json_s(got))
+    page.get_by_role('button', name='More for this pattern: copy, paste, delete').click()
+    page.locator('.ctx [role^=menuitem]', has_text='Copy pattern A').click()
+    page.locator('.seq .toolbar .seg button', has_text='B').click()
+    page.get_by_role('button', name='More for this pattern: copy, paste, delete').click()
+    page.locator('.ctx [role^=menuitem]', has_text='Paste over this pattern').click()
+    same = band(page, 'JSON.stringify(store.project.tracks[1].patterns[0].lanes) === JSON.stringify(store.project.tracks[1].patterns[1].lanes)')
+    check('grid: a pattern can be copied and pasted into another', same)
+    page.locator('.seq .toolbar .seg button', has_text='A').click()
+
+    # --- hover labels
+    pb = page.locator('.transport .play').bounding_box()
+    page.mouse.move(pb['x'] + pb['width'] / 2, pb['y'] + pb['height'] / 2)
+    page.wait_for_selector('.tip', timeout=3000)
+    tip = page.locator('.tip').inner_text().replace('\n', ' ')
+    tb = page.locator('.tip').bounding_box()
+    native = page.evaluate("document.querySelector('.transport .play').getAttribute('title')")
+    check('labels: resting the mouse on a button names it and its key', 'Play' in tip and 'Space' in tip and native is None and tb['y'] > pb['y'] + pb['height'], tip)
+    page.screenshot(path=str(SHOTS / '92-hover-label.png'), clip={'x': 300, 'y': 0, 'width': 700, 'height': 160})
+    page.mouse.move(700, 500)
+    time.sleep(0.15)
+    check('labels: the label goes when the mouse moves on', page.locator('.tip').count() == 0)
+    for sel, want in [('.transport .rec', 'Record'), ('.seq-play', 'Loop this pattern'), ('.track-more', 'Rename')]:
+        bb = page.locator(sel).first.bounding_box()
+        page.mouse.move(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2)
+        page.wait_for_selector('.tip', timeout=3000)
+        t = page.locator('.tip').inner_text()
+        check(f'labels: {want}', want in t, t.replace('\n', ' '))
+        page.mouse.move(700, 520)
+        time.sleep(0.1)
+    page.keyboard.press('Tab')
+    page.keyboard.press('Tab')
+    time.sleep(0.4)
+    check('labels: a button reached with Tab shows its label too', page.locator('.tip').count() == 1, page.locator('.tip').inner_text().replace('\n', ' ') if page.locator('.tip').count() else '')
+    page.mouse.click(700, 520)
+    page.evaluate('document.activeElement && document.activeElement.blur()')
+
+    # --- the menu bar
+    titles = page.evaluate("[...document.querySelectorAll('.menubar button')].map(e => e.textContent)")
+    check('menu bar: File, Edit, Track, Region, Transport, View, Help', titles == ['File', 'Edit', 'Track', 'Region', 'Transport', 'View', 'Help'] and not page.locator('.topbar .menu-btn').is_visible(), json_s(titles))
+    page.locator('.menubar button', has_text='Edit').click()
+    page.wait_for_selector('.ctx')
+    got = items()
+    check('menu bar: Edit has undo, redo, cut, copy, paste, duplicate, delete, select all, with their keys', all(any(g.startswith(w) for g in got) for w in ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'Duplicate', 'Delete', 'Select all']) and any('Ctrl+Z' in g or '⌘Z' in g for g in got), json_s(got))
+    eb = page.locator('.menubar button', has_text='Edit').bounding_box()
+    mb = page.locator('.ctx').bounding_box()
+    check('menu bar: the menu hangs under its title', abs(mb['x'] - eb['x']) < 3 and 0 <= mb['y'] - (eb['y'] + eb['height']) < 8)
+    tb2 = page.locator('.menubar button', has_text='Track').bounding_box()
+    page.mouse.move(tb2['x'] + 10, tb2['y'] + 10, steps=3)
+    time.sleep(0.2)
+    got = items()
+    check('menu bar: moving along the bar opens the next menu', any('New track' in g for g in got) and any('Change instrument' in g for g in got) and page.locator('.menubar button.on').inner_text() == 'Track', json_s(got[:5]))
+    page.keyboard.press('ArrowRight')
+    time.sleep(0.15)
+    check('menu bar: so do the arrow keys', page.locator('.menubar button.on').inner_text() == 'Region' and any('New region' in g for g in items()))
+    page.keyboard.press('Escape')
+    check('menu bar: Escape closes it', page.locator('.ctx').count() == 0 and page.locator('.menubar button.on').count() == 0)
+    page.screenshot(path=str(SHOTS / '93-menubar.png'))
+    page.locator('.menubar button', has_text='Edit').click()
+    page.locator('.ctx [role^=menuitem]', has_text='Undo').click()
+    check('menu bar: Edit, Undo undoes', band(page, 'JSON.stringify(store.project.tracks[1].patterns[0].lanes) !== JSON.stringify(store.project.tracks[1].patterns[1].lanes)'))
+    page.locator('.menubar button', has_text='Edit').click()
+    page.locator('.ctx [role^=menuitem]', has_text='Redo').click()
+    page.locator('.menubar button', has_text='View').click()
+    page.locator('.ctx [role^=menuitem]', has_text='Mixer').click()
+    check('menu bar: View switches the view', band(page, 'ui.state.view') == 'mixer')
+    page.locator('.menubar button', has_text='View').click()
+    page.locator('.ctx [role^=menuitem]', has_text='Tracks').click()
+    page.locator('.menubar button', has_text='Transport').click()
+    page.locator('.ctx [role^=menuitem]', has_text='Metronome').click()
+    check('menu bar: Transport switches the metronome', band(page, 'store.project.metro') is True)
+    band(page, 'store.update(p => { p.metro = false }, {undo: false})')
+    page.locator('.menubar button', has_text='File').click()
+    got = items()
+    page.keyboard.press('Escape')
+    check('menu bar: File has new, open, save, export and import', all(any(w in g for g in got) for w in ['New song', 'Open song', 'Save now', 'Export audio', 'Export MIDI', 'Import MIDI', 'Import audio', 'Settings']), json_s(got))
+
+    # --- change an instrument and keep the music
+    page.locator('.track-head').nth(0).click(position={'x': 8, 'y': 8})
+    page.locator('.menubar button', has_text='Region').click()
+    page.locator('.ctx [role^=menuitem]', has_text='New region at the playhead').click()
+    band(page, 'store.update(p => { p.tracks[0].clips[0].notes.push({id: "x1", start: 0, len: 1, pitch: 60, vel: 100}) })')
+    page.locator('.menubar button', has_text='Track').click()
+    page.locator('.ctx [role^=menuitem]', has_text='Change instrument').click()
+    page.wait_for_selector('.dialog .tiles')
+    page.screenshot(path=str(SHOTS / '94-instrument.png'))
+    cur = page.locator('.tile.current').inner_text()
+    page.locator('.dialog .tile', has_text='Drawbar Organ').click()
+    t0 = band(page, '({type: store.project.tracks[0].inst.type, clips: store.project.tracks[0].clips.map(c => [c.kind, c.notes.length]), name: store.project.tracks[0].name, panel: ui.state.panel, toast: ui.state.toast})')
+    check('instrument: a track can be given another instrument and keeps its notes', 'Analog Polysynth' in cur and t0['type'] == 'organ' and t0['clips'] == [['midi', 1]] and t0['name'] == 'Keys' and 'Drawbar Organ' in (t0['toast'] or ''), json_s(t0))
+    time.sleep(0.9)
+    check('instrument: the new one is heard at once', peak_over(page, 2, 0.6) > 0.01)
+    # a drum machine becomes a synth: its beat is kept as notes
+    hits = band(page, 'store.project.tracks[1].patterns[0].lanes.reduce((a, l) => a + l.slice(0, 16).filter(v => v > 0).length, 0)')
+    page.locator('.track-head').nth(1).click(button='right', position={'x': 8, 'y': 8})
+    page.locator('.ctx [role^=menuitem]', has_text='Change instrument').click()
+    page.locator('.dialog .tile', has_text='FM Synth').click()
+    d = band(page, '({type: store.project.tracks[1].inst.type, clips: store.project.tracks[1].clips.map(c => [c.kind, c.start, c.len, (c.notes || []).length]), patterns: store.project.tracks[1].patterns.length})')
+    check('instrument: a drum machine turned into a synth keeps its beat as notes', d['type'] == 'fm' and d['clips'] == [['midi', 0, 16, hits * 4]] and d['patterns'] == 0, json_s(d))
+    page.keyboard.press('Control+z')
+    d = band(page, '({type: store.project.tracks[1].inst.type, clips: store.project.tracks[1].clips.map(c => c.kind), patterns: store.project.tracks[1].patterns.length})')
+    check('instrument: and one undo gives the drum machine back', d == {'type': 'drums', 'clips': ['pattern'], 'patterns': 4}, json_s(d))
+    band(page, 'ui.set({panel: "sound"})')
+    page.get_by_role('button', name='Change instrument').click()
+    check('instrument: the Sound panel has a Change instrument button', page.locator('.dialog .tiles').count() == 1)
+    page.keyboard.press('Escape')
+
+    # --- empty editors offer to make the first thing
+    band(page, 'store.update(p => { p.tracks[0].clips = [] }); ui.set({selClip: null, panel: "editor"})')
+    page.locator('.track-head').nth(0).click(position={'x': 8, 'y': 8})
+    band(page, 'ui.set({selClip: null, panel: "editor"})')
+    page.get_by_role('button', name='New region at the playhead').click()
+    check('empty editor: a button makes the first region and opens it', band(page, 'store.project.tracks[0].clips.length') == 1 and page.locator('.pr-body canvas').count() == 1)
+
+    # --- the empty space under the tracks
+    rows = page.locator('.arr-scroll').bounding_box()
+    page.mouse.click(rows['x'] + 60, rows['y'] + rows['height'] - 12, button='right')
+    page.wait_for_selector('.ctx')
+    got = items()
+    page.locator('.ctx [role^=menuitem]', has_text='New track').click()
+    check('menus: right-click under the tracks offers a new track, an audio file, paste', all(any(w in g for g in got) for w in ['New track', 'Add an audio file', 'Paste']) and page.locator('.dialog .tiles').count() == 1, json_s(got))
+    nameless['add track'] = page.evaluate(NAMELESS)
+    page.keyboard.press('Escape')
+
+    # --- every control says what it is
+    band(page, 'ui.set({panel: "editor"})')
+    nameless['tracks, piano roll'] = page.evaluate(NAMELESS)
+    page.locator('.track-head').nth(1).click(position={'x': 8, 'y': 8})
+    band(page, 'ui.set({selClip: null, panel: "editor"})')
+    nameless['drum grid'] = page.evaluate(NAMELESS)
+    for panel in ['sound', 'fx', 'keys']:
+        band(page, f'ui.set({{panel: "{panel}"}})')
+        time.sleep(0.15)
+        nameless[panel] = page.evaluate(NAMELESS)
+    for view in ['mixer', 'launcher']:
+        band(page, f'ui.set({{view: "{view}", panel: null}})')
+        time.sleep(0.15)
+        nameless[view] = page.evaluate(NAMELESS)
+    for dlg in ['settings', 'export', 'help', 'new', 'open']:
+        band(page, f'ui.set({{view: "arrange", dialog: "{dlg}"}})')
+        time.sleep(0.2)
+        nameless[dlg] = page.evaluate(NAMELESS)
+    band(page, 'ui.set({dialog: null})')
+    bad = {k: v for k, v in nameless.items() if v}
+    if bad:
+        import json
+        open('/tmp/nameless.json', 'w').write(json.dumps(bad, indent=1))
+    check('names: every button, field, slider and picture says what it is', not bad, json_s(bad)[:600])
+    check('basics: no page errors', not errs, '; '.join(errs[:3]))
+    ctx.close()
+
+    # --- a browser that cannot see MIDI keyboards says so, in its own words
+    for ua, want in [('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', 'Safari cannot see MIDI keyboards'), ('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', 'iPad and iPhone cannot see MIDI keyboards')]:
+        c2 = browser.new_context(viewport={'width': 1180, 'height': 820}, user_agent=ua)
+        c2.add_init_script('delete Navigator.prototype.requestMIDIAccess')
+        p2 = c2.new_page()
+        e2 = []
+        p2.on('pageerror', lambda e: e2.append(str(e)))
+        p2.goto(BASE)
+        p2.wait_for_selector('.start h1')
+        p2.get_by_role('button', name='Empty song').click()
+        p2.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+        band(p2, 'ui.set({panel: "keys"})')
+        p2.wait_for_selector('.keys-panel')
+        note = p2.locator('.midi-note').inner_text() if p2.locator('.midi-note').count() else ''
+        # the keys on screen still play
+        kb = p2.locator('.keys-panel .key, .keys-panel [data-note]').first.bounding_box()
+        p2.mouse.move(kb['x'] + kb['width'] / 2, kb['y'] + kb['height'] - 10)
+        p2.mouse.down()
+        time.sleep(0.5)
+        pk = peak_over(p2, 2, 0.3)
+        p2.mouse.up()
+        check(f'midi: {want.split(" cannot")[0]} is told why a MIDI keyboard does nothing, and the keys on screen play', want in note and pk > 0.01 and not e2, f'{note[:70]}… peak={pk:.3f}')
+        c2.close()
+
+
 def touch(browser, BASE, SHOTS, check, band):
     """The same app driven by touch at iPad size."""
     ctx = browser.new_context(viewport={'width': 1180, 'height': 820}, has_touch=True, is_mobile=True, device_scale_factor=2,
@@ -1368,7 +1660,7 @@ def desktop(browser, BASE, SHOTS, check, band):
     page.wait_for_function(f'window.__desk.names("{R}/Songs").join() === "Night drive.json"', timeout=5000)
     check('folder: renaming the song renames its file', page.evaluate('window.__desk.log.trashed.length') == 0)
     # exports are real files
-    page.get_by_role('button', name='Song menu').click()
+    song_menu(page)
     page.get_by_role('menuitem', name='Export MIDI file').click()
     page.wait_for_function(f'window.__desk.names("{R}/Exports").length === 1', timeout=5000)
     ex = page.evaluate(f'window.__desk.names("{R}/Exports")')
@@ -1434,6 +1726,16 @@ def desktop(browser, BASE, SHOTS, check, band):
     check('folder: deleting a song says where it goes and moves its file to the Trash', 'Trash' in asks and tr == [f'{R}/Songs/Night drive.json'] and page.locator('.project-open').count() == 0, json_s([asks, tr]))
     check('installed app: no page errors', not errs, '; '.join(errs[:3]))
     ctx.close()
+
+def song_menu(page):
+    """Open the menu with the song's files: File in the menu bar where there is a mouse, the song menu button on a touch screen."""
+    bar = page.locator('.menubar button', has_text='File')
+    if bar.count() and bar.first.is_visible():
+        bar.first.click()
+    else:
+        page.get_by_role('button', name='Menu', exact=True).click()
+        page.locator('.menu-list [role=menuitem]', has_text='File').click()
+
 
 def peak_over(page, index, seconds):
     """Highest meter reading of a channel pair over a stretch of time."""

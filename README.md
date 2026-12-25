@@ -27,9 +27,10 @@ songs and recordings stay on your device.
   parameter (draw them, or switch on "Record moves" and turn the knob while
   the song plays), sends and buses, and a clip launcher for jamming with
   loops; press Record there and the jam is written to the timeline.
-- **Like a desktop app:** right-click menus everywhere (press and hold on a
-  touch screen), copy, cut, paste, undo and redo, and its own window and Dock
-  icon once installed.
+- **Like a desktop app:** a menu bar (File, Edit, Track, Region, Transport,
+  View, Help), right-click menus everywhere (press and hold on a touch
+  screen), a label with name and key when the mouse rests on a button, copy,
+  cut, paste, undo and redo, and its own window and Dock icon once installed.
 - **Files:** songs as one `.band` file, WAV mixdown and stems, MIDI files in
   and out, and your own presets, kits, effect chains and templates as files.
 - **Playing:** MIDI keyboards and controllers (with MIDI learn) where the
@@ -59,6 +60,10 @@ first visit it starts offline. (A fork has its own address, shown under
 
 1. Open the page.
 2. **File → Add to Dock**.
+
+Safari cannot see MIDI keyboards, as a page or from the Dock. To play Band
+from a MIDI keyboard on a Mac, use Chrome or Edge. Everything else works in
+Safari, and the computer keyboard plays notes (A W S E D F …).
 
 **iPad**
 
@@ -143,6 +148,8 @@ For a fork or a copy:
 npm test               # unit tests: timing, scheduling, instruments, effects, MIDI files, edits
 npm run bench          # CPU cost and garbage per plugin, 16-track engine run
 npm run check:browser  # end-to-end run in headless Chrome (needs Python + Playwright)
+python3 scripts/webkit_check.py   # a shorter run in WebKit, the engine behind Safari
+                                  # (first: python3 -m playwright install webkit)
 ```
 
 The browser run needs `pip install playwright` and a Chrome binary; set

@@ -23,6 +23,8 @@ interface Open {
   y: number
   items: CtxItem[]
   title?: string
+  /** id of the menu-bar title this menu hangs from, if it does */
+  owner?: string
 }
 
 let open: Open | null = null
@@ -35,11 +37,29 @@ export const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(na
 export const key = (k: string) => (MAC ? '⌘' + k : 'Ctrl+' + k)
 
 /** Show a menu at a point on screen (a right-click or long-press position). */
-export function openMenu(at: { clientX: number; clientY: number }, items: CtxItem[], title?: string) {
+export function openMenu(at: { clientX: number; clientY: number }, items: CtxItem[], title?: string, owner?: string) {
   const list = items.filter(Boolean)
   if (!list.length) return
-  open = { x: at.clientX, y: at.clientY, items: list, title }
+  open = { x: at.clientX, y: at.clientY, items: list, title, owner }
   emit()
+}
+/** Which menu-bar menu is open, if one is. */
+export function useMenuOwner(): string | null {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l)
+      return () => listeners.delete(l)
+    },
+    () => open?.owner ?? null,
+  )
+}
+/** The menu-bar title under a point, looking through the backdrop that an open menu lays over the app. */
+function barTitleAt(back: HTMLElement, x: number, y: number): HTMLElement | null {
+  const was = back.style.pointerEvents
+  back.style.pointerEvents = 'none'
+  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-menubar]') ?? null
+  back.style.pointerEvents = was
+  return el
 }
 export function closeMenu() {
   if (!open) return
@@ -124,6 +144,17 @@ export function ContextMenuHost() {
         closeMenu()
         return
       }
+      // in the menu bar, left and right walk from one menu to the next
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && cur.owner) {
+        const titles = [...document.querySelectorAll<HTMLElement>('[data-menubar]')]
+        const at = titles.findIndex((t) => t.dataset.menubar === cur.owner)
+        if (at >= 0) {
+          e.preventDefault()
+          e.stopPropagation()
+          titles[(at + (e.key === 'ArrowRight' ? 1 : -1) + titles.length) % titles.length].click()
+        }
+        return
+      }
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return
       const btns = [...(ref.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])]
       if (!btns.length) return
@@ -153,7 +184,18 @@ export function ContextMenuHost() {
         className="ctx-back"
         onPointerDown={(e) => {
           e.preventDefault()
-          if (e.button !== 2) closeMenu()
+          if (e.button === 2) return
+          // a press on another title of the menu bar goes straight to that menu
+          const title = barTitleAt(e.currentTarget, e.clientX, e.clientY)
+          const other = title && title.dataset.menubar !== cur.owner ? title : null
+          closeMenu()
+          other?.click()
+        }}
+        onPointerMove={(e) => {
+          // with a menu of the menu bar open, moving along the bar opens each menu in turn
+          if (!cur.owner || e.pointerType !== 'mouse') return
+          const title = barTitleAt(e.currentTarget, e.clientX, e.clientY)
+          if (title && title.dataset.menubar !== cur.owner) title.click()
         }}
         onContextMenu={(e) => {
           // a right-click somewhere else opens that thing's menu instead

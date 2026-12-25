@@ -1,5 +1,6 @@
 /** Edit operations. Each one mutates a draft project inside store.update(). */
-import { barBeats, beatsToSec, clipBeats, clipTempo, patternBeats, secToBeats, uid } from './time'
+import { newPattern, newPlugin, patternClip } from './factory'
+import { barBeats, beatsToSec, clipBeats, clipTempo, DRUM_NOTES, patternBeats, secToBeats, STEP, stepBeat, uid } from './time'
 import type { Clip, ID, Note, PluginState, Project, Track } from './types'
 
 export function findClip(p: Project, clipId: ID | null): { track: Track; clip: Clip; index: number } | null {
@@ -222,4 +223,80 @@ export function pasteClip(p: Project, clip: Clip, trackId: ID, at: number): ID |
   if (c.kind === 'pattern') c.chain = c.chain.map((i) => Math.min(i, t.patterns.length - 1))
   t.clips.push(c)
   return c.id
+}
+
+/**
+ * The first beat on a drum track goes onto the timeline by itself: four bars
+ * from the start, so that pressing play plays it. When it is the first thing
+ * in the whole song, the loop is set round it, so it keeps going while it is
+ * being built. Returns the new region's id, or null when the track already
+ * has a beat region or something is in the way.
+ */
+export function placeFirstBeat(p: Project, t: Track, pattern: number): ID | null {
+  if (t.kind !== 'inst' || !t.patterns.length || t.clips.some((c) => c.kind === 'pattern')) return null
+  const len = barBeats(p) * 4
+  if (t.clips.some((c) => c.start < len - 1e-6)) return null
+  const first = !p.tracks.some((x) => x.clips.length > 0)
+  const c = patternClip(0, len, [Math.min(Math.max(0, pattern), t.patterns.length - 1)])
+  t.clips.push(c)
+  if (first) p.loop = { on: true, start: 0, end: len }
+  return c.id
+}
+
+/** Remove one of a track's drum patterns; regions and clips that played it play what is left. */
+export function deletePattern(t: Track, index: number) {
+  if (t.patterns.length < 2 || !t.patterns[index]) return
+  t.patterns.splice(index, 1)
+  const fix = (c: Clip | null) => {
+    if (!c || c.kind !== 'pattern') return
+    const chain = c.chain.filter((i) => i !== index).map((i) => (i > index ? i - 1 : i))
+    c.chain = chain.length ? chain : [0]
+  }
+  t.clips.forEach(fix)
+  t.slots.forEach(fix)
+}
+
+/** A beat region as an ordinary region: every hit of its patterns becomes a note. */
+export function patternToMidi(t: Track, c: Clip): Clip {
+  if (c.kind !== 'pattern') return c
+  const notes: Note[] = []
+  const chain = c.chain.length ? c.chain : [0]
+  let at = 0
+  for (let k = 0; at < c.len - 1e-6 && k < 4096; k++) {
+    const pat = t.patterns[chain[k % chain.length]]
+    if (!pat) break
+    for (let v = 0; v < pat.lanes.length; v++) {
+      for (let s = 0; s < pat.steps; s++) {
+        const vel = pat.lanes[v][s]
+        const b = at + stepBeat(s, t.swing)
+        if (vel > 0 && b < c.len - 1e-6) notes.push({ id: uid(), start: b, len: STEP * 0.5, pitch: DRUM_NOTES[v] ?? 36, vel })
+      }
+    }
+    at += patternBeats(pat)
+  }
+  notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch)
+  return { id: c.id, kind: 'midi', name: c.name, start: c.start, len: c.len, notes, loop: 0 }
+}
+
+/**
+ * Give a track another instrument and keep its music. Notes stay notes. When a
+ * drum machine becomes something else, its beat regions become ordinary regions
+ * with the same hits as notes; when something becomes a drum machine it gets
+ * empty patterns to fill. Automation of the old instrument's own knobs goes,
+ * since those knobs are gone. Returns false when nothing changed.
+ */
+export function changeInstrument(t: Track, type: string, preset?: string): boolean {
+  if (t.kind !== 'inst' || !t.inst || t.inst.type === type) return false
+  const old = t.inst
+  t.inst = newPlugin(type, preset)
+  t.auto = t.auto.filter((l) => !l.target.startsWith(old.id + ':'))
+  if (type === 'drums') {
+    if (!t.patterns.length) t.patterns = ['A', 'B', 'C', 'D'].map((n) => newPattern(n))
+  } else if (old.type === 'drums') {
+    t.clips = t.clips.map((c) => patternToMidi(t, c))
+    t.slots = t.slots.map((c) => (c ? patternToMidi(t, c) : c))
+    t.patterns = []
+    t.swing = 0
+  }
+  return true
 }

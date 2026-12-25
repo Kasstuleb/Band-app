@@ -1,17 +1,20 @@
-import { useRef, type CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { host } from '../audio/host'
+import { shortcuts } from '../audio/keyboard'
 import { newPattern } from '../core/factory'
-import { anyClip } from '../core/ops'
+import { anyClip, deletePattern, placeFirstBeat } from '../core/ops'
 import { DRUM_NOTES, DRUM_VOICES, patternBeats, STEP } from '../core/time'
 import type { Pattern, Track } from '../core/types'
 import { P } from '../engine/plugin'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
-import { addRegion } from './actions'
+import { addRegion, clipboard } from './actions'
 import { IconBtn, Knob, useFrame } from './controls'
-import { openMenu, type CtxItem } from './ContextMenu'
+import { key, openMenu, type CtxItem } from './ContextMenu'
 
 const LETTERS = 'ABCDEFGHIJKLMNOP'
+/** The pattern last copied, to paste into another slot or another drum track. */
+let copiedPattern: Pattern | null = null
 const SWING = P('swing', 'Swing', 0, 1, 0, { unit: '%' })
 
 /** Which pattern and step of a track is sounding at a beat (timeline only). */
@@ -43,6 +46,9 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
     return c && c.kind === 'pattern' ? c : null
   })
   const cursor = useRef<HTMLDivElement>(null)
+  const grid = useRef<HTMLDivElement>(null)
+  const shown = useRef(-2)
+  const looping = useUI((s) => s.preview) === track.id
   const drag = useRef<{ v: number; s: number; y0: number; base: number; wasOn: boolean; moved: boolean } | null>(null)
 
   const edit = (fn: (t: Track) => void, key?: string) =>
@@ -62,12 +68,58 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
   useFrame(() => {
     const el = cursor.current
     if (!el) return
-    const ps = host.playing ? playingStep(store.track(track.id) ?? track, host.now()) : null
-    if (ps && ps.pattern === idx) {
+    let step = -1
+    if (host.playing) {
+      const ps = playingStep(store.track(track.id) ?? track, host.now())
+      if (ps && ps.pattern === idx) step = ps.step
+    } else step = host.previewStep(track.id, idx)
+    if (step === shown.current) return
+    shown.current = step
+    // the steps stretch with the window, so the light takes its place from the step itself
+    const cell = step >= 0 ? (grid.current?.querySelector('.seq-row')?.children[step + 1] as HTMLElement | undefined) : undefined
+    if (cell) {
       el.style.display = 'block'
-      el.style.transform = `translateX(calc(${ps.step} * (var(--cell) + var(--gap))))`
+      el.style.left = cell.offsetLeft + 'px'
+      el.style.width = cell.offsetWidth + 'px'
     } else el.style.display = 'none'
   })
+
+  // a pattern that is looping by itself follows the pattern being looked at, and stops when this editor goes away
+  useEffect(() => {
+    if (host.previewing(track.id) >= 0 && host.previewing(track.id) !== idx) host.startPreview(track.id, idx)
+  }, [track.id, idx])
+  useEffect(() => () => host.stopPreview(), [track.id])
+
+  const copyPattern = () => {
+    const p = store.track(track.id)?.patterns[idx]
+    if (!p) return false
+    copiedPattern = JSON.parse(JSON.stringify(p)) as Pattern
+    clipboard.kind = 'pattern'
+    ui.toast(`Pattern ${LETTERS[idx]} copied`)
+    return true
+  }
+  const pastePattern = () => {
+    const src = copiedPattern
+    if (!src) return false
+    edit((t) => {
+      const p = t.patterns[idx]
+      if (!p) return
+      p.steps = src.steps
+      p.lanes = p.lanes.map((_, v) => (src.lanes[v] ?? []).slice(0, src.steps).concat(new Array(Math.max(0, src.steps - (src.lanes[v]?.length ?? 0))).fill(0)))
+    })
+    return true
+  }
+  // With no region selected, copy and paste mean this pattern.
+  useEffect(() => {
+    const prev = { ...shortcuts }
+    shortcuts.onCopy = () => (ui.state.selClip ? (prev.onCopy?.() ?? false) : copyPattern())
+    shortcuts.onPaste = () => (clipboard.kind === 'pattern' ? pastePattern() : (prev.onPaste?.() ?? false))
+    return () => {
+      shortcuts.onCopy = prev.onCopy
+      shortcuts.onPaste = prev.onPaste
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [track.id, idx])
 
   if (!pat) {
     return (
@@ -80,11 +132,54 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
     )
   }
 
-  const setVel = (v: number, s: number, vel: number, key?: string) =>
-    edit((t) => {
-      const p = t.patterns[idx]
-      if (p && p.lanes[v]) p.lanes[v][s] = vel
-    }, key)
+  const setVel = (v: number, s: number, vel: number, key?: string) => {
+    // The first hit of the first beat: the beat goes onto the timeline by itself, so that play plays it.
+    let placed: string | null = null
+    let looped = false
+    store.update(
+      (p) => {
+        const t = p.tracks.find((x) => x.id === track.id)
+        const pt = t?.patterns[idx]
+        if (!t || !pt || !pt.lanes[v]) return
+        pt.lanes[v][s] = vel
+        if (vel > 0) {
+          const was = p.loop.on
+          placed = placeFirstBeat(p, t, idx)
+          looped = !!placed && !was && p.loop.on
+        }
+      },
+      { key },
+    )
+    if (placed) {
+      ui.set({ selClip: placed })
+      ui.toast(looped ? 'Your beat is on the timeline, bars 1 to 4, and set to loop. Press Space to play it.' : 'Your beat is on the timeline, bars 1 to 4.', 4500)
+    }
+  }
+  const clearPattern = () => edit((t) => t.patterns[idx].lanes.forEach((l) => l.fill(0)))
+  const patternMenu = (): CtxItem[] => [
+    { label: `Copy pattern ${LETTERS[idx]}`, icon: 'copy', hint: key('C'), onClick: () => void copyPattern() },
+    { label: 'Paste over this pattern', hint: key('V'), disabled: !copiedPattern, onClick: () => void pastePattern() },
+    { label: 'Clear this pattern', sep: true, onClick: clearPattern },
+    {
+      label: `Delete pattern ${LETTERS[idx]}`,
+      icon: 'trash',
+      danger: true,
+      disabled: track.patterns.length < 2,
+      onClick: () => {
+        edit((t) => deletePattern(t, idx))
+        ui.set({ pattern: Math.max(0, idx - 1) })
+      },
+    },
+  ]
+  const stepMenu = (v: number, s: number, vel: number): CtxItem[] => [
+    { label: 'Loud', checked: vel >= 115, onClick: () => setVel(v, s, 127) },
+    { label: 'Medium', checked: vel > 75 && vel < 115, onClick: () => setVel(v, s, 100) },
+    { label: 'Soft', checked: vel > 0 && vel <= 75, onClick: () => setVel(v, s, 60) },
+    { label: 'Off', checked: vel === 0, onClick: () => setVel(v, s, 0) },
+    { label: `Fill the ${DRUM_VOICES[v]} row`, sep: true, onClick: () => fillRow(v, 1) },
+    { label: `Clear the ${DRUM_VOICES[v]} row`, onClick: () => fillRow(v, 0) },
+    ...patternMenu().map((it, i) => (i === 0 ? { ...it, sep: true } : it)),
+  ]
 
   /** Fill or clear one drum's row. */
   const fillRow = (v: number, every: number) =>
@@ -123,6 +218,13 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
   return (
     <div className="seq" style={{ '--c': track.color } as CSSProperties}>
       <div className="toolbar">
+        <IconBtn
+          icon={looping ? 'stop' : 'play'}
+          label={looping ? 'Stop the pattern' : 'Loop this pattern by itself'}
+          className={`seq-play ${looping ? 'on' : ''}`}
+          size={22}
+          onClick={() => (looping ? host.stopPreview() : host.startPreview(track.id, idx))}
+        />
         <div className="seg" role="group" aria-label="Pattern">
           {track.patterns.map((p, i) => (
             <button type="button" key={p.id} className={i === idx ? 'on' : ''} aria-pressed={i === idx} onClick={() => ui.set({ pattern: i })} title={`Pattern ${LETTERS[i]}`}>
@@ -170,9 +272,10 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
           </select>
         </label>
         <Knob def={SWING} value={track.swing} size={44} onChange={(v) => edit((t) => void (t.swing = v), 'swing')} onEnd={() => store.commit()} />
-        <button type="button" className="btn small" onClick={() => edit((t) => t.patterns[idx].lanes.forEach((l) => l.fill(0)))}>
+        <button type="button" className="btn small" title="Empty this pattern" onClick={clearPattern}>
           Clear
         </button>
+        <IconBtn icon="more" label="More for this pattern: copy, paste, delete" onClick={(e) => openMenu(e, patternMenu(), `Pattern ${LETTERS[idx]}`)} />
         <span className="toolbar-sep" />
         {clip ? (
           <div className="chain" aria-label="Pattern order for the selected region">
@@ -216,7 +319,7 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
         )}
       </div>
       <div className="seq-scroll">
-        <div className="seq-grid" style={{ '--steps': pat.steps } as CSSProperties}>
+        <div className="seq-grid" ref={grid} style={{ '--steps': pat.steps } as CSSProperties}>
           <div className="seq-cursor" ref={cursor} />
           {DRUM_VOICES.map((name, v) => (
             <div className="seq-row" key={name}>
@@ -240,11 +343,16 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
                 <button
                   type="button"
                   key={s}
-                  className={`step ${vel > 0 ? 'on' : ''} ${Math.floor(s / 4) % 2 ? 'alt' : ''}`}
+                  className={`step ${vel > 0 ? 'on' : ''} ${Math.floor(s / 4) % 2 ? 'alt' : ''} ${s > 0 && s % 4 === 0 ? 'beat' : ''}`}
                   aria-label={`${name} step ${s + 1}`}
                   aria-pressed={vel > 0}
                   style={{ '--v': vel / 127 } as CSSProperties}
+                  onContextMenu={(e) => {
+                    e.preventDefault()
+                    openMenu(e, stepMenu(v, s, vel), `${name}, step ${s + 1}`)
+                  }}
                   onPointerDown={(e) => {
+                    if (e.button !== 0) return
                     e.currentTarget.setPointerCapture(e.pointerId)
                     const wasOn = vel > 0
                     drag.current = { v, s, y0: e.clientY, base: wasOn ? vel : 100, wasOn, moved: false }
@@ -269,7 +377,8 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
                   }}
                   onPointerCancel={() => (drag.current = null)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
+                    // Enter switches a step from the keyboard. Space is left alone: it always plays and stops.
+                    if (e.key === 'Enter') {
                       e.preventDefault()
                       e.stopPropagation()
                       setVel(v, s, vel > 0 ? 0 : 100)

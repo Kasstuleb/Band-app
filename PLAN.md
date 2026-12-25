@@ -164,6 +164,15 @@ same shape, so presets, drum kits and effect chains are plain JSON files.
 - [x] Audio regions follow the tempo (time-stretch)
 - [x] Launched clips recorded onto the timeline, and so into exports
 
+### After phase 3 — first use
+- [x] Drum grid fills its panel; beats sound as they are made; a pattern loops by itself
+- [x] First beat goes onto the timeline by itself
+- [x] Hover labels and names for every control
+- [x] Menu bar (File, Edit, Track, Region, Transport, View, Help) and fuller right-click menus
+- [x] Change a track's instrument
+- [x] Say why a MIDI keyboard does nothing in Safari and on iPad
+- [x] A check run in WebKit, the engine behind Safari
+
 Each phase ends with: tests green, production build run in a real browser,
 fixes, a commit, and a report in `REPORT.md` (what works, what is rough, what
 is missing).

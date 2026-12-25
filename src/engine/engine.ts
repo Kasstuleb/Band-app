@@ -65,6 +65,14 @@ export type ToEngine =
   | { t: 'seek'; beat: number }
   | { t: 'noteOn'; id: ID; note: number; vel: number }
   | { t: 'noteOff'; id: ID; note: number }
+  /**
+   * A note at an exact moment: `frame` counts audio frames on the engine's clock
+   * (a velocity of 0 ends the note). The host sends `time`, the audio clock in
+   * seconds, and the worklet turns it into `frame`.
+   */
+  | { t: 'noteAt'; id: ID; note: number; vel: number; frame: number; time?: number }
+  /** forget the notes still waiting for their moment on this track */
+  | { t: 'unschedule'; id: ID }
   | { t: 'audio'; id: ID; ch: Float32Array[]; sr: number }
   | { t: 'rmAudio'; id: ID }
   | { t: 'launch'; id: ID; slot: number; now?: boolean }
@@ -129,6 +137,8 @@ class RTrack {
   R = new Float32Array(BLOCK)
   /** live note events, packed [on, note, vel] */
   live: number[] = []
+  /** notes waiting for their moment: [frame, 1 on / 0 off, note, velocity, ...] */
+  sched: number[] = []
   /** pending note-offs, packed [note, beat] */
   offs: number[] = []
   peakL = 0
@@ -195,6 +205,8 @@ export class Engine {
   private ck = new Float64Array(3)
   private clickDec: number
   private tickN = 0
+  /** frames rendered so far: the clock that notes with a moment of their own are timed against (the worklet sets it to the audio clock) */
+  clock = 0
   private tickEvery: number
 
   constructor(sr: number, post: (m: FromEngine, transfer?: Transferable[]) => void = () => {}) {
@@ -312,6 +324,16 @@ export class Engine {
       case 'rmAudio':
         this.pool.delete(m.id)
         break
+      case 'noteAt': {
+        const tr = this.tracks.get(m.id)
+        if (tr && tr.sched.length < 4096) tr.sched.push(m.frame, m.vel > 0 ? 1 : 0, m.note, m.vel)
+        break
+      }
+      case 'unschedule': {
+        const tr = this.tracks.get(m.id)
+        if (tr) tr.sched.length = 0
+        break
+      }
       case 'recOn': {
         if (!this.playing || this.rec) break
         this.rec = true
@@ -448,6 +470,7 @@ export class Engine {
     }
     outL.set(n === BLOCK ? this.mL : this.mL.subarray(0, n))
     outR.set(n === BLOCK ? this.mR : this.mR.subarray(0, n))
+    this.clock += n
     this.tickN += n
     if (this.tickN >= this.tickEvery) {
       this.tickN = 0
@@ -659,6 +682,23 @@ export class Engine {
         if (this.rec && this.playing && tr.arm) this.post({ t: 'recNote', id: tr.id, note: live[i + 1], vel: live[i + 2], beat: this.win[0], on: live[i] === 1 })
       }
       live.length = 0
+    }
+    const sched = tr.sched
+    if (sched.length) {
+      // notes with a moment of their own (a pattern looping by itself): those due in this stretch sound at their exact frame
+      const start = this.clock + off
+      const end = start + seg
+      let w = 0
+      for (let i = 0; i < sched.length; i += 4) {
+        if (sched[i] < end) this.pushEv(sched[i] > start ? sched[i] - start : 0, sched[i + 1], sched[i + 2], sched[i + 3])
+        else {
+          sched[w++] = sched[i]
+          sched[w++] = sched[i + 1]
+          sched[w++] = sched[i + 2]
+          sched[w++] = sched[i + 3]
+        }
+      }
+      sched.length = w
     }
     if (this.playing) {
       // note-offs that were already pending come before new note-ons at the same sample

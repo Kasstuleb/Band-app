@@ -9,7 +9,7 @@ import { selectTrack, setTrackPan, setTrackVol } from './actions'
 import { Fader, Knob, Meter, useFrame } from './controls'
 import { useRef } from 'react'
 import { openMenu } from './ContextMenu'
-import { trackMenu } from './menus'
+import { trackMenu, tracksMenu } from './menus'
 
 const PAN = P('pan', 'Pan', -1, 1, 0)
 const SEND = P('send', 'Send', 0, 1, 0, { unit: '%' })
@@ -29,7 +29,15 @@ export function Mixer() {
     if (gr.current) gr.current.style.transform = `scaleY(${Math.min(1, (1 - host.gr) * 2.5).toFixed(3)})`
   })
   return (
-    <div className="mixer">
+    <div
+      className="mixer"
+      onContextMenu={(e) => {
+        // beside the strips: add a track, bring in audio
+        if ((e.target as HTMLElement).closest('.strip:not(.add)')) return
+        e.preventDefault()
+        openMenu(e, tracksMenu(), 'Tracks')
+      }}
+    >
       {tracks.map((t, i) => (
         <Strip key={t.id} track={t} index={i} selected={t.id === sel} buses={buses} />
       ))}

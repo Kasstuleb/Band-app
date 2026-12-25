@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { shortcuts } from '../audio/keyboard'
 import { anyClip } from '../core/ops'
+import type { Track } from '../core/types'
+import { pickFile } from '../state/files'
 import { effects } from '../engine/registry'
 import { store, useProject } from '../state/store'
 import { ui, useUI, type Panel } from '../state/ui'
 import { flushSave } from '../state/projects'
-import { copySelectedClip, cutSelectedClip, deleteSelectedClip, duplicateSelectedClip, importAudioFile, pasteCopiedClip } from './actions'
+import { addRegion, AUDIO_TYPES, copySelectedClip, cutSelectedClip, deleteSelectedClip, duplicateSelectedClip, importAudioFile, pasteCopiedClip } from './actions'
 import { ContextMenuHost } from './ContextMenu'
 import { Arrange } from './Arrange'
 import { AudioEditor } from './AudioEditor'
@@ -15,10 +17,12 @@ import { ExtraDialogs } from './Extras'
 import { Keys } from './Keys'
 import { Launcher } from './Launcher'
 import { importMidiFile } from './menu'
+import { MenuBar } from './MenuBar'
 import { Mixer } from './Mixer'
 import { PianoRoll } from './PianoRoll'
 import { FxChain, SoundPanel } from './Sound'
 import { StepSeq } from './StepSeq'
+import { TooltipHost } from './Tooltip'
 import { TopBar } from './TopBar'
 
 export function App() {
@@ -40,6 +44,7 @@ export function App() {
       <>
         <Start />
         <Dialogs />
+        <TooltipHost />
       </>
     )
   }
@@ -65,11 +70,16 @@ export function App() {
         files.forEach((f) => void importAudioFile(f, f.name, lane?.dataset.lane))
       }}
     >
-      <TopBar />
+      {/* one row of the page, whether or not the menu bar is showing */}
+      <div className="chrome">
+        <MenuBar />
+        <TopBar />
+      </div>
       <main className="main">{view === 'mixer' ? <Mixer /> : view === 'launcher' ? <Launcher /> : <Arrange />}</main>
       <Bottom />
       <Dialogs extra={<ExtraDialogs />} />
       <ContextMenuHost />
+      <TooltipHost />
     </div>
   )
 }
@@ -98,7 +108,7 @@ function Bottom() {
     if (track && clip && clip.kind === 'midi') body = <PianoRoll clipKey={selClip!} track={track} />
     else if (track && track.inst?.type === 'drums' && (!clip || clip.kind === 'pattern')) body = <StepSeq track={track} clipKey={clip ? selClip : null} />
     else if (track && clip && clip.kind === 'audio') body = <AudioEditor clipKey={selClip!} track={track} />
-    else body = <div className="empty">{track ? 'Select a region to edit it, or double-tap an empty spot on the track to make one.' : 'Select a track.'}</div>
+    else body = <EmptyEditor track={track ?? null} />
   } else if (panel === 'sound') {
     body = track ? <SoundPanel track={track} /> : <div className="empty">Select a track to shape its sound.</div>
   } else if (panel === 'fx') {
@@ -136,3 +146,49 @@ function Bottom() {
 }
 
 export { store }
+
+/** Nothing is open in the editor: say what would be, and offer to make it. */
+function EmptyEditor({ track }: { track: Track | null }) {
+  if (!track) {
+    return (
+      <div className="empty">
+        <p>Select a track, or add one, to start.</p>
+        <button type="button" className="btn primary" onClick={() => ui.set({ dialog: 'addTrack' })}>
+          Add a track
+        </button>
+      </div>
+    )
+  }
+  if (track.kind === 'inst') {
+    return (
+      <div className="empty">
+        <p>{track.name} has nothing here yet. Make a region to draw notes in, or press Record and play.</p>
+        <div className="row">
+          <button type="button" className="btn primary" onClick={() => void addRegion(track.id)}>
+            New region at the playhead
+          </button>
+          <button type="button" className="btn" onClick={() => ui.set({ panel: 'keys' })}>
+            Play it with the keys
+          </button>
+        </div>
+      </div>
+    )
+  }
+  if (track.kind === 'audio') {
+    return (
+      <div className="empty">
+        <p>Press Record to record on {track.name}, or bring in an audio file. Select a region to edit it.</p>
+        <button
+          type="button"
+          className="btn primary"
+          onClick={async () => {
+            for (const f of await pickFile(AUDIO_TYPES, true)) await importAudioFile(f, f.name, track.id)
+          }}
+        >
+          Add an audio file…
+        </button>
+      </div>
+    )
+  }
+  return <div className="empty">Tracks send their sound to this bus. Open Effects to shape it.</div>
+}

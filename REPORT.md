@@ -17,7 +17,9 @@ How things were checked:
 
 Where it stands: all three phases are built, and the rough edges listed at
 the end of phase 3 have been worked through (see "After phase 3: the rough
-list" below). 176 unit tests and 209 browser checks pass. Not built: pitch
+list" below), followed by a round on the first minutes of use ("After phase 3:
+first use"). 185 unit tests and 252 browser checks pass in Chrome, and 19 more
+in WebKit, the engine behind Safari. Not built: pitch
 correction (the stretch goal). Not verified: anything that needs ears, an
 iPad, or real MIDI and audio hardware (see the next list).
 
@@ -343,6 +345,93 @@ same slow core, in a worker, so the screen does not freeze.
   by ear. In particular: press and hold on iPad Safari, which handles long
   presses differently from Chrome's emulation, and the sound of the
   time-stretch and of the new distortion.
+
+---
+
+## After phase 3: first use
+
+This round came from a first try of the app in Safari on a Mac, with an empty
+song and the drum grid: the grid sat squeezed against the left edge, a beat
+made in it did not play until it was put on the timeline by hand, buttons did
+not say what they were, and menus were missing things a desktop app has. A
+second note said a keyboard that plays in GarageBand did nothing here.
+
+### Works
+
+| Area | State | Checked by |
+| --- | --- | --- |
+| The drum grid fills the width of its panel; steps share the width, stay at least finger-sized, and the grid scrolls only when there are more steps than fit | Works | browser, Chrome and WebKit |
+| A beat plays as it is made: tapping a step sounds it; the first hit on a track puts the beat on the timeline at bars 1 to 4 (and loops it when it is the first thing in the song), so Space plays it at once | Works | 3 unit tests, browser |
+| A play button in the grid loops one pattern by itself, with a light on the step that sounds. Edits are heard on the next pass. Hits are handed to the engine with their exact moment on the audio clock | Works | 3 unit tests (exact frame at any block size), browser (hits exactly two beats apart round the loop) |
+| Space always plays and stops. Before, with a step focused, it switched that step off instead | Fixed | browser |
+| Hover labels: rest the mouse on any icon button, or reach it with Tab, and its name and key show | Works | browser |
+| Every button, field, slider, region, canvas and picture has a name for screen readers | Works on the screens the check visits (start, tracks, piano roll, drum grid, sound, effects, keys, mixer, clips, five dialogs) | browser check that lists anything unnamed |
+| Menu bar where there is a mouse: File, Edit, Track, Region, Transport, View, Help, with keys shown; move along the bar or use the arrow keys to go from menu to menu. On a touch screen the menu button leads to the same seven menus | Works | browser, both |
+| Right-click additions: steps (loud, medium, soft, off, fill, clear), the pattern (copy, paste, clear, delete), the empty space under the tracks and beside the mixer strips (new track, audio file, paste), tracks (change instrument, new track) | Works | browser |
+| Change a track's instrument and keep its music. A drum machine that becomes a synth keeps its beat as notes | Works | 3 unit tests, browser |
+| Empty editors offer a button that makes the first region, or adds an audio file | Works | browser |
+| Where MIDI keyboards cannot work, the Keys panel and Settings say so and say what does | Works | browser with Safari's and an iPad's name |
+
+### MIDI keyboards, Safari and iPad
+
+A keyboard that plays in GarageBand does nothing in Band when Band runs in
+Safari. Safari has no Web MIDI, on the Mac or on iPad and iPhone, so the page
+never hears the keyboard. This is the browser's limit, not a bug that can be
+fixed in the app. On a Mac, Chrome and Edge do hear it. On an iPad no ordinary
+browser does. The keys on screen and the computer keyboard play everywhere,
+and the app now says all this in the Keys panel instead of staying silent.
+
+### Tried in WebKit for the first time
+
+Until now every browser check ran in Chrome only. `scripts/webkit_check.py`
+now runs 19 checks in WebKit 26.6, the engine behind Safari, with a mouse and
+with a touch screen under an iPad's name: the app starts, the audio engine
+loads, a beat is made and heard, a pattern loops, the keys on screen and the
+computer keyboard play, menus and hover labels work. All pass. This is WebKit
+on Linux, which is not Safari on a Mac or an iPad: it shares the engine but
+not the system audio, the silent switch or the touch handling of a real iPad.
+
+### Rough
+
+- The step light and the hits of a looping pattern are scheduled about a sixth
+  of a second ahead, so a tempo change is heard a moment late, and a step
+  switched off just before it sounds may still sound once.
+- The first beat is always put at bars 1 to 4. If something is already there
+  on that track it is not placed, and the "Put this beat on the timeline"
+  button does it by hand.
+- Changing a drum machine into another instrument turns its patterns into
+  notes for good (undo brings them back, changing back to a drum machine does
+  not).
+- Hover labels show for icon buttons and anything with a description, not for
+  every drum step and piano key, which would be more noise than help.
+- Regions have names for screen readers but cannot be reached with Tab; the
+  timeline, the piano roll and the waveforms are still mouse and touch only.
+
+### Compared with GarageBand
+
+The aim stated in this round was a baseline at least as good as GarageBand.
+It is not there, and some of the gap cannot be closed by more work on this
+kind of app alone:
+
+- **No library of loops and no sampled instruments.** Every sound is
+  synthesized. There is no recorded piano, guitar, strings or drum kit, and
+  no loop browser. This is the largest gap for a beginner.
+- **No Drummer or other player that writes parts for you**, and no chord
+  strips or other smart instruments.
+- **MIDI keyboards only in Chrome and Edge on a computer** (see above).
+- No tuner, no notation view, no lessons, no pitch or timing correction for
+  recordings, no tempo or key changes within a song, no MP3 or AAC export.
+- Tracks cannot be dragged into a new order, regions cannot be selected
+  several at a time, takes cannot be comped.
+
+Where it is level or ahead: the step sequencer, automation of every knob with
+recorded moves, a clip launcher on the desktop, the depth of the synths, and
+that it runs from a link on any computer without installing.
+
+### Not checked
+
+- Real Safari on a Mac, a real iPad, real MIDI and audio hardware, and
+  listening by ear, as before.
 
 ---
 

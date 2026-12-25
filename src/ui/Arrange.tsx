@@ -10,7 +10,7 @@ import { addRegion, deleteSelectedClip, duplicateSelectedClip, selectClip, selec
 import { toggleAutoWrite } from './autowrite'
 import { AutoHead, AutoLaneView, toggleAutomation } from './Automation'
 import { openMenu, useLongPress } from './ContextMenu'
-import { clipMenu, laneMenu, trackMenu } from './menus'
+import { clipMenu, laneMenu, trackMenu, tracksMenu } from './menus'
 import { Fader, Icon, IconBtn, Meter, useDoubleTap, useFrame } from './controls'
 
 /** Width of the track header column. */
@@ -87,7 +87,18 @@ export function Arrange() {
   return (
     <div className="arr">
       <ArrToolbar />
-      <div className="arr-scroll" ref={scroll} onWheel={onWheel}>
+      <div
+        className="arr-scroll"
+        ref={scroll}
+        onWheel={onWheel}
+        onContextMenu={(e) => {
+          // the empty space under the tracks and beside the ruler: add a track, bring in audio, paste
+          const el = e.target as HTMLElement
+          if (el.closest('.track-head, .lane, .ruler, .auto-head, .auto-lane, .clip')) return
+          e.preventDefault()
+          openMenu(e, tracksMenu(), 'Tracks')
+        }}
+      >
         <div className="arr-grid" style={{ width: HEAD_W + total * zoom, '--head': HEAD_W + 'px' } as CSSProperties}>
           <div className="arr-row ruler-row">
             <div className="arr-corner">
@@ -452,7 +463,7 @@ function RecOverlay({ track, zoom, bpm }: { track: Track; zoom: number; bpm: num
   return (
     <div className="rec-overlay" ref={ref}>
       <span className="rec-take" ref={lab} />
-      <canvas ref={cv} height={ROW_H - 8} />
+      <canvas ref={cv} height={ROW_H - 8} aria-hidden="true" />
     </div>
   )
 }
@@ -478,6 +489,9 @@ const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { 
   return (
     <div
       className={`clip ${clip.kind} ${selected ? 'sel' : ''}`}
+      role="button"
+      aria-pressed={selected}
+      aria-label={`${clip.name}: ${clip.kind === 'audio' ? 'audio' : clip.kind === 'pattern' ? 'beat' : 'notes'} region on ${track.name}, from bar ${Math.floor(clip.start / barBeats(store.project)) + 1}`}
       style={{ left: clip.start * zoom, width }}
       onContextMenu={(e) => {
         e.preventDefault()
@@ -622,7 +636,7 @@ function ClipPreview({ clip, track, width, bpm }: { clip: Clip; track: Track; wi
       }
     } else drawWave(g, clip, w, h)
   }, [clip, track.patterns, w, bpm, rev])
-  return <canvas ref={ref} className="clip-preview" />
+  return <canvas ref={ref} className="clip-preview" aria-hidden="true" />
 }
 
 function drawWave(g: CanvasRenderingContext2D, clip: AudioClip, w: number, h: number) {

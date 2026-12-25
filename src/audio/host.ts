@@ -7,7 +7,7 @@ import { Capture, writePlayed } from '../core/capture'
 import { follows, isStretched, playProject, playTrack, stretchesNeeded } from '../core/follow'
 import { pickTake, setTake, splitTakes } from '../core/takes'
 import { audioClip, midiClip } from '../core/factory'
-import { barBeats, beatsToSec, floorTo, secToBeats, uid } from '../core/time'
+import { barBeats, beatsToSec, DRUM_NOTES, floorTo, secToBeats, STEP, stepBeat, uid } from '../core/time'
 import type { ID, Note, Project, Track } from '../core/types'
 import { encodeWav } from '../core/wav'
 import { clipsMsg, songMsg, trackMsg, type FromEngine, type ToEngine } from '../engine/engine'
@@ -111,9 +111,15 @@ class Host {
       this.subscribed = true
       store.subscribe(() => this.sync())
     }
+    const wake = () => {
+      if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume()
+    }
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && this.ctx?.state !== 'running') void this.ctx?.resume()
+      if (!document.hidden) wake()
     })
+    // iPad and iPhone put the sound to sleep after a call, Siri or a trip to another app, and only a touch may wake it
+    window.addEventListener('pointerdown', wake, true)
+    window.addEventListener('keydown', wake, true)
   }
 
   post(m: ToEngine, transfer?: Transferable[]) {
@@ -328,6 +334,7 @@ class Host {
 
   play() {
     if (!this.node) return
+    this.stopPreview()
     this.post({ t: 'play', beat: this.beat })
     this.playing = true
     this.tickAt = performance.now()
@@ -349,8 +356,88 @@ class Host {
   }
 
   toggle() {
-    if (this.playing) this.stop()
+    // Space stops whatever is sounding: a pattern looping by itself, or the song
+    if (this.pv) this.stopPreview()
+    else if (this.playing) this.stop()
     else this.play()
+  }
+
+  // ------------------------------------------------------------------ one drum pattern, looping by itself
+
+  private pv: { trackId: ID; pattern: number; step: number; cycleAt: number; log: number[] } | null = null
+  private pvTimer = 0
+
+  /**
+   * Loop one drum pattern by itself, without the song: for building a beat by
+   * ear. The hits are given to the engine a little ahead with their exact
+   * moment on the audio clock, so the groove is as tight as on the timeline,
+   * and each pass reads the pattern afresh, so edits are heard at once.
+   */
+  startPreview(trackId: ID, pattern: number) {
+    if (!this.node || !this.ctx) return
+    if (this.playing) this.stop()
+    this.stopPreview()
+    this.pv = { trackId, pattern, step: 0, cycleAt: this.ctx.currentTime + 0.06, log: [] }
+    this.pvTimer = window.setInterval(() => this.pvTick(), 25)
+    this.pvTick()
+    ui.set({ preview: trackId })
+  }
+
+  stopPreview() {
+    const pv = this.pv
+    if (!pv) return
+    window.clearInterval(this.pvTimer)
+    this.pv = null
+    this.post({ t: 'unschedule', id: pv.trackId })
+    ui.set({ preview: null })
+  }
+
+  private pvTick() {
+    const pv = this.pv
+    const ctx = this.ctx
+    if (!pv || !ctx) return
+    const t = store.track(pv.trackId)
+    const pat = t?.patterns[pv.pattern]
+    if (!t || !pat || this.playing) return this.stopPreview()
+    const spb = 60 / store.project.bpm
+    // after a pause (a hidden tab) start again from now instead of catching up in a burst
+    if (pv.cycleAt + pat.steps * STEP * spb < ctx.currentTime - 0.3) {
+      pv.cycleAt = ctx.currentTime + 0.06
+      pv.step = 0
+    }
+    const horizon = ctx.currentTime + 0.16
+    for (let guard = 0; guard < 64; guard++) {
+      if (pv.step >= pat.steps) {
+        pv.step = 0
+        pv.cycleAt += pat.steps * STEP * spb
+      }
+      const when = pv.cycleAt + stepBeat(pv.step, t.swing) * spb
+      if (when >= horizon) break
+      for (let v = 0; v < pat.lanes.length; v++) {
+        const vel = pat.lanes[v]?.[pv.step] ?? 0
+        if (vel > 0 && DRUM_NOTES[v] !== undefined) {
+          this.post({ t: 'noteAt', id: t.id, note: DRUM_NOTES[v], vel, frame: 0, time: when })
+          this.post({ t: 'noteAt', id: t.id, note: DRUM_NOTES[v], vel: 0, frame: 0, time: when + 0.1 })
+        }
+      }
+      pv.log.push(when, pv.step)
+      if (pv.log.length > 64) pv.log.splice(0, 2)
+      pv.step++
+    }
+  }
+
+  /** The step of a looping pattern that is sounding right now, or -1. */
+  previewStep(trackId: ID, pattern: number): number {
+    const pv = this.pv
+    if (!pv || !this.ctx || pv.trackId !== trackId || pv.pattern !== pattern) return -1
+    const now = this.ctx.currentTime - (this.ctx.outputLatency || 0)
+    let step = -1
+    for (let i = 0; i < pv.log.length; i += 2) if (pv.log[i] <= now) step = pv.log[i + 1]
+    return step
+  }
+  /** Which pattern of a track is looping by itself, or -1. */
+  previewing(trackId: ID): number {
+    return this.pv && this.pv.trackId === trackId ? this.pv.pattern : -1
   }
 
   /**
@@ -359,6 +446,7 @@ class Host {
    */
   launchSlots(list: { id: ID; slot: number }[]) {
     if (!this.node || !list.length) return
+    this.stopPreview()
     const now = !this.playing
     const go = now ? list.filter((l) => l.slot >= 0) : list
     if (!go.length) return
@@ -380,6 +468,7 @@ class Host {
 
   async record() {
     if (!this.node) return
+    this.stopPreview()
     if (this.recording) {
       this.stop()
       return

@@ -292,6 +292,7 @@ export function SamplerEditor({ track, plugin }: { track: Track; plugin: PluginS
       <div className="smp-wave" ref={wrap}>
         <canvas
           ref={cv}
+          role="img"
           aria-label="Waveform. Drag the bars to set where the sound starts and ends."
           onPointerDown={(e) => {
             const r = e.currentTarget.getBoundingClientRect()

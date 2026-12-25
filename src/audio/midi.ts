@@ -141,3 +141,17 @@ export const midiSupported = () => {
     return true
   }
 }
+
+/**
+ * Why a MIDI keyboard cannot be used in this browser, and what does work, or ''
+ * when MIDI is available. Safari, on the Mac and on iPad and iPhone, has no
+ * Web MIDI; Chrome and Edge on a computer do.
+ */
+export function midiHelp(): string {
+  if (midiSupported()) return ''
+  const ua = navigator.userAgent
+  const touchApple = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+  if (touchApple) return 'Browsers on iPad and iPhone cannot see MIDI keyboards, so a connected keyboard will not play here. Play the keys on screen, or open Band in Chrome on a computer to use the keyboard.'
+  if (/Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua)) return 'Safari cannot see MIDI keyboards. Open Band in Chrome or Edge to play with one. Your computer keyboard and the keys on screen work here.'
+  return 'This browser cannot see MIDI keyboards here. Chrome and Edge can. Your computer keyboard and the keys on screen work everywhere.'
+}

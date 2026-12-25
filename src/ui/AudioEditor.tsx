@@ -251,6 +251,8 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
       <div className="ae-body" ref={wrap}>
         <canvas
           ref={cv}
+          role="img"
+          aria-label={`Waveform of ${clip.name}. Drag the bars at its ends to trim it and the corners to fade it.`}
           onPointerDown={(e) => {
             const r = e.currentTarget.getBoundingClientRect()
             const x = e.clientX - r.left

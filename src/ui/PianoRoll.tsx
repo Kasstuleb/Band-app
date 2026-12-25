@@ -659,7 +659,11 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
         <IconBtn icon="plus" label="Zoom in" onClick={() => ((view.current.ppb = Math.min(400, view.current.ppb * 1.3)), clampView())} />
       </div>
       <div className="pr-body" ref={wrap}>
-        <canvas ref={cv} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onWheel={onWheel} onContextMenu={onMenu} />
+        <canvas
+          ref={cv}
+          role="img"
+          aria-label={`Piano roll of ${clip.name}: ${clip.notes.length} ${clip.notes.length === 1 ? 'note' : 'notes'}. Tap to draw a note, drag to move it, drag its end to resize it.`}
+          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onWheel={onWheel} onContextMenu={onMenu} />
       </div>
     </div>
   )
