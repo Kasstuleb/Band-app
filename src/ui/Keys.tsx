@@ -23,6 +23,8 @@ export function MidiLine() {
     return () => window.clearTimeout(t)
   }, [at])
   const st = midiStatus(state, inputs)
+  // inside the iPhone and iPad app there is a system list of Bluetooth MIDI keyboards to connect
+  const bluetooth = (window as Window & { __bandMIDI?: { bluetooth?: () => void } }).__bandMIDI?.bluetooth
   const [details, setDetails] = useState(false)
   const [, tick] = useState(0)
   // while the details are open they follow what happens, so a key pressed shows up at once
@@ -38,6 +40,11 @@ export function MidiLine() {
       {st.action ? (
         <button type="button" className="btn small" onClick={() => void initMidi()}>
           {st.action}
+        </button>
+      ) : null}
+      {bluetooth ? (
+        <button type="button" className="btn small" onClick={() => bluetooth()}>
+          Bluetooth keyboards…
         </button>
       ) : null}
       <button type="button" className="btn small" aria-expanded={details} onClick={() => setDetails(!details)}>

@@ -134,6 +134,61 @@ are kept inside the app and copied over afterwards.
 
 The GitHub Pages install has none of these limits.
 
+## Band as a downloaded app
+
+The files are on the repository's **Releases** page, under "Band apps":
+<https://github.com/Kasstuleb/Band-app/releases/tag/apps>. Each app is a
+window round the same Band that is on the web. It fetches Band the first time
+it is opened, keeps it for offline use, and picks up new versions by itself,
+so an installed app never has to be downloaded again when Band changes. Songs
+are kept inside each app, separately from the browser's.
+
+None of these is signed with a paid Apple or Microsoft certificate, so each
+system asks for a confirmation once.
+
+**Mac** (`Band-mac-arm64.dmg` for Macs with Apple's own chips, `x64` for
+older Intel Macs)
+
+1. Open the .dmg and drag Band to Applications.
+2. Open Band. The Mac says it cannot check it. Close that message.
+3. Open **System Settings → Privacy & Security**, scroll down to "Band was
+   blocked", and click **Open Anyway**. This is needed only once.
+4. MIDI keyboards work as soon as they are plugged in. A Bluetooth keyboard
+   is connected first in the Mac's **Audio MIDI Setup** app.
+
+**Windows** (`Band-Setup.exe`)
+
+1. Run it. Windows shows "Windows protected your PC": click **More info**,
+   then **Run anyway**.
+2. Band installs and opens, and is in the Start menu from then on.
+
+**iPhone and iPad** (`Band-iOS-Xcode-project.zip`)
+
+Apple does not allow apps on an iPhone or iPad from a downloaded file. An app
+gets there through the App Store or TestFlight (both need Apple's paid
+developer programme), or straight from Xcode on your own Mac, which is free
+and lasts seven days at a time:
+
+1. On the Mac, install **Xcode** from the App Store and open it once.
+2. Unzip the project and open `Band.xcodeproj`.
+3. **Xcode → Settings → Accounts**: add your Apple ID.
+4. Click **Band** at the top of the left column, then the **Signing &
+   Capabilities** tab. Choose your name under **Team**. If Xcode says the
+   identifier is taken, change `io.github.kasstuleb.band` to anything of your
+   own, such as `com.yourname.band`.
+5. Connect the iPhone or iPad by cable and tap Trust on it. On the device,
+   switch on **Settings → Privacy & Security → Developer Mode** (it restarts).
+6. Choose the device at the top of the Xcode window and press the Play
+   button. The first time, the device asks you to trust yourself: **Settings
+   → General → VPN & Device Management → your Apple ID → Trust**.
+7. After seven days the app stops opening: connect the device and press Play
+   again. Songs are kept. With the paid programme this becomes a year, and
+   TestFlight can put the app on other people's devices.
+
+In this app MIDI keyboards work: USB ones when plugged in, Bluetooth ones
+from the **Bluetooth keyboards…** button in the Keys tab. This app has been
+compiled but not run on a device by its author.
+
 ## Playing from a keyboard
 
 - **A MIDI keyboard** works where the browser has Web MIDI: Chrome and Edge
