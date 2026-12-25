@@ -3846,3 +3846,74 @@ input[type='range'].range {
     border-left: 0;
   }
 }
+
+/* ---- editing tools ---- */
+.tools {
+  display: inline-flex;
+  gap: 2px;
+}
+.clip.cutting {
+  cursor: crosshair;
+}
+.clip.cutting .clip-handle {
+  pointer-events: none;
+}
+.clip.cutting::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--cut, -10px);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  box-shadow: 0 0 0 1px var(--ink);
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+}
+@media (hover: hover) {
+  .clip.cutting:hover::before {
+    opacity: 1;
+  }
+}
+.toolbar .wide-only {
+  display: contents;
+}
+@media (max-width: 1320px) {
+  /* an iPad on its side: the name gives way so that snap and zoom stay in reach; closing the gap is in the region's menu */
+  .toolbar .wide-only {
+    display: none;
+  }
+  .toolbar .clip-name-input {
+    width: 64px;
+  }
+  .toolbar .write-long {
+    display: none;
+  }
+}
+
+/* ---- phones ---- */
+.dialog {
+  min-width: 0;
+  max-width: 100%;
+}
+.dialog-body {
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  /* label above value, so long lines have the whole width */
+  .dialog .info {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px 0;
+  }
+  .dialog .info dd {
+    margin: 0 0 14px;
+    overflow-wrap: anywhere;
+  }
+  /* the master strip scrolls with the others: pinned, it would cover half the mixer */
+  .strip.master {
+    position: static;
+    box-shadow: none;
+  }
+}

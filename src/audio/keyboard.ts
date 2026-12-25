@@ -30,8 +30,20 @@ export interface Shortcuts {
   onSave: (() => boolean) | null
   /** arrow keys: steps to the right and up; `big` when Shift is held */
   onNudge: ((dx: number, dy: number, big: boolean) => boolean) | null
+  /** cut at the playhead; `all` for every track */
+  onSplit: ((all: boolean) => boolean) | null
+  /** drop what is before ('start') or after ('end') the playhead in the selected region */
+  onTrim: ((side: 'start' | 'end') => boolean) | null
+  /** delete the selected region and close the gap */
+  onRipple: (() => boolean) | null
+  /** switch between the pointer and the scissors; with a tool named, to that one */
+  onTool: ((tool?: 'select' | 'cut') => boolean) | null
+  /** step the playhead by a grid step */
+  onStep: ((dir: -1 | 1, big: boolean) => boolean) | null
+  /** zoom the timeline in (1) or out (-1) */
+  onZoom: ((dir: -1 | 1) => boolean) | null
 }
-export const shortcuts: Shortcuts = { onDelete: null, onDuplicate: null, onCopy: null, onCut: null, onPaste: null, onSelectAll: null, onSave: null, onNudge: null }
+export const shortcuts: Shortcuts = { onDelete: null, onDuplicate: null, onCopy: null, onCut: null, onPaste: null, onSelectAll: null, onSave: null, onNudge: null, onSplit: null, onTrim: null, onRipple: null, onTool: null, onStep: null, onZoom: null }
 
 function typing(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null
@@ -59,6 +71,10 @@ export function initKeyboard() {
       else if (k === 'x' && shortcuts.onCut?.()) e.preventDefault()
       else if (k === 'v' && shortcuts.onPaste?.()) e.preventDefault()
       else if (k === 'a' && shortcuts.onSelectAll?.()) e.preventDefault()
+      // cut at the playhead: E as in Ableton, K as in Premiere, T as in Logic (where the browser lets it through)
+      else if (k === 'e' || k === 'k' || k === 't') {
+        if (shortcuts.onSplit?.(e.shiftKey)) e.preventDefault()
+      }
       else if (k === 's') {
         // there is nothing to save by hand, but the habit should not open the browser's save dialog
         e.preventDefault()
@@ -77,7 +93,28 @@ export function initKeyboard() {
       return
     }
     if (k === 'Delete' || k === 'Backspace') {
-      if (shortcuts.onDelete?.()) e.preventDefault()
+      if (e.shiftKey ? shortcuts.onRipple?.() : shortcuts.onDelete?.()) e.preventDefault()
+      return
+    }
+    if (k === 'Escape') {
+      shortcuts.onTool?.('select')
+      return
+    }
+    // the editing keys go by where they sit, so they are the same on every keyboard layout
+    if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+      if (shortcuts.onTrim?.(e.code === 'BracketLeft' ? 'start' : 'end')) e.preventDefault()
+      return
+    }
+    if (e.code === 'Comma' || e.code === 'Period') {
+      if (shortcuts.onStep?.(e.code === 'Comma' ? -1 : 1, e.shiftKey)) e.preventDefault()
+      return
+    }
+    if (e.code === 'Minus' || e.code === 'Equal') {
+      if (shortcuts.onZoom?.(e.code === 'Minus' ? -1 : 1)) e.preventDefault()
+      return
+    }
+    if (e.code === 'KeyB' && !e.repeat) {
+      shortcuts.onTool?.()
       return
     }
     if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') {

@@ -404,10 +404,22 @@ function Help() {
         <dd>Duplicate the selected region or notes</dd>
         <dt>Ctrl or ⌘ + C, X, V</dt>
         <dd>Copy, cut and paste the selected region or notes. Regions paste at the playhead on the selected track.</dd>
+        <dt>Ctrl or ⌘ + E</dt>
+        <dd>Cut at the playhead: the selected region, or whatever the playhead crosses on the selected track. Add Shift to cut every track. Ctrl or ⌘ + K does the same.</dd>
+        <dt>B</dt>
+        <dd>Scissors: tap or click a region to cut it right there. B again or Esc brings the pointer back.</dd>
+        <dt>[ and ]</dt>
+        <dd>Trim the selected region: [ drops what is before the playhead, ] what is after it.</dd>
+        <dt>Shift + Delete</dt>
+        <dd>Delete the selected region and close the gap it leaves on its track</dd>
+        <dt>, and .</dt>
+        <dd>Step the playhead back and forward by one grid step, to line up a cut. Add Shift for a bar.</dd>
+        <dt>- and =</dt>
+        <dd>Zoom the timeline out and in. On a trackpad, pinch; on a touch screen, spread two fingers. Two fingers moved together scroll.</dd>
         <dt>Ctrl or ⌘ + A</dt>
         <dd>Select every note in the piano roll</dd>
         <dt>Arrow keys</dt>
-        <dd>Move the selected notes: left and right by one grid step, up and down by a semitone. Add Shift for an octave.</dd>
+        <dd>Move the selected notes: left and right by one grid step, up and down by a semitone. Add Shift for an octave. With no notes selected they move the selected region: left and right along its track (Shift for a bar), up and down to the next track.</dd>
         <dt>Right-click</dt>
         <dd>A menu for whatever is under the pointer: regions, tracks, notes, clips, drum rows and knobs. On a touch screen, press and hold.</dd>
         <dt>Ctrl or ⌘ + wheel</dt>

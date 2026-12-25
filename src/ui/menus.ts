@@ -29,6 +29,8 @@ import {
   selectTrack,
   sendSelectedToLauncher,
   splitSelectedClip,
+  rippleDeleteSelectedClip,
+  trimSelectedClip,
 } from './actions'
 import { toggleAutomation } from './Automation'
 import { toggleAutoWrite } from './autowrite'
@@ -49,7 +51,9 @@ export function clipMenu(clipId: ID, trackId: ID): CtxItem[] {
     { label: 'Rename…', onClick: () => void renameClip(clipId) },
     { label: 'Volume and fades…', sep: true, onClick: () => ui.set({ dialog: 'fades' }) },
     ...(partner ? [{ label: `Crossfade with ${(partner.a.id === clipId ? partner.b : partner.a).name}`, onClick: () => void crossfadeSelected() } as CtxItem] : []),
-    { label: 'Split at the playhead', icon: 'split', sep: true, onClick: splitSelectedClip },
+    { label: 'Split at the playhead', icon: 'split', hint: key('E'), sep: true, onClick: splitSelectedClip },
+    { label: 'Trim the start to the playhead', icon: 'trimL', hint: '[', onClick: () => void trimSelectedClip('start') },
+    { label: 'Trim the end to the playhead', icon: 'trimR', hint: ']', onClick: () => void trimSelectedClip('end') },
     { label: 'Duplicate', icon: 'copy', hint: key('D'), onClick: duplicateSelectedClip },
     { label: 'Copy', hint: key('C'), onClick: copySelectedClip },
     { label: 'Cut', hint: key('X'), onClick: cutSelectedClip },
@@ -99,6 +103,7 @@ export function clipMenu(clipId: ID, trackId: ID): CtxItem[] {
       : []),
     { label: 'Copy to a clip slot', icon: 'grid', sep: !loops || (c.kind === 'audio' && !!c.takes && c.takes.length > 1), onClick: sendSelectedToLauncher },
     { label: 'Delete', icon: 'trash', hint: '⌫', danger: true, sep: true, onClick: deleteSelectedClip },
+    { label: 'Delete and close the gap', icon: 'ripple', hint: '⇧⌫', danger: true, onClick: () => void rippleDeleteSelectedClip() },
   ]
 }
 

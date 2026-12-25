@@ -13,6 +13,8 @@ export interface UIState {
   zoom: number
   /** snap grid in beats (0 = off) */
   snap: number
+  /** what a tap on a region does in the timeline: select and drag it, or cut it there */
+  tool: 'select' | 'cut'
   dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades' | 'fxpick' | 'jam' | 'stems'
   /** where the effect being picked will go: the track (or 'master') and the place in its chain */
   fxAt: { track: string; at: number } | null
@@ -90,6 +92,7 @@ class UI {
     selClip: null,
     zoom: 28,
     snap: 0.25,
+    tool: 'select',
     dialog: null,
     toast: '',
     update: false,

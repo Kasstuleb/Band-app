@@ -7,7 +7,7 @@ import { effects } from '../engine/registry'
 import { store, useProject } from '../state/store'
 import { ui, useUI, type Panel } from '../state/ui'
 import { flushSave } from '../state/projects'
-import { addRegion, AUDIO_TYPES, copySelectedClip, cutSelectedClip, deleteSelectedClip, duplicateSelectedClip, importAudioFile, pasteCopiedClip } from './actions'
+import { addRegion, AUDIO_TYPES, copySelectedClip, cutSelectedClip, deleteSelectedClip, duplicateSelectedClip, importAudioFile, nudgeSelectedClip, pasteCopiedClip, rippleDeleteSelectedClip, splitAtPlayhead, stepPlayhead, trimSelectedClip, zoomBy } from './actions'
 import { ContextMenuHost } from './ContextMenu'
 import { Arrange } from './Arrange'
 import { AudioEditor } from './AudioEditor'
@@ -36,6 +36,22 @@ export function App() {
     shortcuts.onCopy = copySelectedClip
     shortcuts.onCut = cutSelectedClip
     shortcuts.onPaste = () => pasteCopiedClip()
+    shortcuts.onNudge = nudgeSelectedClip
+    shortcuts.onSplit = (all) => (ui.state.view === 'arrange' ? splitAtPlayhead(all) : false)
+    shortcuts.onTrim = (side) => (ui.state.view === 'arrange' ? trimSelectedClip(side) : false)
+    shortcuts.onRipple = rippleDeleteSelectedClip
+    shortcuts.onTool = (tool) => {
+      ui.set({ tool: tool ?? (ui.state.tool === 'cut' ? 'select' : 'cut') })
+      return true
+    }
+    shortcuts.onStep = (dir, big) => {
+      stepPlayhead(dir, big)
+      return true
+    }
+    shortcuts.onZoom = (dir) => {
+      zoomBy(dir > 0 ? 1.3 : 1 / 1.3)
+      return true
+    }
     shortcuts.onSave = () => {
       void flushSave().then(() => ui.toast('Saved. MUSI saves by itself as you work.'))
       return true

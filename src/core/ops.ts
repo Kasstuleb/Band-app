@@ -127,6 +127,65 @@ export function splitClip(p: Project, clipId: ID, beat: number): ID | null {
   return right.id
 }
 
+/** Split every region that a beat falls inside: on the given tracks, or on every track. Returns the new right-hand parts. */
+export function splitAt(p: Project, beat: number, trackIds?: ID[]): ID[] {
+  const out: ID[] = []
+  for (const t of p.tracks) {
+    if (trackIds && !trackIds.includes(t.id)) continue
+    for (const c of [...t.clips]) {
+      const r = splitClip(p, c.id, beat)
+      if (r) out.push(r)
+    }
+  }
+  return out
+}
+
+/**
+ * Cut a region back to a beat inside it: 'start' drops what comes before the beat, 'end' what comes after.
+ * Returns the id of the part that is kept (a new id when the start was dropped), or null when the beat is not inside.
+ */
+export function trimClip(p: Project, clipId: ID, beat: number, side: 'start' | 'end'): ID | null {
+  const right = splitClip(p, clipId, beat)
+  if (!right) return null
+  deleteClip(p, side === 'start' ? clipId : right)
+  return side === 'start' ? right : clipId
+}
+
+/** Remove a region and close the gap: everything later on its track moves left by the region's length. */
+export function rippleDelete(p: Project, clipId: ID): boolean {
+  const f = findClip(p, clipId)
+  if (!f) return false
+  const len = clipBeats(f.clip, p.bpm)
+  const from = f.clip.start
+  f.track.clips.splice(f.index, 1)
+  for (const c of f.track.clips) if (c.start >= from + len - 1e-6) c.start = Math.max(0, c.start - len)
+  return true
+}
+
+/** Slide a region along its track. */
+export function nudgeClip(p: Project, clipId: ID, beats: number): boolean {
+  const f = findClip(p, clipId)
+  if (!f) return false
+  const to = Math.max(0, f.clip.start + beats)
+  if (to === f.clip.start) return false
+  f.clip.start = to
+  return true
+}
+
+/** Move a region to the nearest track above or below that can hold it. */
+export function shiftClipTrack(p: Project, clipId: ID, dir: -1 | 1): ID | null {
+  const f = findClip(p, clipId)
+  if (!f) return null
+  for (let i = p.tracks.indexOf(f.track) + dir; i >= 0 && i < p.tracks.length; i += dir) {
+    const to = p.tracks[i]
+    if (!compatible(f.clip, to)) continue
+    f.track.clips.splice(f.index, 1)
+    to.clips.push(f.clip)
+    return to.id
+  }
+  return null
+}
+
 /** Move note starts (and optionally ends) onto a grid. */
 export function quantizeNotes(notes: Note[], grid: number, ids: Set<ID> | null, strength = 1) {
   if (grid <= 0) return

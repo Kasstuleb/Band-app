@@ -5,9 +5,9 @@ import { newZone } from '../core/sampler'
 import { saveItem } from '../state/library'
 import { host } from '../audio/host'
 import { audioClip as audioClipOf, instTrack, midiClip, newTrack, patternClip } from '../core/factory'
-import { chain } from '../core/chains'
+import { chain, tuneToSong } from '../core/chains'
 import { addLoop, KEY_DEFAULT, loopById, LOOPS, type AddedLoop, type Loop, type SongKey } from '../core/loops'
-import { anyClip, changeInstrument, cloneClip, compatible, deleteClip, duplicateClip, duplicateTrack as dupTrack, findClip, findPlugin, findSlot, moveTrack as mvTrack, pasteClip, removeTrack, splitClip } from '../core/ops'
+import { anyClip, changeInstrument, cloneClip, compatible, deleteClip, duplicateClip, duplicateTrack as dupTrack, findClip, findPlugin, findSlot, moveTrack as mvTrack, nudgeClip, pasteClip, removeTrack, rippleDelete, shiftClipTrack, splitAt, splitClip, trimClip } from '../core/ops'
 import { barBeats, faderToGain, floorTo, gainToFader, patternBeats } from '../core/time'
 import type { Clip, ID, PluginState, SamplerZone, Track } from '../core/types'
 import { defaults, toNorm } from '../engine/plugin'
@@ -190,17 +190,92 @@ export function duplicateSelectedClip(): boolean {
   return !!nid
 }
 
-export function splitSelectedClip(): boolean {
+/** The playhead, on the snap grid when there is one. */
+function playheadBeat(): number {
+  const g = ui.state.snap < 0 ? barBeats(store.project) : ui.state.snap
+  return g > 0 ? Math.round(host.now() / g) * g : host.now()
+}
+
+/**
+ * Cut at the playhead. The selected region when the playhead is inside it; otherwise whatever the playhead
+ * crosses on the selected track; with `all`, on every track.
+ */
+export function splitAtPlayhead(all = false): boolean {
+  const at = playheadBeat()
   const id = ui.state.selClip
-  if (!id) return false
-  const snap = ui.state.snap
-  const at = snap > 0 ? Math.round(host.now() / snap) * snap : host.now()
+  let made: ID[] = []
+  store.update((p) => {
+    if (!all && id) {
+      const r = splitClip(p, id, at)
+      if (r) made = [r]
+    }
+    if (!made.length) made = splitAt(p, at, all || !ui.state.selTrack ? undefined : [ui.state.selTrack])
+  })
+  if (!made.length) ui.toast(all ? 'Nothing under the playhead to cut' : 'Put the playhead inside a region to cut it')
+  else if (made.length > 1) ui.toast(`Cut ${made.length} regions at the playhead`)
+  return made.length > 0
+}
+export const splitSelectedClip = () => splitAtPlayhead()
+
+/** Cut one region at a beat: what the scissors do. */
+export function cutClipAt(clipId: ID, beat: number): boolean {
   let nid: ID | null = null
   store.update((p) => {
-    nid = splitClip(p, id, at)
+    nid = splitClip(p, clipId, beat)
   })
-  if (!nid) ui.toast('Put the playhead inside the region to split it')
   return !!nid
+}
+
+/** Drop the part of the selected region before ('start') or after ('end') the playhead. */
+export function trimSelectedClip(side: 'start' | 'end'): boolean {
+  const id = ui.state.selClip
+  if (!id) return false
+  const at = playheadBeat()
+  let kept: ID | null = null
+  store.update((p) => {
+    kept = trimClip(p, id, at, side)
+  })
+  if (!kept) ui.toast('Put the playhead inside the selected region to trim it')
+  else ui.set({ selClip: kept })
+  return !!kept
+}
+
+/** Delete the selected region and pull everything after it on the track up to close the gap. */
+export function rippleDeleteSelectedClip(): boolean {
+  const id = ui.state.selClip
+  if (!id || !findClip(store.project, id)) return false
+  store.update((p) => void rippleDelete(p, id))
+  ui.set({ selClip: null })
+  return true
+}
+
+/** Arrow keys on the timeline: left and right slide the selected region by a grid step (a bar with `big`), up and down change its track. */
+export function nudgeSelectedClip(dx: number, dy: number, big: boolean): boolean {
+  const id = ui.state.selClip
+  if (!id || !findClip(store.project, id) || ui.state.view !== 'arrange') return false
+  if (dx) {
+    const bar = barBeats(store.project)
+    const g = big ? bar : ui.state.snap < 0 ? bar : ui.state.snap || 0.0625
+    store.update((p) => void nudgeClip(p, id, dx * g), { key: 'clip-nudge:' + id })
+  } else if (dy) {
+    let to: ID | null = null
+    store.update((p) => {
+      to = shiftClipTrack(p, id, dy > 0 ? -1 : 1)
+    })
+    if (to) ui.set({ selTrack: to })
+  }
+  return true
+}
+
+/** Step the playhead by a grid step, to line up a cut. */
+export function stepPlayhead(dir: -1 | 1, big = false) {
+  const bar = barBeats(store.project)
+  const g = big ? bar : ui.state.snap < 0 ? bar : ui.state.snap || 0.25
+  host.seek(Math.max(0, Math.round((host.now() + dir * g) / g) * g))
+}
+
+export function setTool(tool: 'select' | 'cut') {
+  ui.set({ tool })
 }
 
 /** The kind of audition phrase that suits a preset category. */
@@ -533,7 +608,7 @@ export async function addAmpTrack(kind: 'guitar' | 'bass') {
 
 /** Put a ready-made amp and effects chain on a track, in place of what is there. */
 export function setTrackChain(trackId: ID, name: string) {
-  const fx = chain(name)
+  const fx = tuneToSong(chain(name), store.project.key)
   if (!fx.length) return
   store.update((p) => {
     const t = p.tracks.find((x) => x.id === trackId)
