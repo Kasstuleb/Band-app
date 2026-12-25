@@ -1,4 +1,4 @@
-import { pairColor } from '../core/factory'
+import { mixColors } from '../core/factory'
 import { type CSSProperties } from 'react'
 import { host } from '../audio/host'
 import { faderToGain, gainToDb, gainToFader } from '../core/time'
@@ -84,7 +84,7 @@ function Strip({ track, index, selected, buses }: { track: Track; index: number;
   return (
     <div
       className={`strip ${selected ? 'sel' : ''} ${track.kind}`}
-      style={{ '--c': track.color, '--c2': pairColor(track.color) } as CSSProperties}
+      style={{ '--c': track.color, '--mix': mixColors(track.color) } as CSSProperties}
       onPointerDown={() => selectTrack(track.id)}
       onContextMenu={(e) => {
         if ((e.target as HTMLElement).closest('[role=slider], select')) return

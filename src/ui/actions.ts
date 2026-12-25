@@ -1,12 +1,15 @@
 /** Edits shared by several components. */
-import { assignKit, DRUM_IDS, kitOf, type DrumKitData } from '../core/drumkit'
+import { assignKit, DRUM_IDS, kitOf, voiceFor, type DrumKitData } from '../core/drumkit'
+import { planPack } from '../core/soundpack'
+import { newZone } from '../core/sampler'
+import { saveItem } from '../state/library'
 import { host } from '../audio/host'
 import { audioClip as audioClipOf, instTrack, midiClip, newTrack, patternClip } from '../core/factory'
 import { chain } from '../core/chains'
 import { addLoop, KEY_DEFAULT, loopById, LOOPS, type AddedLoop, type Loop, type SongKey } from '../core/loops'
 import { anyClip, changeInstrument, cloneClip, compatible, deleteClip, duplicateClip, duplicateTrack as dupTrack, findClip, findPlugin, findSlot, moveTrack as mvTrack, pasteClip, removeTrack, splitClip } from '../core/ops'
 import { barBeats, faderToGain, floorTo, gainToFader, patternBeats } from '../core/time'
-import type { Clip, ID, PluginState } from '../core/types'
+import type { Clip, ID, PluginState, SamplerZone, Track } from '../core/types'
 import { defaults, toNorm } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
 import { local } from '../state/claude'
@@ -75,7 +78,7 @@ export function playExample(trackId: ID, kind: 'drums' | 'bass' | 'chord' | 'not
 export function setSkin(skin: 'dark' | 'light') {
   document.documentElement.dataset.skin = skin
   // the browser's own bars (the address bar, the iPad's status bar) take the colour of the page
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', skin === 'light' ? '#f0efeb' : '#050505')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', skin === 'light' ? '#e7dccb' : '#050505')
   local.set('musi.skin', skin)
   ui.set({ skin })
 }
@@ -641,4 +644,105 @@ export async function setDrumSample(trackId: ID, voice: number, file: Blob | nul
     } else delete samples[id]
     pl.data = { samples, names }
   })
+}
+
+
+/**
+ * Bring in a sound pack: a zip (or a handful of files) of samples. Every folder in it becomes an instrument track:
+ * a drum kit, a keyboard that plays the sampled notes across the keys, or pads. An .sfz file in the pack decides
+ * its own layout. Each one is also kept in the library, so that it is there in other songs.
+ */
+export async function importSoundPack(picked: File[]): Promise<void> {
+  const blobs = new Map<string, Blob>()
+  const sfz: Record<string, string> = {}
+  let packName = 'Sound pack'
+  for (const f of picked) {
+    if (/\.zip$/i.test(f.name)) {
+      packName = f.name.replace(/\.zip$/i, '')
+      const { unzipSync, strFromU8 } = await import('fflate')
+      let inside: Record<string, Uint8Array>
+      try {
+        inside = unzipSync(new Uint8Array(await f.arrayBuffer()))
+      } catch {
+        return ui.toast('That zip could not be opened.', 5000)
+      }
+      for (const [path, data] of Object.entries(inside)) {
+        const name = path.split('/').pop() ?? path
+        if (name.startsWith('._') || path.includes('__MACOSX') || !data.length) continue
+        if (AUDIO_EXT.test(name)) blobs.set(path, new Blob([data as Uint8Array<ArrayBuffer>]))
+        else if (/\.sfz$/i.test(name)) sfz[path] = strFromU8(data)
+      }
+    } else if (/\.sfz$/i.test(f.name)) sfz[f.name] = await f.text()
+    else if (AUDIO_EXT.test(f.name) || f.type.startsWith('audio/')) blobs.set(f.name, f)
+  }
+  if (!blobs.size) return ui.toast('No sound files in there. A sound pack is a zip of WAV, MP3, M4A, FLAC or AIFF files, with or without an .sfz file.', 6000)
+  const plan = planPack([...blobs.keys()], sfz, packName).slice(0, 12)
+  ui.toast(`Reading ${plan.length} instrument${plan.length > 1 ? 's' : ''} from ${packName}…`, 4000)
+  const audio = new Map<string, { id: ID; dur: number; sr: number }>()
+  const load = async (file: string) => {
+    if (audio.has(file)) return audio.get(file)
+    try {
+      const { id, buf } = await host.importAudio(blobs.get(file)!)
+      audio.set(file, { id, dur: buf.duration, sr: buf.sampleRate })
+    } catch {
+      /* a file that is not sound after all */
+    }
+    return audio.get(file)
+  }
+  const made: Track[] = []
+  for (const inst of plan) {
+    let track: Track | null = null
+    const index = store.project.tracks.length + made.length
+    if (inst.kind === 'drums') {
+      const samples: NonNullable<DrumKitData['samples']> = {}
+      const names: Record<string, string> = {}
+      for (const { voice, file } of assignKit(inst.files)) {
+        const a = await load(file)
+        if (!a) continue
+        samples[voice] = { audioId: a.id }
+        // a drum that got a sound its name does not fit is called what the file is called
+        if (voiceFor(file.split('/').pop() ?? file) !== voice) names[voice] = (file.split('/').pop() ?? file).replace(/\.[a-z0-9]+$/i, '').slice(0, 14)
+      }
+      if (!Object.keys(samples).length) continue
+      track = instTrack('drums', undefined, inst.name, index)
+      const pl = track.inst!
+      pl.data = { samples, names }
+      pl.preset = inst.name
+      for (const v of Object.keys(samples)) {
+        pl.params[v + '_decay'] = 0.5
+        pl.params[v + '_tone'] = 0.5
+        pl.params[v + '_tune'] = 0
+      }
+    } else {
+      const zones: SamplerZone[] = []
+      for (const z of inst.zones) {
+        const a = await load(z.file)
+        if (!a) continue
+        const zone = newZone(a.id, (z.file.split('/').pop() ?? z.file).replace(/\.[a-z0-9]+$/i, ''), a.dur)
+        zone.root = z.root
+        zone.lo = z.lo
+        zone.hi = z.hi
+        zone.tune = z.tune ?? 0
+        zone.gain = z.gain ?? 1
+        if (z.loop && z.loop[1] > z.loop[0]) {
+          zone.loop = true
+          zone.loopStart = Math.min(a.dur, z.loop[0] / a.sr)
+          zone.loopEnd = Math.min(a.dur, z.loop[1] / a.sr)
+        }
+        zones.push(zone)
+      }
+      if (!zones.length) continue
+      track = instTrack('sampler', undefined, inst.name, index)
+      track.inst!.data = { zones }
+      track.inst!.preset = inst.name
+    }
+    made.push(track)
+    const pl = track.inst!
+    await saveItem({ kind: 'preset', name: inst.name, plugin: pl.type, params: { ...pl.params }, data: pl.data }).catch(() => {})
+  }
+  if (!made.length) return ui.toast('Those files could not be read as sound.', 5000)
+  store.update((p) => void p.tracks.push(...made))
+  ui.set({ selTrack: made[0].id, selClip: null, view: 'arrange', panel: 'keys', dialog: null })
+  const names = made.map((t) => t.name)
+  ui.toast(`${made.length} new track${made.length > 1 ? 's' : ''} from ${packName}: ${names.slice(0, 4).join(', ')}${names.length > 4 ? '…' : ''}. They are in your presets too.`, 7000)
 }

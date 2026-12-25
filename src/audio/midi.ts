@@ -3,6 +3,7 @@ import { fromNorm } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
 import { faderToGain } from '../core/time'
 import { store } from '../state/store'
+import { newPlugin } from '../core/factory'
 import { claudeRuntime, local } from '../state/claude'
 import { ui } from '../state/ui'
 import { Pedal } from '../core/pedal'
@@ -130,7 +131,27 @@ function onMessage(e: MIDIMessageEvent) {
       return
     }
     const tgt = store.project.midiMap[cc]
-    if (tgt) applyTarget(tgt, d2 / 127, 'midi-' + cc)
+    if (tgt) return applyTarget(tgt, d2 / 127, 'midi-' + cc)
+    // the modulation wheel, unless it is linked to something else, is the vibrato of the track being played:
+    // the first push switches it on, and all the way back is none at all
+    if (d1 === 1) {
+      const id = target()
+      const t = id ? store.project.tracks.find((x) => x.id === id) : undefined
+      if (!t) return
+      let v = t.fx.find((f) => f.type === 'vibrato')
+      if (!v && d2 === 0) return
+      if (!v || v.bypass) {
+        store.update((p) => {
+          const tr = p.tracks.find((x) => x.id === id)
+          if (!tr) return
+          const have = tr.fx.find((f) => f.type === 'vibrato')
+          if (have) have.bypass = false
+          else tr.fx.unshift({ ...newPlugin('vibrato'), preset: '' })
+        })
+        v = store.project.tracks.find((x) => x.id === id)?.fx.find((f) => f.type === 'vibrato')
+      }
+      if (v) applyTarget(`${t.id}|${v.id}|depth`, d2 / 127, 'midi-' + cc)
+    }
   }
 }
 

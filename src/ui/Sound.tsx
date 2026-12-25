@@ -3,6 +3,7 @@ import { host } from '../audio/host'
 import { midiSupported } from '../audio/midi'
 import { newPlugin } from '../core/factory'
 import { findPlugin, fxList } from '../core/ops'
+import { VibratoButton } from './Vibrato'
 import { nearestNote } from '../core/pitch'
 import type { ID, PluginState, Track } from '../core/types'
 import { formatParam, type ParamDef, type PluginDef } from '../engine/plugin'
@@ -649,6 +650,7 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
           + Add effect
         </button>
         <span className="fx-end">{trackId === 'master' ? 'Speakers' : 'Mixer'}</span>
+        {trackId === 'master' ? null : <VibratoButton trackId={trackId} />}
       </nav>
       <div className="fx-list">
         {list.length === 0 ? <div className="empty">No effects yet. Press “Add effect”, or load a ready-made chain.</div> : null}

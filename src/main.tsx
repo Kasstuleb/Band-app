@@ -20,6 +20,8 @@ import { App } from './ui/App'
 import { Lock } from './ui/Lock'
 import './ui/app.css'
 import './ui/skin.css'
+import './ui/poster.css'
+import '@fontsource/gloock/400.css'
 
 initKeyboard()
 keepAwake()

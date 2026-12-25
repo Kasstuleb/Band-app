@@ -14,11 +14,11 @@
   --line-strong: #555;
   --text: #f2f2ef;
   --muted: #8d8d88;
-  --play: #17a877;
-  --rec: #e2391c;
-  --amber: #eb9a0a;
-  --accent: #eb9a0a;
-  --focus: #6f8cff;
+  --play: #8fc79b;
+  --rec: #f82524;
+  --amber: #ccb02b;
+  --accent: #e0261f;
+  --focus: #8e9bff;
   /* text on a block of track colour, whatever the skin */
   --on-c: #f2f2ef;
   --lane-alt: #0a0a0a;
@@ -28,7 +28,7 @@
   --knob-hot: #ffffff;
   --knob-track: #000;
   --glow: 0.55;
-  --grain: 0.42;
+  --grain: 0.62;
   --grain-blend: soft-light;
   --shadow: rgba(0, 0, 0, 0.5);
   --display: 'Helvetica Neue', Helvetica, 'Inter Variable', Arial, sans-serif;
@@ -40,28 +40,28 @@
 }
 
 :root[data-skin='light'] {
-  --ink: #dedcd6;
-  --panel: #f0efeb;
-  --panel-2: #e6e4de;
-  --panel-3: #fbfaf7;
-  --line-soft: #d9d7d0;
-  --line: #0a0a0a;
-  --line-strong: #0a0a0a;
-  --text: #0a0a0a;
-  --muted: #5c5c58;
-  --play: #0c7a58;
-  --rec: #e2391c;
-  --amber: #eb9a0a;
-  --accent: #1c3fd6;
-  --focus: #1c3fd6;
-  --lane-alt: #e6e4de;
-  --sel-in: #0a0a0a;
-  --sel-out: #f0efeb;
-  --knob-cap: #0a0a0a;
-  --knob-hot: #333;
-  --knob-track: #cfcdc6;
+  --ink: #d6c7b2;
+  --panel: #e7dccb;
+  --panel-2: #efe6d8;
+  --panel-3: #f9f3e8;
+  --line-soft: #d9cbb6;
+  --line: #c2b09a;
+  --line-strong: #8f7a64;
+  --text: #2b1714;
+  --muted: #7d6856;
+  --play: #4c8a63;
+  --rec: #e0301f;
+  --amber: #d9b93a;
+  --accent: #b5151b;
+  --focus: #0f2cec;
+  --lane-alt: #e0d4c1;
+  --sel-in: #2b1714;
+  --sel-out: #f9f3e8;
+  --knob-cap: #3b0016;
+  --knob-hot: #5e0618;
+  --knob-track: #cdbda6;
   --glow: 0.42;
-  --grain: 0.2;
+  --grain: 0.36;
   --grain-blend: multiply;
   --shadow: rgba(40, 30, 10, 0.22);
   color-scheme: light;
@@ -559,7 +559,7 @@ input[type='search'],
 }
 .arr-row.bus .clip,
 .arr-row.bus .track-strip {
-  background: linear-gradient(100deg, var(--c) 8%, var(--c2) 92%);
+  background: linear-gradient(100deg, var(--mix));
 }
 .track-strip {
   opacity: 1;
@@ -571,21 +571,21 @@ input[type='search'],
 .strip.bus {
   border-top-color: transparent;
   background:
-    linear-gradient(180deg, color-mix(in oklab, var(--c2) 30%, var(--panel)), var(--panel) 150px) padding-box,
-    linear-gradient(90deg, var(--c), var(--c2)) border-box;
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    linear-gradient(90deg, var(--mix)) border-box;
 }
 .strip.bus .fader-fill {
-  background: linear-gradient(0deg, var(--c), var(--c2));
+  background: linear-gradient(0deg, var(--mix));
 }
 .strip.master {
-  --c: #e2391c;
+  --c: #f05807;
   border-top-color: transparent;
   background:
-    radial-gradient(120% 220px at 50% 0%, color-mix(in oklab, #cf3f8c 30%, var(--panel)), var(--panel) 100%) padding-box,
-    linear-gradient(90deg, #eb9a0a, #e2391c 40%, #cf3f8c 70%, #1c3fd6) border-box;
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    linear-gradient(90deg, #f7e68e, #f05807, #e44b81, #9d015d, #0f2cec, #00045b) border-box;
 }
 .strip.master .fader-fill {
-  background: linear-gradient(0deg, #1c3fd6, #cf3f8c 45%, #e2391c 75%, #eb9a0a);
+  background: linear-gradient(0deg, #00045b, #0f2cec, #9d015d, #e44b81, #f05807, #f7e68e);
 }
 
 /* ---------------------------------------------------------------- edge
@@ -607,7 +607,7 @@ input[type='search'],
   box-shadow: inset 0 0 0 3px var(--sel-in), 0 0 0 2px var(--sel-out);
 }
 :root[data-skin='light'] :is(.btn, .tbtn, .seg, select, .strip, .dialog, .pad, .step, .tile, .fx-slot, .param-group, .keys-player, .song-name) {
-  box-shadow: inset 0 0 0 1.5px var(--text);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 :root[data-skin='light'] .topbar,
 :root[data-skin='light'] .bottom {
@@ -632,3 +632,56 @@ h1, h2, .dialog h2, .strip-name, .start h1, .song-name {
 }
 .strip-name, .song-name, .plugin-name { font-size: 13px; letter-spacing: 0; font-weight: 700; }
 .start h1 { letter-spacing: -0.06em; font-weight: 700; }
+
+/* a mix track's name sits on a strip of ink, since the colours under it change along its length */
+.arr-row.bus .clip-name {
+  background: #0a0a0a;
+  color: #f2f2ef;
+  padding: 1px 5px;
+}
+.arr-row.bus .clip { color: #0a0a0a; }
+:root[data-skin='light'] .topbar,
+:root[data-skin='light'] .bottom { border-color: var(--line); }
+:root[data-skin='light'] .btn.primary,
+:root[data-skin='light'] .play { box-shadow: none; }
+
+/* An iPad on its side (1180 wide) is a little narrower than the top bar wants: everything closes up a few pixels
+   so that the Tracks / Mixer / Clips switch stays on screen. */
+@media (min-width: 1151px) and (max-width: 1320px) {
+  .topbar { gap: 3px; padding-left: 8px; padding-right: 8px; }
+  .topbar .transport { margin: 0 2px; }
+  .topbar .song-name { min-width: 44px; flex-basis: 90px; }
+  .topbar .seg button { padding: 0 9px; }
+  .topbar .jam-btn { padding: 0 10px; }
+}
+
+/* Vibrato: one button, and its options beside it once it is on. */
+.vibrato-ctl { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.vibrato-ctl select { min-height: 36px; max-width: 170px; }
+.vibrato-ctl .vib-range { display: inline-flex; align-items: center; gap: 6px; }
+.vibrato-ctl .vib-range input { width: 84px; accent-color: var(--c, var(--accent)); }
+.fx-end + .vibrato-ctl { margin-left: 14px; }
+
+/* Numbered steps in a dialog. */
+.steps { margin: 4px 0 18px; padding-left: 22px; display: grid; gap: 10px; line-height: 1.45; color: var(--text); }
+.steps strong { font-weight: 700; }
+
+
+/* ------------------------------------------------------------ the poster carried into the app */
+
+/* dialog titles are set in the same serif as the name on the front page */
+.dialog h2 {
+  font-family: 'Gloock', Georgia, serif;
+  font-weight: 400;
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  text-transform: none;
+}
+
+/* the open tab of the bottom panel and the chosen view are marked in red */
+.tabs button.on, .tab.on { box-shadow: inset 0 2px 0 var(--accent); }
+.seg button.on { box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* a rougher, more photocopied grain */
+body::after { filter: contrast(1.5); }

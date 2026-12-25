@@ -8,6 +8,7 @@ import type { Track } from '../core/types'
 import { useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
 import { IconBtn } from './controls'
+import { VibratoButton } from './Vibrato'
 
 const WHITE = [0, 2, 4, 5, 7, 9, 11]
 const BLACK_AFTER: Record<number, number> = { 0: 1, 1: 3, 3: 6, 4: 8, 5: 10 }
@@ -111,6 +112,7 @@ function Player({ who, track, others, octave, setOctave, onPick }: { who: string
           ))}
         </select>
         <span className="grow" />
+        {drums ? null : <VibratoButton trackId={track.id} />}
         {drums ? null : <OctaveButtons octave={octave} set={setOctave} />}
       </div>
       {drums ? <Pads trackId={track.id} pads={pads} /> : <Piano trackId={track.id} octave={octave} />}
@@ -192,6 +194,7 @@ export function Keys({ track }: { track: Track | undefined }) {
         <span className="hint">{drums ? 'Tap the pads. Higher on a pad is softer.' : 'Slide between keys to glide. Lower on a key is louder.'}</span>
         <span className="grow" />
         <MidiPin />
+        {drums ? null : <VibratoButton trackId={first.id} />}
         {duoBtn}
         {drums ? null : <OctaveButtons octave={octave} set={(o) => ui.set({ octave: o })} />}
       </div>
