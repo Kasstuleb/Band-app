@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { host } from '../audio/host'
 import { midiSupported } from '../audio/midi'
 import { newPlugin } from '../core/factory'
@@ -11,9 +11,9 @@ import { pickFile } from '../state/files'
 import { deleteItem, exportItem, importItems, saveItem, useLibrary, type LibItem } from '../state/library'
 import { store, useProject } from '../state/store'
 import { askConfirm, askText, ui, useUI } from '../state/ui'
-import { applyPreset, auditionKind, importAudioFile, setParam } from './actions'
+import { applyPreset, auditionKind, importAudioFile, playExample, setExample, setParam, setTrackChain } from './actions'
 import { CHAIN_PRESETS } from '../core/chains'
-import { Choice, Icon, IconBtn, Knob, Seg } from './controls'
+import { Choice, Icon, IconBtn, Knob, Seg, useFrame } from './controls'
 import { SamplerEditor } from './SamplerEditor'
 import { showLane } from './Automation'
 import { toggleAutoWrite } from './autowrite'
@@ -150,10 +150,15 @@ function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState
   const shown = cat === 'Yours' ? [] : def.presets.filter((p) => cat === 'All' || (p.cat ?? 'Other') === cat)
   const pick = (p: { name: string; params: Record<string, number>; data?: unknown; cat?: string }) => {
     applyPreset(trackId, plugin.id, p)
-    host.audition(trackId, auditionKind(def.id, p.cat))
+    playExample(trackId, auditionKind(def.id, p.cat))
   }
+  const example = useUI((u) => u.example)
   return (
     <div className="presets">
+      <label className="example-tick" title="A track that already has music stays quiet: press Play to hear the sound in the song.">
+        <input type="checkbox" checked={example} onChange={(e) => setExample(e.target.checked)} />
+        <span>Play an example when I pick a sound</span>
+      </label>
       <div className="chips" role="group" aria-label="Preset category">
         {cats.map((c) => (
           <button type="button" key={c} className={`chip ${c === cat ? 'on' : ''}`} onClick={() => setCat(c)}>
@@ -232,6 +237,7 @@ function AudioInput({ track }: { track: Track }) {
   const inputOn = useUI((s) => s.inputOn)
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
   const [lat, setLat] = useState(host.latencyMs)
+  const bar = useRef<HTMLSpanElement>(null)
   const set = (fn: (t: Track) => void) =>
     store.update(
       (p) => {
@@ -247,22 +253,32 @@ function AudioInput({ track }: { track: Track }) {
       setDevices([])
     }
   }
+  // the list of inputs is there whenever the panel is, and follows what is plugged in and pulled out
+  useEffect(() => {
+    if (!inputOn) return
+    void refresh()
+    const md = navigator.mediaDevices
+    md?.addEventListener?.('devicechange', refresh)
+    return () => md?.removeEventListener?.('devicechange', refresh)
+  }, [inputOn])
+  // a level light: is anything arriving from the input at all
+  useFrame(() => {
+    const el = bar.current
+    if (!el) return
+    const lvl = host.inputLevel()
+    const db = lvl > 0.00001 ? 20 * Math.log10(lvl) : -100
+    el.style.width = `${Math.max(0, Math.min(100, ((db + 60) / 60) * 100))}%`
+    el.style.background = lvl > 0.97 ? 'var(--rec)' : '#7ddc6e'
+  })
+  const using = host.inputName()
+  const current = devices.find((d) => d.label && d.label === using)?.deviceId ?? local.get('band.input') ?? ''
+  const amped = track.fx.some((f) => f.type === 'amp')
   return (
     <div className="audio-in">
-      <div className="form-row">
-        <button
-          type="button"
-          className="btn"
-          onClick={async () => {
-            for (const f of await pickFile('audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.aif,.aiff', true)) await importAudioFile(f, f.name, track.id)
-          }}
-        >
-          <Icon n="import" /> Add an audio file at the playhead…
-        </button>
-        <span className="hint">You can also drop audio files onto the timeline.</span>
-      </div>
-      <h3>Recording on “{track.name}”</h3>
-      <p className="hint">Turn the input on, press the red dot on the track, then press record. Use headphones so the microphone does not pick up the speakers.</p>
+      <h3>Playing and recording on “{track.name}”</h3>
+      <p className="hint">
+        A microphone works as it is. A guitar or bass needs an audio interface (the small box between the instrument and the computer or iPad): plug it in, turn the input on, and pick it under Device. Then “Hear yourself” plays it through this track’s amp and effects.
+      </p>
       <div className="form-row">
         <button
           type="button"
@@ -273,10 +289,11 @@ function AudioInput({ track }: { track: Track }) {
         >
           <Icon n="mic" /> {inputOn ? 'Input is on' : 'Turn on microphone / interface'}
         </button>
-        {devices.length ? (
+        {inputOn ? (
           <label className="field">
             <span>Device</span>
-            <select defaultValue={local.get('band.input') ?? ''} onChange={(e) => void host.enableInput(e.target.value)}>
+            <select aria-label="Input device" value={current} onChange={(e) => void host.enableInput(e.target.value).then(refresh)}>
+              {devices.length === 0 ? <option value="">{using || 'The system’s input'}</option> : null}
               {devices.map((d, i) => (
                 <option key={d.deviceId || i} value={d.deviceId}>
                   {d.label || `Input ${i + 1}`}
@@ -295,6 +312,15 @@ function AudioInput({ track }: { track: Track }) {
           </select>
         </label>
       </div>
+      {inputOn ? (
+        <div className="form-row in-level" role="img" aria-label="Input level">
+          <span className="in-level-name">Level</span>
+          <span className="in-level-track">
+            <span className="in-level-bar" ref={bar} />
+          </span>
+          <span className="hint">Play a note: the bar should move. If it stays still, the wrong device or input number is picked.</span>
+        </div>
+      ) : null}
       <div className="form-row">
         <button type="button" className={`btn ${track.arm ? 'on' : ''}`} aria-pressed={track.arm} onClick={() => set((t) => void (t.arm = !t.arm))}>
           <span className="dot" /> Record-enable
@@ -303,13 +329,39 @@ function AudioInput({ track }: { track: Track }) {
           type="button"
           className={`btn ${track.monitor ? 'on' : ''}`}
           aria-pressed={track.monitor}
-          title="Hear the input through this track's effects. Use headphones."
+          title="Hear the input through this track's amp and effects while you play. Use headphones: with a microphone and loudspeakers it howls."
           onClick={async () => {
             if (!track.monitor && !(await host.enableInput())) return
             set((t) => void (t.monitor = !t.monitor))
           }}
         >
-          Monitor (hear yourself)
+          Hear yourself
+        </button>
+        <label className="field">
+          <span>Amp and effects</span>
+          <select aria-label="Amp and effects for this track" value="" onChange={(e) => e.target.value && setTrackChain(track.id, e.target.value)}>
+            <option value="">{amped ? 'Change the amp…' : 'Choose an amp or a chain…'}</option>
+            {['Guitar', 'Bass', 'Vocal'].map((g) => (
+              <optgroup key={g} label={g}>
+                {CHAIN_PRESETS.filter((c) => c.name.startsWith(g + ':')).map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.name.slice(g.length + 2)}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="form-row">
+        <button
+          type="button"
+          className="btn"
+          onClick={async () => {
+            for (const f of await pickFile('audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.aif,.aiff', true)) await importAudioFile(f, f.name, track.id)
+          }}
+        >
+          <Icon n="import" /> Add an audio file at the playhead…
         </button>
         <label className="field">
           <span>Latency trim</span>
@@ -329,13 +381,11 @@ function AudioInput({ track }: { track: Track }) {
         </label>
       </div>
       <p className="hint">
-        Recordings are shifted earlier by the output delay the browser reports ({Math.round((host.latency() - host.latencyMs / 1000) * 1000)} ms right now) plus the trim above. If takes sound late against the click, raise the trim; if early, lower it.
+        To record: press the red dot on the track, then Record. Recordings are shifted earlier by the output delay the browser reports ({Math.round((host.latency() - host.latencyMs / 1000) * 1000)} ms right now) plus the trim above. If takes sound late against the click, raise the trim; if early, lower it.
       </p>
     </div>
   )
 }
-
-// ---------------------------------------------------------------- effect chain
 
 export function FxChain({ trackId, color, name }: { trackId: ID; color: string; name: string }) {
   const list = useProject((p) => fxList(p, trackId))

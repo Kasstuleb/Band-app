@@ -22,6 +22,12 @@ export interface UIState {
   /** drum pattern being edited */
   pattern: number
   midiInputs: string[]
+  /** where the browser's MIDI stands: not asked yet, asking, on, refused, could not start, or not there at all */
+  midi: 'idle' | 'asking' | 'on' | 'blocked' | 'failed' | 'none'
+  /** when the last MIDI message came in (0 = never) */
+  midiAt: number
+  /** play a short example when a sound is picked (never on a track that already has music) */
+  example: boolean
   inputOn: boolean
   /** the automation lane shown under a track: trackId -> lane id */
   /** id of the track whose drum pattern is looping by itself, if any */
@@ -63,6 +69,9 @@ class UI {
     learn: null,
     pattern: 0,
     midiInputs: [],
+    midi: 'idle',
+    midiAt: 0,
+    example: true,
     inputOn: false,
     autoLane: {},
     autoWrite: false,

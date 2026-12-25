@@ -2745,12 +2745,39 @@ p {
 }
 
 .midi-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   margin: 0;
   padding: 8px 14px;
   font-size: 13px;
+  line-height: 1.4;
   color: var(--muted);
   background: var(--panel-2);
   border-bottom: 1px solid var(--line);
+}
+
+.midi-note > span:not(.midi-dot) {
+  flex: 1 1 260px;
+}
+
+dd .midi-note {
+  padding: 0;
+  background: none;
+  border: 0;
+  font-size: inherit;
+}
+
+.midi-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.midi-dot.live {
+  background: #7ddc6e;
 }
 
 .chrome {
@@ -3177,4 +3204,49 @@ input[type='range'].range {
 
 .lock-card .lock-wrong {
   color: var(--rec);
+}
+
+/* ------------------------------------------------------------ input level */
+
+.in-level {
+  align-items: center;
+}
+
+.in-level-name {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.in-level-track {
+  flex: 0 0 220px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ink);
+  overflow: hidden;
+}
+
+.in-level-bar {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 5px;
+  background: #7ddc6e;
+}
+
+.example-tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.example-tick input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--text);
 }

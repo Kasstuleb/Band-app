@@ -1,4 +1,4 @@
-import { midiHelp } from '../audio/midi'
+import { initMidi, midiStatus } from '../audio/midi'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { host } from '../audio/host'
 import { zonesOf } from '../core/sampler'
@@ -9,6 +9,32 @@ import { IconBtn } from './controls'
 
 const WHITE = [0, 2, 4, 5, 7, 9, 11]
 const BLACK_AFTER: Record<number, number> = { 0: 1, 1: 3, 3: 6, 4: 8, 5: 10 }
+
+/** Says where MIDI stands (connected, refused, not possible here) and offers to connect. A dot blinks when notes come in. */
+export function MidiLine() {
+  const state = useUI((s) => s.midi)
+  const inputs = useUI((s) => s.midiInputs)
+  const at = useUI((s) => s.midiAt)
+  const [live, setLive] = useState(false)
+  useEffect(() => {
+    if (!at) return
+    setLive(true)
+    const t = window.setTimeout(() => setLive(false), 500)
+    return () => window.clearTimeout(t)
+  }, [at])
+  const st = midiStatus(state, inputs)
+  return (
+    <p className="midi-note" role="status">
+      {state === 'on' && inputs.length ? <span className={`midi-dot ${live ? 'live' : ''}`} aria-hidden="true" /> : null}
+      <span>{st.text}</span>
+      {st.action ? (
+        <button type="button" className="btn small" onClick={() => void initMidi()}>
+          {st.action}
+        </button>
+      ) : null}
+    </p>
+  )
+}
 
 /** On-screen keyboard for instruments, pads for the drum machine. Multi-touch. */
 export function Keys({ track }: { track: Track | undefined }) {
@@ -21,11 +47,7 @@ export function Keys({ track }: { track: Track | undefined }) {
   const pads = kitPads ?? DRUM_VOICES.map((label, i) => ({ note: DRUM_NOTES[i], label }))
   return (
     <div className="keys-panel" style={{ '--c': track.color } as CSSProperties}>
-      {midiHelp() ? (
-        <p className="midi-note" role="note">
-          {midiHelp()}
-        </p>
-      ) : null}
+      <MidiLine />
       <div className="toolbar">
         <strong className="plugin-name">{track.name}</strong>
         <span className="hint">{drums ? 'Tap the pads. Higher on a pad is softer.' : 'Slide between keys to glide. Lower on a key is louder.'}</span>

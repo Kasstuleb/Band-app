@@ -74,6 +74,8 @@ class Host {
   private capture = new Capture()
   private stream: MediaStream | null = null
   private src: MediaStreamAudioSourceNode | null = null
+  private meter: AnalyserNode | null = null
+  private meterBuf: Float32Array<ArrayBuffer> | null = null
   private held = new Map<number, ID>()
   private starting: Promise<void> | null = null
   private subscribed = false
@@ -612,6 +614,13 @@ class Host {
 
   // ------------------------------------------------------------------ live notes
 
+  /** The track a keyboard plays: the selected instrument, or failing that the first instrument in the song, so that a key always sounds. */
+  playTarget(): ID | null {
+    const sel = store.track(ui.state.selTrack)
+    if (sel && sel.kind === 'inst') return sel.id
+    return store.project.tracks.find((t) => t.kind === 'inst')?.id ?? null
+  }
+
   noteOn(trackId: ID | null, note: number, vel: number) {
     if (!trackId || note < 0 || note > 127) return
     this.held.set(note, trackId)
@@ -678,6 +687,11 @@ class Host {
       this.stream = stream
       this.src = this.ctx!.createMediaStreamSource(stream)
       this.src.connect(this.node!)
+      // a tap for the level light: it goes nowhere, so it is never heard
+      this.meter = this.ctx!.createAnalyser()
+      this.meter.fftSize = 1024
+      this.meterBuf = new Float32Array(this.meter.fftSize)
+      this.src.connect(this.meter)
       if (deviceId) local.set('band.input', deviceId)
       ui.set({ inputOn: true })
       return true
@@ -686,6 +700,25 @@ class Host {
       ui.toast('Microphone access was not allowed')
       return false
     }
+  }
+
+  /** How loud the input is right now (peak, 0 to 1), whether or not anything is recording or monitoring. */
+  inputLevel(): number {
+    const m = this.meter
+    const buf = this.meterBuf
+    if (!m || !buf) return 0
+    m.getFloatTimeDomainData(buf)
+    let pk = 0
+    for (let i = 0; i < buf.length; i++) {
+      const a = buf[i] < 0 ? -buf[i] : buf[i]
+      if (a > pk) pk = a
+    }
+    return pk
+  }
+
+  /** The name of the input in use, as the system gives it. */
+  inputName(): string {
+    return this.stream?.getAudioTracks()[0]?.label ?? ''
   }
 
   /** Estimated round-trip latency in seconds, used to line recordings up with what was heard. */

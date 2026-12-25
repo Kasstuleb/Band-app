@@ -103,7 +103,26 @@ def run(page, ctx, browser, BASE, SHOTS, check, band, errors):
     check('preset applies', band(page, 'store.project.tracks[3].inst.preset') == 'Glide Solo Lead')
     time.sleep(0.35)
     pk = band(page, 'Math.max(host.peaks[8] || 0, host.peaks[9] || 0)')
-    check('preset auditions (sound on the lead track)', pk > 0.005, f'peak={pk:.3f}')
+    check('picking a sound on a track with nothing on it yet plays an example', pk > 0.005, f'peak={pk:.3f}')
+    time.sleep(1.6)
+    page.get_by_label('Play an example when I pick a sound').uncheck()
+    page.locator('.preset-item', has_text='Square Lead').click()
+    time.sleep(0.35)
+    pk = band(page, 'Math.max(host.peaks[8] || 0, host.peaks[9] || 0)')
+    check('with the tick off, no example is played', pk < 0.001 and band(page, 'ui.state.example') is False, f'peak={pk:.3f}')
+    page.get_by_label('Play an example when I pick a sound').check()
+    # a track that already has music stays quiet when its sound is changed
+    page.locator('.track-name', has_text='Pad').click()
+    page.wait_for_selector('.preset-list')
+    page.locator('.preset-item', has_text='Slow Sweep Pad').click()
+    time.sleep(0.35)
+    pk = band(page, 'Math.max(host.peaks[6] || 0, host.peaks[7] || 0)')
+    check('picking a sound on a track that has music plays no example over it', pk < 0.001 and band(page, 'store.project.tracks[2].inst.preset') == 'Slow Sweep Pad', f'peak={pk:.3f}')
+    page.locator('.preset-item', has_text='Warm Analog Pad').click()
+    page.locator('.track-name', has_text='Lead').click()
+    page.wait_for_selector('.preset-list')
+    page.locator('.preset-item', has_text='Glide Solo Lead').click()
+    time.sleep(1.4)
     page.screenshot(path=str(SHOTS / '06-sound-simple.png'))
     page.get_by_role('button', name='Advanced').click()
     time.sleep(0.2)
@@ -233,6 +252,8 @@ def run(page, ctx, browser, BASE, SHOTS, check, band, errors):
     sixteen(browser, BASE, check, band)
     desktop(browser, BASE, SHOTS, check, band)
     more(browser, BASE, SHOTS, check, band)
+    keyboards(browser, BASE, SHOTS, check, band)
+    guitar(browser, BASE, SHOTS, check, band)
     import pathlib
     lock(browser, pathlib.Path(__file__).resolve().parent.parent, check)
 
@@ -1393,8 +1414,7 @@ def basics(browser, BASE, SHOTS, check, band):
     page.locator('.dialog .tile', has_text='Drawbar Organ').click()
     t0 = band(page, '({type: store.project.tracks[0].inst.type, clips: store.project.tracks[0].clips.map(c => [c.kind, c.notes.length]), name: store.project.tracks[0].name, panel: ui.state.panel, toast: ui.state.toast})')
     check('instrument: a track can be given another instrument and keeps its notes', 'Keyboards' in cur and t0['type'] == 'organ' and t0['clips'] == [['midi', 1]] and t0['name'] == 'Piano' and 'Drawbar Organ' in (t0['toast'] or ''), json_s(t0))
-    time.sleep(0.9)
-    check('instrument: the new one is heard at once', peak_over(page, 2, 0.6) > 0.01)
+    check('instrument: with music on the track, no example is played over it', peak_over(page, 2, 0.9) < 0.001)
     # a drum machine becomes a synth: its beat is kept as notes
     hits = band(page, 'store.project.tracks[1].patterns[0].lanes.reduce((a, l) => a + l.slice(0, 16).filter(v => v > 0).length, 0)')
     page.locator('.track-head').nth(1).click(button='right', position={'x': 8, 'y': 8})
@@ -1455,7 +1475,7 @@ def basics(browser, BASE, SHOTS, check, band):
     ctx.close()
 
     # --- a browser that cannot see MIDI keyboards says so, in its own words
-    for ua, want in [('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', 'Safari cannot see MIDI keyboards'), ('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', 'iPad and iPhone cannot see MIDI keyboards')]:
+    for ua, want in [('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15', 'Safari cannot see MIDI keyboards'), ('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', 'iPad and iPhone gives web pages no way to see a MIDI keyboard')]:
         c2 = browser.new_context(viewport={'width': 1180, 'height': 820}, user_agent=ua)
         c2.add_init_script('delete Navigator.prototype.requestMIDIAccess')
         p2 = c2.new_page()
@@ -1475,7 +1495,7 @@ def basics(browser, BASE, SHOTS, check, band):
         time.sleep(0.5)
         pk = peak_over(p2, 2, 0.3)
         p2.mouse.up()
-        check(f'midi: {want.split(" cannot")[0]} is told why a MIDI keyboard does nothing, and the keys on screen play', want in note and pk > 0.01 and not e2, f'{note[:70]}… peak={pk:.3f}')
+        check(f'midi: {want.split(" cannot")[0].split(" gives")[0]} is told why a MIDI keyboard does nothing, and the keys on screen play', want in note and pk > 0.01 and not e2, f'{note[:70]}… peak={pk:.3f}')
         c2.close()
 
 
@@ -2020,3 +2040,148 @@ def lock(browser, ROOT, check):
         ctx.close()
     finally:
         server.terminate()
+
+
+# A stand-in for the browser's Web MIDI, with one keyboard: lets the checks plug a keyboard in, play it, and refuse permission.
+FAKE_MIDI = """
+(() => {
+  const inp = { name: 'Test Keys', id: '1', onmidimessage: null, open: () => Promise.resolve() }
+  const m = window.__midi = { mode: 'grant', inputs: new Map([['1', inp]]), asked: 0 }
+  m.send = (bytes) => { if (inp.onmidimessage) inp.onmidimessage({ data: new Uint8Array(bytes) }) }
+  const ask = () => { m.asked++; return m.mode === 'grant' ? Promise.resolve({ inputs: m.inputs, onstatechange: null }) : Promise.reject(new DOMException('refused', 'NotAllowedError')) }
+  Object.defineProperty(navigator, 'requestMIDIAccess', { value: ask, configurable: true })
+})()
+"""
+
+def keyboards(browser, BASE, SHOTS, check, band):
+    """Playing from a MIDI keyboard and from the typing keyboard: connecting, being refused, and always getting a sound."""
+    for mode in ('grant', 'refuse'):
+        ctx = browser.new_context(viewport={'width': 1280, 'height': 820})
+        ctx.add_init_script(FAKE_MIDI + ("" if mode == 'grant' else "\nwindow.__midi.mode = 'refuse'"))
+        page = ctx.new_page()
+        page.goto(BASE)
+        page.wait_for_selector('.start h1')
+        page.get_by_role('button', name='Empty song').click()
+        page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+        page.wait_for_selector('.track-head')
+        band(page, 'ui.set({panel: "keys"})')
+        page.wait_for_selector('.midi-note')
+        time.sleep(0.3)
+        st = band(page, '({midi: ui.state.midi, inputs: ui.state.midiInputs})')
+        note = page.locator('.midi-note').first.inner_text()
+        if mode == 'refuse':
+            check('midi: a refusal is said, with what to do and a way to try again', st['midi'] == 'blocked' and 'allow MIDI devices' in note and page.locator('.midi-note button', has_text='Try again').count() == 1, note[:90])
+            page.evaluate("window.__midi.mode = 'grant'")
+            page.locator('.midi-note button', has_text='Try again').click()
+            time.sleep(0.3)
+            st = band(page, '({midi: ui.state.midi, inputs: ui.state.midiInputs})')
+            check('midi: trying again after allowing it connects the keyboard', st == {'midi': 'on', 'inputs': ['Test Keys']}, json_s(st))
+            ctx.close()
+            continue
+        check('midi: a keyboard that is plugged in is found when the song starts, and named', st == {'midi': 'on', 'inputs': ['Test Keys']} and 'Test Keys' in note, note[:80])
+        page.evaluate('window.__midi.send([0x90, 60, 100])')
+        time.sleep(0.35)
+        pk = band(page, 'Math.max(host.peaks[2], host.peaks[3])')
+        live = page.locator('.midi-dot.live').count()
+        page.evaluate('window.__midi.send([0x80, 60, 0])')
+        check('midi: a key played on it sounds the selected instrument', pk > 0.01, f'peak={pk:.3f}')
+        check('midi: a light shows that notes are arriving', live == 1)
+        # nothing selected, or the master: it still plays, on the first instrument
+        band(page, 'ui.set({selTrack: null})')
+        time.sleep(0.5)
+        page.evaluate('window.__midi.send([0x90, 64, 100])')
+        time.sleep(0.35)
+        pk = band(page, 'Math.max(host.peaks[2], host.peaks[3])')
+        page.evaluate('window.__midi.send([0x80, 64, 0])')
+        check('midi: with no track selected it plays the first instrument rather than nothing', pk > 0.01, f'peak={pk:.3f}')
+        # the typing keyboard
+        time.sleep(0.6)
+        page.keyboard.down('KeyD')
+        time.sleep(0.3)
+        pk = band(page, 'Math.max(host.peaks[2], host.peaks[3])')
+        page.keyboard.up('KeyD')
+        check('typing keys: they too play the first instrument when none is selected', pk > 0.01, f'peak={pk:.3f}')
+        # a keyboard set to another language: the letter is different, the place on the keyboard the same
+        time.sleep(0.6)
+        page.evaluate("window.dispatchEvent(new KeyboardEvent('keydown', {key: 'ф', code: 'KeyA', bubbles: true}))")
+        time.sleep(0.3)
+        pk = band(page, 'Math.max(host.peaks[2], host.peaks[3])')
+        page.evaluate("window.dispatchEvent(new KeyboardEvent('keyup', {key: 'ф', code: 'KeyA', bubbles: true}))")
+        check('typing keys: they go by place on the keyboard, so any language setting plays', pk > 0.01, f'peak={pk:.3f}')
+        # a keyboard that reports no place (some tablets): the letter is used
+        time.sleep(0.6)
+        page.evaluate("window.dispatchEvent(new KeyboardEvent('keydown', {key: 'g', code: '', bubbles: true}))")
+        time.sleep(0.3)
+        pk = band(page, 'Math.max(host.peaks[2], host.peaks[3])')
+        page.evaluate("window.dispatchEvent(new KeyboardEvent('keyup', {key: 'g', code: '', bubbles: true}))")
+        check('typing keys: where the browser gives no place, the letter is used', pk > 0.01, f'peak={pk:.3f}')
+        # on the drum machine the keys are the drums
+        page.locator('.track-head').nth(1).click(position={'x': 8, 'y': 8})
+        heard = []
+        for key in ['KeyA', 'KeyS', 'KeyD', 'KeyJ']:
+            time.sleep(0.5)
+            page.keyboard.down(key)
+            time.sleep(0.12)
+            heard.append(band(page, 'Math.max(host.peaks[4], host.peaks[5])') > 0.01)
+            page.keyboard.up(key)
+        check('typing keys: on a drum track A, S, D and J are kick, snare, hat and tom', all(heard), json_s(heard))
+        page.screenshot(path=str(SHOTS / '99-midi.png'))
+        ctx.close()
+
+
+def guitar(browser, BASE, SHOTS, check, band):
+    """A guitar or bass played through the app: the track for it, picking the input, seeing the level, hearing it through the amp."""
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 860}, permissions=['microphone'])
+    page = ctx.new_page()
+    errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE)
+    page.wait_for_selector('.start h1')
+    page.get_by_role('button', name='Empty song').click()
+    page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+    page.wait_for_selector('.track-head')
+    band(page, 'ui.set({panelH: 440})')
+    page.get_by_role('button', name='Add track').first.click()
+    page.wait_for_selector('.dialog')
+    page.locator('.dialog .tile', has_text='Guitar, through an amp').click()
+    page.wait_for_function('window.__band.ui.state.inputOn === true', timeout=10000)
+    time.sleep(0.4)
+    t = band(page, '(() => { const t = store.project.tracks[store.project.tracks.length - 1]; return {name: t.name, kind: t.kind, fx: t.fx.map(f => f.type), sel: ui.state.selTrack === t.id, panel: ui.state.panel, monitor: t.monitor, toast: ui.state.toast} })()')
+    check('guitar: "Guitar, through an amp" makes an audio track with an amp on it and turns the input on', t['name'] == 'Guitar' and t['kind'] == 'audio' and 'amp' in t['fx'] and t['sel'] and t['panel'] == 'sound', json_s(t))
+    check('guitar: it does not switch "Hear yourself" on by itself (a microphone would howl), and says what to do next', t['monitor'] is False and 'Device' in t['toast'] and 'headphones' in t['toast'], t['toast'])
+    page.wait_for_selector('.audio-in select[aria-label="Input device"]')
+    devs = page.evaluate("[...document.querySelectorAll('.audio-in select[aria-label=\"Input device\"] option')].map(o => o.textContent)")
+    check('guitar: the inputs are listed by name', len(devs) >= 1 and all(d.strip() for d in devs), json_s(devs))
+    # leave the panel and come back: the list is still there
+    page.locator('.tab', has_text='Editor').click()
+    page.locator('.tab', has_text='Sound').click()
+    page.wait_for_selector('.audio-in')
+    time.sleep(0.4)
+    again = page.locator('.audio-in select[aria-label="Input device"] option').count()
+    check('guitar: the list of inputs is still there after leaving the panel and coming back', again == len(devs) and again >= 1, f'{again} inputs')
+    # the level bar moves with the (stand-in) input
+    best = 0
+    t0 = time.time()
+    while time.time() - t0 < 3:
+        best = max(best, page.evaluate("parseFloat(document.querySelector('.in-level-bar').style.width) || 0"))
+        time.sleep(0.05)
+    check('guitar: the level bar shows that sound is arriving', best > 5, f'{best:.0f}% at most')
+    # hear it through the amp
+    ti = band(page, 'store.project.tracks.length - 1')
+    page.get_by_role('button', name='Hear yourself').click()
+    pk = peak_over(page, 2 + ti * 2, 2.5)
+    check('guitar: "Hear yourself" plays the input through the track and its amp', band(page, f'store.project.tracks[{ti}].monitor') is True and pk > 0.002, f'peak={pk:.4f}')
+    page.get_by_role('button', name='Hear yourself').click()
+    # another amp from the same panel
+    page.locator('.audio-in select[aria-label="Amp and effects for this track"]').select_option('Guitar: tweed blues')
+    time.sleep(0.2)
+    fx = band(page, f'store.project.tracks[{ti}].fx.map(f => [f.type, f.preset])')
+    check('guitar: the amp can be changed from the same panel', fx == [['amp', 'Tweed blues'], ['spring', 'Amp spring']], json_s(fx))
+    page.screenshot(path=str(SHOTS / '99-guitar.png'))
+    page.get_by_role('button', name='Add track').first.click()
+    page.locator('.dialog .tile', has_text='Bass, through an amp').click()
+    time.sleep(0.5)
+    b = band(page, '(() => { const t = store.project.tracks[store.project.tracks.length - 1]; return [t.name, t.kind, t.fx.map(f => f.type)] })()')
+    check('guitar: "Bass, through an amp" makes a bass track with a compressor and a bass amp', b == ['Bass', 'audio', ['compressor', 'amp']], json_s(b))
+    check('guitar: no page errors', not errs, '; '.join(errs[:3]))
+    ctx.close()

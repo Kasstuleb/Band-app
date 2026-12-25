@@ -1,7 +1,8 @@
 import { FadesDialog } from './Fades'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { host } from '../audio/host'
-import { initMidi, midiHelp, midiSupported, targetName } from '../audio/midi'
+import { initMidi, targetName } from '../audio/midi'
+import { MidiLine } from './Keys'
 import { COLORS, migrate, newPlugin, TEMPLATES } from '../core/factory'
 import { uid } from '../core/time'
 import type { Project } from '../core/types'
@@ -14,7 +15,7 @@ import { deleteItem, exportItem, importItems, useLibrary } from '../state/librar
 import { deleteProject, importProject, lastProjectId, listProjects, loadProject, openProject, type ProjectMeta } from '../state/projects'
 import { store, useProject } from '../state/store'
 import { answerPrompt, askConfirm, ui, useUI } from '../state/ui'
-import { addInstrumentTrack, addPlainTrack, changeTrackInstrument } from './actions'
+import { addInstrumentTrack, addPlainTrack, changeTrackInstrument, addAmpTrack } from './actions'
 import { Icon, IconBtn } from './controls'
 
 export function Dialog({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
@@ -224,7 +225,6 @@ function FolderNote({ state, inClaude }: { state: 'none' | 'ask' | 'denied' | 'o
 }
 
 function Settings() {
-  const midi = useUI((s) => s.midiInputs)
   const links = useProject((p) => p.midiMap)
   const [usage, setUsage] = useState('')
   useEffect(() => {
@@ -250,7 +250,9 @@ function Settings() {
         <dt>Audio load</dt>
         <dd>{ctx ? `${Math.round(load * 100)}% of what this device can play in real time` : 'Not started'}</dd>
         <dt>MIDI keyboards</dt>
-        <dd>{midiSupported() ? (midi.length ? midi.join(', ') : 'None connected. Plug one in and it will appear here.') : midiHelp()}</dd>
+        <dd>
+          <MidiLine />
+        </dd>
         <dt>Controller links</dt>
         <dd>
           {Object.keys(links).length ? (
@@ -448,7 +450,15 @@ function AddTrack() {
         ))}
         <button type="button" className="tile" style={{ '--c': COLORS[6] } as CSSProperties} onClick={() => addPlainTrack('audio')}>
           <strong>Audio</strong>
-          <span>Record a microphone, guitar or bass, or drop in audio files.</span>
+          <span>Record a microphone, or drop in audio files.</span>
+        </button>
+        <button type="button" className="tile" style={{ '--c': COLORS[0] } as CSSProperties} onClick={() => void addAmpTrack('guitar')}>
+          <strong>Guitar, through an amp</strong>
+          <span>Plug a guitar into your audio interface and play it through the amps and effects. Records too.</span>
+        </button>
+        <button type="button" className="tile" style={{ '--c': COLORS[4] } as CSSProperties} onClick={() => void addAmpTrack('bass')}>
+          <strong>Bass, through an amp</strong>
+          <span>The same for a bass guitar, with a bass amp and cabinet.</span>
         </button>
         <button
           type="button"

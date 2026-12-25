@@ -1,7 +1,7 @@
 {
   "name": "band-app",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Band — a browser-based music production app (DAW). Offline-first PWA, no backend.",
   "license": "MIT",
   "type": "module",

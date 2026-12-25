@@ -90,8 +90,10 @@ Safari, and the computer keyboard plays notes (A W S E D F …).
 
 1. Open the page in Safari.
 2. Tap **Share**, then **Add to Home Screen**.
-3. Start Band from the new icon. Web MIDI is not available on iPad, so use the
-   on-screen keys and pads (or a Bluetooth keyboard for the typing-keys piano).
+3. Start Band from the new icon. Safari on iPad and iPhone gives web pages no
+   way to see a MIDI keyboard, so play with the keys on screen or with a
+   typing keyboard paired to the iPad (A S D F G H J K are the white keys; on
+   a drum track they are the drums).
 
 Your songs are stored by the browser for that address. Use **Menu → Save a
 copy as file** to keep backups or move a song to another device.
@@ -128,6 +130,40 @@ are kept inside the app and copied over afterwards.
   guaranteed to last, and exported WAV and MIDI files arrive inside a zip.
 
 The GitHub Pages install has none of these limits.
+
+## Playing from a keyboard
+
+- **A MIDI keyboard** works where the browser has Web MIDI: Chrome and Edge
+  on a Mac or PC. The Keys tab says whether one is connected, shows a light
+  when notes arrive, and says what to do if the browser was told to refuse.
+  It plays the selected instrument, or the first instrument when none is
+  selected.
+- **Safari has no Web MIDI**, on the Mac, iPad or iPhone, and neither has the
+  copy of Band inside Claude. On a Mac there is a third-party Safari
+  extension that adds it; on an iPad there are browser apps made for MIDI
+  web pages. Band uses Web MIDI wherever it finds it, so it should work in
+  those, but neither has been tried.
+- **A typing keyboard** plays everywhere, including one paired with an iPad.
+  Keys go by their place on the keyboard, so any language setting works.
+
+## Playing a guitar or bass through the amps
+
+1. Plug the guitar or bass into an audio interface, and the interface into
+   the computer or iPad. (A guitar cannot go straight into a microphone or
+   headphone socket.)
+2. **Add track → Guitar, through an amp** (or **Bass, through an amp**).
+   Allow the microphone when the browser asks: that permission covers every
+   audio input.
+3. In the Sound tab, pick the interface under **Device**. Play: the Level bar
+   should move. If the interface has several inputs, choose the one the
+   guitar is in under **Record from**.
+4. Put on headphones and press **Hear yourself**. Change the amp under **Amp
+   and effects**, or everything in the Effects tab.
+5. To record, press the red dot on the track and then Record.
+
+On an iPad the interface becomes the input as soon as it is plugged in.
+Playing through a browser adds a short delay between the string and the
+sound; a wired interface and headphones keep it smallest.
 
 ## Run it yourself
 

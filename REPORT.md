@@ -556,6 +556,80 @@ a login that is simple and free.
   audio interface, and how any of it sounds through speakers.
 - The app as installed from Claude, after this round.
 
+## After phase 3: keyboards that would not play
+
+Reported: a keyboard that plays in GarageBand, and in a keyboard page in
+Safari, does not play Band on the iPad, nor with the keyboard on the
+computer. What kind of keyboard it is was not said.
+
+### What was wrong in the app
+
+- MIDI was asked for once, silently. If the browser asked for permission and
+  the answer was no (or the question was missed), nothing ever said so.
+- A typing keyboard was read by letter, not by place: a keyboard set to
+  another alphabet played nothing.
+- On a drum track most typing keys were silent (they sent notes no drum
+  answers to), and with no instrument track selected no key sounded at all.
+
+### Changed
+
+- The Keys tab and Settings show where MIDI stands: connected (with the
+  keyboard's name and a light when notes arrive), no keyboard found, refused
+  (with what to do, and Try again), or not possible in this browser (with
+  what is). Connecting can be retried at any time.
+- Typing keys go by place on the keyboard, falling back to the letter where
+  the browser gives no place. On a drum track they are the drums. With no
+  instrument selected, keys and MIDI play the first instrument.
+- Web MIDI supplied by an add-on or a special browser is used as found,
+  including older shapes of it.
+
+### Checked
+
+- Chrome, with a stand-in keyboard in place of the browser's MIDI: found and
+  named at start, plays, the light shows, refusal is reported and recovers,
+  typing keys in the cases above. 11 checks.
+- WebKit, as an iPad: a paired typing keyboard plays; with MIDI given to the
+  page, the keyboard is found and plays. 2 checks.
+
+### A guitar or bass that could not be connected
+
+Reported with the above: the microphone worked, a bass or guitar could not be
+connected to use the amps and effects.
+
+- The list of inputs only appeared right after pressing "Turn on", and was
+  gone the next time the panel was opened, so with the microphone already on
+  there was no visible way to pick an interface. It is now always there while
+  the input is on, and follows what is plugged in.
+- There was no track made for it. Add track now has "Guitar, through an amp"
+  and "Bass, through an amp": an audio track with an amp chain, the input
+  turned on, and the panel for picking the device open.
+- New in that panel: a Level bar (is anything arriving), "Hear yourself"
+  (was "Monitor"), and an amp chooser. Hearing yourself is not switched on
+  automatically, because with a microphone and loudspeakers it would howl.
+- Checked in Chrome with its stand-in input: 9 checks. Not checked with a
+  real interface or guitar, and not on an iPad. The delay between string and
+  sound in a browser was not measured on real hardware.
+
+### The example sound
+
+Reported: picking another sound for a track that already has music played an
+example phrase over it. The example now plays only on a track with nothing on
+it yet and only while the song is stopped, and a tick in the sound list
+("Play an example when I pick a sound") switches it off altogether; the
+choice is remembered on the device. Three Chrome checks.
+
+### Still true, and not fixable in the app
+
+- Safari on iPad and iPhone gives a web page no way to see a MIDI keyboard.
+  If the keyboard is a MIDI keyboard, Band in Safari on the iPad cannot hear
+  it, and Chrome on an iPad is the same engine underneath. The way round is
+  a browser app from the App Store that gives pages MIDI (there are free
+  ones); Band uses whatever Web MIDI it finds, so it should play there, but
+  this was not tried on a device. Failing that, Band would have to be wrapped
+  in a small native iPad app, which was not built.
+- The copy inside Claude is not allowed MIDI either.
+- None of this was tried with a real keyboard, iPad or Mac.
+
 ## After phase 3: running as a Claude artifact
 
 The build also runs inside Claude's artifact viewer, which is a sandboxed

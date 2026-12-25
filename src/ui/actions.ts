@@ -1,12 +1,14 @@
 /** Edits shared by several components. */
 import { host } from '../audio/host'
 import { audioClip as audioClipOf, instTrack, midiClip, newTrack, patternClip } from '../core/factory'
+import { chain } from '../core/chains'
 import { addLoop, KEY_DEFAULT, loopById, LOOPS, type AddedLoop, type Loop, type SongKey } from '../core/loops'
 import { anyClip, changeInstrument, cloneClip, compatible, deleteClip, duplicateClip, duplicateTrack as dupTrack, findClip, findPlugin, findSlot, moveTrack as mvTrack, pasteClip, removeTrack, splitClip } from '../core/ops'
 import { barBeats, faderToGain, floorTo, gainToFader, patternBeats } from '../core/time'
 import type { Clip, ID, PluginState } from '../core/types'
 import { defaults, toNorm } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
+import { local } from '../state/claude'
 import { store } from '../state/store'
 import { askConfirm, askText, ui } from '../state/ui'
 import { recordMove } from './autowrite'
@@ -51,6 +53,24 @@ export function applyPreset(trackId: ID, pluginId: ID, preset: { name: string; p
     pl.preset = preset.name
     if (preset.data !== undefined) pl.data = preset.data
   })
+}
+
+/**
+ * Play a short example of a track's sound after one was picked: only if that is
+ * wanted, the song is not playing, and the track has no music of its own yet
+ * (a track with music is better judged by playing it).
+ */
+export function playExample(trackId: ID, kind: 'drums' | 'bass' | 'chord' | 'note') {
+  const t = store.track(trackId)
+  if (!ui.state.example || !t || host.playing) return
+  if (t.clips.length > 0 || t.slots.some((c) => !!c)) return
+  host.audition(trackId, kind)
+}
+
+/** Switch the example sound on or off, and remember it on this device. */
+export function setExample(on: boolean) {
+  ui.set({ example: on })
+  local.set('band.example', on ? '1' : '0')
 }
 
 /** Record-enable one track and no other: the red dot follows the selection. */
@@ -395,7 +415,7 @@ export function changeTrackInstrument(trackId: ID, type: string) {
   if (!changed) return
   ui.set({ selTrack: trackId, panel: type === 'drums' && !store.track(trackId)?.clips.length ? 'editor' : 'sound' })
   ui.toast(wasDrums && type !== 'drums' ? `${t.name} now plays ${def.name}. Its beats were kept as notes.` : `${t.name} now plays ${def.name}. Its regions were kept.`, 3500)
-  window.setTimeout(() => host.audition(trackId, type === 'drums' ? 'drums' : 'chord'), 80)
+  window.setTimeout(() => playExample(trackId, type === 'drums' ? 'drums' : 'chord'), 80)
 }
 
 /** Zoom the timeline in or out by a factor. */
@@ -470,4 +490,32 @@ export function setSongKey(key: Partial<SongKey>) {
   const playing = host.auditioning()
   const l = playing ? loopById(playing) : undefined
   if (l) host.startLoop(l)
+}
+
+// ---------------------------------------------------------------- guitar and bass
+
+/**
+ * A track for a guitar or a bass played through the app: an audio track with
+ * an amp already on it, ready to record. It turns the input on and opens the
+ * place where the interface is picked. Hearing yourself is left to a button,
+ * because with a microphone and loudspeakers it would howl.
+ */
+export async function addAmpTrack(kind: 'guitar' | 'bass') {
+  const name = kind === 'guitar' ? 'Guitar' : 'Bass'
+  const id = addPlainTrack('audio', chain(kind === 'guitar' ? 'Guitar: clean chime' : 'Bass: tight and round'), name)
+  ui.set({ panel: 'sound' })
+  const ok = await host.enableInput()
+  ui.toast(ok ? `Pick the input your ${kind} is plugged into under Device, then press “Hear yourself”. Use headphones.` : `The ${kind} track is ready. Turn the input on to play through it.`, 6000)
+  return id
+}
+
+/** Put a ready-made amp and effects chain on a track, in place of what is there. */
+export function setTrackChain(trackId: ID, name: string) {
+  const fx = chain(name)
+  if (!fx.length) return
+  store.update((p) => {
+    const t = p.tracks.find((x) => x.id === trackId)
+    if (t) t.fx = fx
+  })
+  ui.toast(`${name}: change it under Effects`)
 }

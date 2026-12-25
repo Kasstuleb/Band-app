@@ -48,6 +48,10 @@ def main():
                 checks.more(browser, BASE, SHOTS, check, band)
             elif only == 'lock':
                 checks.lock(browser, ROOT, check)
+            elif only == 'keyboards':
+                checks.keyboards(browser, BASE, SHOTS, check, band)
+            elif only == 'guitar':
+                checks.guitar(browser, BASE, SHOTS, check, band)
             elif only == '16':
                 checks.sixteen(browser, BASE, check, band)
             elif only == '3':

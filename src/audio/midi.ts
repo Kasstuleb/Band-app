@@ -1,19 +1,18 @@
-/** Web MIDI input. Optional: where the API is missing (iPad Safari) this does nothing. */
+/** Web MIDI input. Optional: where the API is missing (Safari, iPad, iPhone) the app says so and the other ways of playing carry on. */
 import { fromNorm } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
 import { faderToGain } from '../core/time'
 import { store } from '../state/store'
+import { claudeRuntime } from '../state/claude'
 import { ui } from '../state/ui'
 import { host } from './host'
 
-let started = false
 let sustain = false
 const sustained = new Set<number>()
+let seenAt = 0
 
-function target(): string | null {
-  const t = store.track(ui.state.selTrack)
-  return t && t.kind === 'inst' ? t.id : null
-}
+/** The track a keyboard plays: the selected instrument, or failing that the first instrument in the song. */
+const target = () => host.playTarget()
 
 /** Apply a normalized 0..1 value to a learn target "trackId|pluginId|paramId". */
 export function applyTarget(tgt: string, norm: number, key: string) {
@@ -59,6 +58,12 @@ function apply(trackId: string, pluginId: string, paramId: string, norm: number,
 function onMessage(e: MIDIMessageEvent) {
   const d = e.data
   if (!d || d.length < 2) return
+  // let the interface show that something is arriving (a few times a second at most)
+  const now = Date.now()
+  if (now - seenAt > 300) {
+    seenAt = now
+    ui.set({ midiAt: now })
+  }
   const cmd = d[0] & 0xf0
   const d1 = d[1]
   const d2 = d[2] ?? 0
@@ -111,23 +116,56 @@ export function targetName(tgt: string): string {
   return def && d ? `${who}: ${def.name === who ? '' : def.name + ', '}${d.name.toLowerCase()}` : `${who}: removed control`
 }
 
-export async function initMidi() {
-  if (started || !midiSupported()) return
-  started = true
+type Access = MIDIAccess & { addEventListener?: MIDIAccess['addEventListener'] }
+let access: Access | null = null
+let asking = false
+
+/** Listen on every input there is now. Called again whenever a keyboard is plugged in or taken out. */
+function hook() {
+  if (!access) return
+  const names: string[] = []
+  const take = (inp: MIDIInput) => {
+    inp.onmidimessage = onMessage
+    // some add-on implementations only deliver once the port has been opened
+    void (inp as MIDIInput & { open?: () => Promise<unknown> }).open?.()?.catch?.(() => {})
+    names.push(inp.name || 'MIDI keyboard')
+  }
+  // very old add-on implementations give the inputs as a function that returns a list
+  const raw = access.inputs as unknown
+  const inputs = (typeof raw === 'function' ? (raw as () => unknown)() : raw) as { forEach?: (fn: (i: MIDIInput) => void) => void; values?: () => Iterable<MIDIInput> }
   try {
-    const access = await navigator.requestMIDIAccess()
-    const hook = () => {
-      const names: string[] = []
-      access.inputs.forEach((inp) => {
-        inp.onmidimessage = onMessage
-        names.push(inp.name ?? 'MIDI input')
-      })
-      ui.set({ midiInputs: names })
-    }
+    if (typeof inputs.forEach === 'function') inputs.forEach(take)
+    else if (typeof inputs.values === 'function') for (const i of inputs.values()) take(i)
+  } catch {
+    /* an input that will not open is left out */
+  }
+  ui.set({ midiInputs: names })
+}
+
+/**
+ * Ask the browser for MIDI and start listening. Safe to call again: after a
+ * refusal, after a browser add-on has made MIDI appear, or just to look for a
+ * keyboard that was plugged in late.
+ */
+export async function initMidi(): Promise<void> {
+  if (!midiSupported()) return void ui.set({ midi: 'none' })
+  if (access) {
+    hook()
+    return void ui.set({ midi: 'on' })
+  }
+  if (asking) return
+  asking = true
+  ui.set({ midi: 'asking' })
+  try {
+    access = (await navigator.requestMIDIAccess()) as Access
     hook()
     access.onstatechange = hook
-  } catch {
-    /* permission denied or unsupported: on-screen and computer keyboard still work */
+    ui.set({ midi: 'on' })
+  } catch (e) {
+    const name = (e as { name?: string } | null)?.name
+    ui.set({ midi: name === 'NotAllowedError' || name === 'SecurityError' ? 'blocked' : 'failed' })
+  } finally {
+    asking = false
   }
 }
 
@@ -145,13 +183,26 @@ export const midiSupported = () => {
 /**
  * Why a MIDI keyboard cannot be used in this browser, and what does work, or ''
  * when MIDI is available. Safari, on the Mac and on iPad and iPhone, has no
- * Web MIDI; Chrome and Edge on a computer do.
+ * Web MIDI; Chrome and Edge on a computer do. Inside Claude the page is not
+ * allowed to use it.
  */
 export function midiHelp(): string {
   if (midiSupported()) return ''
   const ua = navigator.userAgent
   const touchApple = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
-  if (touchApple) return 'Browsers on iPad and iPhone cannot see MIDI keyboards, so a connected keyboard will not play here. Play the keys on screen, or open Band in Chrome on a computer to use the keyboard.'
+  if (claudeRuntime()) return 'Inside Claude this app is not allowed to see MIDI keyboards. For a MIDI keyboard, open the web version of Band in Chrome or Edge. The computer keyboard and the keys on screen work here.'
+  if (touchApple) return 'Safari on iPad and iPhone gives web pages no way to see a MIDI keyboard, so one that is connected will not play here. A typing keyboard does: A S D F G H J K are the white keys. Or play the keys on screen, or use Chrome on a computer for the MIDI keyboard.'
   if (/Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua)) return 'Safari cannot see MIDI keyboards. Open Band in Chrome or Edge to play with one. Your computer keyboard and the keys on screen work here.'
   return 'This browser cannot see MIDI keyboards here. Chrome and Edge can. Your computer keyboard and the keys on screen work everywhere.'
+}
+
+/** What to tell someone about MIDI right now, and whether a button to try (again) makes sense. */
+export function midiStatus(state: string, inputs: string[]): { text: string; action: string } {
+  if (!midiSupported()) return { text: midiHelp(), action: '' }
+  if (state === 'blocked') return { text: 'This browser has been told not to let Band use MIDI keyboards. Click the icon at the left end of the address bar, allow MIDI devices for this site, then try again.', action: 'Try again' }
+  if (state === 'asking') return { text: 'Waiting for the browser: it is asking whether Band may use MIDI devices. Choose Allow.', action: '' }
+  if (state === 'failed') return { text: 'The browser could not start MIDI. Close other apps that use the keyboard, then try again.', action: 'Try again' }
+  if (state !== 'on') return { text: 'A MIDI keyboard can play the selected instrument.', action: 'Connect a MIDI keyboard' }
+  if (!inputs.length) return { text: 'No MIDI keyboard found. Plug it in and switch it on; a Bluetooth one has to be connected in the system’s own MIDI settings first.', action: 'Look again' }
+  return { text: `MIDI keyboard: ${inputs.join(', ')}. It plays the selected instrument.`, action: '' }
 }

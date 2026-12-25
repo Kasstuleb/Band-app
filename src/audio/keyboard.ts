@@ -5,8 +5,16 @@ import { host } from './host'
 
 /** Two rows: A-row is white keys from C, W-row the black keys. */
 const KEYS: Record<string, number> = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15, ';': 16, "'": 17 }
-const down = new Map<string, number>()
+/** The same keys by where they sit, so that it works whatever language the keyboard is set to. */
+const CODES: Record<string, string> = { KeyA: 'a', KeyW: 'w', KeyS: 's', KeyE: 'e', KeyD: 'd', KeyF: 'f', KeyT: 't', KeyG: 'g', KeyY: 'y', KeyH: 'h', KeyU: 'u', KeyJ: 'j', KeyK: 'k', KeyO: 'o', KeyL: 'l', KeyP: 'p', Semicolon: ';', Quote: "'" }
+/** On a drum machine the keys are the drums: the home row has the ones used most. */
+const DRUM_KEYS: Record<string, number> = { a: 36, s: 38, d: 42, f: 46, g: 39, h: 37, j: 41, k: 45, l: 48, w: 49, e: 56, t: 70 }
+/** key held -> [note, track] it started */
+const down = new Map<string, [number, string | null]>()
 let velocity = 100
+
+/** Which piano key a keypress is: by its place on the keyboard where the browser says, by its letter otherwise. */
+const pianoKey = (e: KeyboardEvent) => CODES[e.code] ?? (e.key.length === 1 ? e.key.toLowerCase() : '')
 
 /**
  * Handlers other parts of the UI register for Delete, copy and paste and so on.
@@ -32,10 +40,6 @@ function typing(e: KeyboardEvent): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
 }
 
-function instTrack(): string | null {
-  const t = store.track(ui.state.selTrack)
-  return t && t.kind === 'inst' ? t.id : null
-}
 
 export function initKeyboard() {
   window.addEventListener('keydown', (e) => {
@@ -92,23 +96,26 @@ export function initKeyboard() {
     if (k === 'x') return ui.set({ octave: Math.min(8, ui.state.octave + 1) })
     if (k === 'c') return void (velocity = Math.max(20, velocity - 20))
     if (k === 'v') return void (velocity = Math.min(127, velocity + 20))
-    const off = KEYS[k]
-    if (off !== undefined && !down.has(k)) {
-      const note = (ui.state.octave + 1) * 12 + off
-      down.set(k, note)
-      host.noteOn(instTrack(), note, velocity)
+    const pk = pianoKey(e)
+    if (pk in KEYS && !down.has(pk)) {
+      const id = host.playTarget()
+      const drums = store.track(id)?.inst?.type === 'drums'
+      const note = drums ? DRUM_KEYS[pk] : (ui.state.octave + 1) * 12 + KEYS[pk]
+      if (note === undefined) return
+      down.set(pk, [note, id])
+      host.noteOn(id, note, velocity)
     }
   })
   window.addEventListener('keyup', (e) => {
-    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
-    const note = down.get(k)
-    if (note !== undefined) {
-      down.delete(k)
-      host.noteOff(instTrack(), note)
+    const pk = pianoKey(e)
+    const held = down.get(pk)
+    if (held) {
+      down.delete(pk)
+      host.noteOff(held[1], held[0])
     }
   })
   window.addEventListener('blur', () => {
-    for (const note of down.values()) host.noteOff(instTrack(), note)
+    for (const [note, id] of down.values()) host.noteOff(id, note)
     down.clear()
   })
 }
