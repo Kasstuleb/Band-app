@@ -2,6 +2,7 @@ import { tapedelay } from './effects/delay'
 import { amp, bitcrusher, fuzz, overdrive } from './effects/drive'
 import { compressor, deesser, eq, gate, limiter } from './effects/dynamics'
 import { chorus, doubler, flanger, phaser, tremolo } from './effects/modulation'
+import { filter, hall, pump, punch, stereo, tape } from './effects/more'
 import { plate, spring } from './effects/reverb'
 import { drums } from './instruments/drums'
 import { fm } from './instruments/fm'
@@ -28,6 +29,10 @@ export const PLUGINS: PluginDef[] = [
   gate,
   limiter,
   deesser,
+  punch,
+  pump,
+  stereo,
+  filter,
   chorus,
   phaser,
   flanger,
@@ -36,9 +41,11 @@ export const PLUGINS: PluginDef[] = [
   tapedelay,
   plate,
   spring,
+  hall,
   overdrive,
   fuzz,
   bitcrusher,
+  tape,
   amp,
 ]
 

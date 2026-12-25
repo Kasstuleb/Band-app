@@ -6,7 +6,7 @@ const pr = (name: string, params: Record<string, number>): Preset => ({ name, pa
 const PCT = { unit: '%' }
 
 /** Arguments for shape(): [gain, bias, output gain]. */
-const W = new Float64Array(3)
+export const W = new Float64Array(3)
 const FOUR_THIRDS = 4 / 3
 /** The antiderivative of the soft curve where it reaches full level (x = 3). */
 const F3 = 0.5 + FOUR_THIRDS * Math.log(12)
@@ -15,9 +15,11 @@ const F3 = 0.5 + FOUR_THIRDS * Math.log(12)
  * State of one wave shaper: the oversampling filters and the last sample seen
  * (st[0] = its input, st[1] = the antiderivative there).
  */
-class Shaper {
+export class Shaper {
   os = new Oversampler4()
   st = new Float64Array(2)
+  /** nothing has passed through yet: the first sample has no "last sample" to average from */
+  fresh = true
 }
 
 /**
@@ -28,7 +30,7 @@ class Shaper {
  * is what keeps a hard-driven, nearly square wave clean.
  * mode 0: soft, tube-like saturation. mode 1: hard clip with a cubic knee.
  */
-function shape(buf: Float32Array, from: number, to: number, sh: Shaper, mode: number) {
+export function shape(buf: Float32Array, from: number, to: number, sh: Shaper, mode: number) {
   for (let a = from; a < to; a += 128) shapeRun(buf, a, a + 128 < to ? a + 128 : to, sh, mode)
 }
 
@@ -44,6 +46,13 @@ function shapeRun(buf: Float32Array, from: number, to: number, sh: Shaper, mode:
   os.up(buf, from, to)
   const x = os.x
   const n = (to - from) * 4
+  if (sh.fresh) {
+    // start as if silence had been playing, or the first sample comes out as a loud click
+    sh.fresh = false
+    st[0] = bias
+    const ab = bias < 0 ? -bias : bias
+    st[1] = mode === 0 ? (ab > 3 ? F3 + (ab - 3) : (bias * bias) / 18 + FOUR_THIRDS * Math.log(bias * bias + 3)) : ab > 1 ? ab - 0.375 : 0.75 * bias * bias - 0.125 * bias * bias * bias * bias
+  }
   let x0 = st[0]
   let F0 = st[1]
   for (let i = 0; i < n; i++) {
@@ -223,8 +232,11 @@ export const bitcrusher: PluginDef = {
 
 // ---------------------------------------------------------------- amp and cabinet
 
-const MODELS = ['Clean sparkle', 'Crunch', 'Lead stack', 'Bass tube']
-const CABS = ['1x12 open', '2x12', '4x12 closed', 'Bass 1x15', 'Direct (no cabinet)']
+// new amps and cabinets go on the end: songs store the place in the list
+const MODELS = ['Clean sparkle', 'Crunch', 'Lead stack', 'Bass tube', 'Small tweed combo', 'Chiming top boost', 'Modern high gain', 'Clean bass, solid state']
+const CABS = ['1x12 open', '2x12', '4x12 closed', 'Bass 1x15', 'Direct (no cabinet)', '1x8 practice amp', '4x10 bass', '2x12 bright']
+/** Which filter curve each cabinet uses; -1 is no cabinet. */
+const CAB_OF = [0, 1, 2, 3, -1, 4, 5, 6]
 const ampParams: ParamDef[] = [
   E('model', 'Amp', MODELS, 1, { group: 'Amp', macro: 'Amp' }),
   P('gain', 'Gain', 0, 1, 0.5, { ...PCT, group: 'Amp', macro: 'Gain' }),
@@ -242,6 +254,12 @@ const CAB_CURVES: [Parameters<Biquad['set']>[0], number, number, number][][] = [
   [['hp', 85, 0.7, 0], ['peak', 120, 1.6, 4], ['peak', 500, 1, -3], ['peak', 3200, 1.3, 4.5], ['lp', 5000, 0.9, 0], ['lp', 6000, 0.7, 0]],
   [['hp', 95, 0.9, 0], ['peak', 125, 1.8, 6], ['peak', 420, 1, -4], ['peak', 2500, 1.5, 5], ['lp', 4500, 1, 0], ['lp', 5500, 0.7, 0]],
   [['hp', 40, 0.8, 0], ['peak', 80, 1.2, 4], ['peak', 300, 0.8, -2], ['peak', 1800, 1, 3], ['lp', 3500, 0.8, 0], ['lp', 4500, 0.7, 0]],
+  // a small boxy speaker: no lows, a honk in the middle
+  [['hp', 160, 0.8, 0], ['peak', 260, 1.4, 3], ['peak', 900, 1.2, 4], ['peak', 2400, 1.6, 4], ['lp', 4200, 0.9, 0], ['lp', 5000, 0.7, 0]],
+  // four tens for bass: tighter and clearer than the fifteen
+  [['hp', 45, 0.8, 0], ['peak', 100, 1.2, 3], ['peak', 350, 0.9, -3], ['peak', 2600, 1.1, 5], ['lp', 5000, 0.8, 0], ['lp', 6000, 0.7, 0]],
+  // two twelves with a bright cone
+  [['hp', 80, 0.7, 0], ['peak', 115, 1.5, 3], ['peak', 600, 1, -2], ['peak', 3800, 1.2, 6], ['lp', 6200, 0.9, 0], ['lp', 7500, 0.7, 0]],
 ]
 
 /**
@@ -277,25 +295,32 @@ class Amp extends Base implements PluginDSP {
     this.dirty = false
     const model = Math.round(p.model)
     const g = p.gain
-    this.hp.set('hp', [70, 100, 130, 35][model], 0.707, 0, sr)
+    this.hp.set('hp', [70, 100, 130, 35, 90, 85, 150, 30][model] ?? 80, 0.707, 0, sr)
+    // what each amp does to the guitar before it is overdriven: this is most of its character
     if (model === 0) this.voice.set('hs', 3000, 0.7, 3, sr)
     else if (model === 1) this.voice.set('peak', 800, 0.7, 5, sr)
     else if (model === 2) this.voice.set('peak', 750, 0.8, 9, sr)
-    else this.voice.set('ls', 90, 0.7, 3, sr)
-    c[0] = [1 + g * 6, 2 + g * g * 40, 4 + g * g * 150, 1 + g * g * 14][model]
-    c[1] = [0.05, 0.12, 0.1, 0.08][model]
-    c[2] = [1, 1.5 + g * 3, 3 + g * 8, 1][model]
-    c[3] = [0, -0.1, -0.2, 0][model]
-    this.two = model === 1 || model === 2
-    const comp = [1.6 / (1 + g * 1.5), 0.9 / (1 + g), 0.7 / (1 + g * 0.6), 1.5 / (1 + g * 1.5)][model]
+    else if (model === 3) this.voice.set('ls', 90, 0.7, 3, sr)
+    else if (model === 4) this.voice.set('peak', 500, 0.6, 6, sr) // tweed: thick low mids, breaks up early
+    else if (model === 5) this.voice.set('hs', 2200, 0.7, 7, sr) // top boost: bright and glassy
+    else if (model === 6) this.voice.set('peak', 1100, 0.9, 10, sr) // modern: a tight, hard upper middle
+    else this.voice.set('peak', 250, 0.7, -2, sr) // solid-state bass: flat and clean
+    const bassAmp = model === 3 || model === 7
+    c[0] = [1 + g * 6, 2 + g * g * 40, 4 + g * g * 150, 1 + g * g * 14, 1.5 + g * g * 26, 1.5 + g * g * 22, 6 + g * g * 260, 1 + g * 3][model] ?? 1
+    c[1] = [0.05, 0.12, 0.1, 0.08, 0.2, 0.06, 0.05, 0][model] ?? 0
+    c[2] = [1, 1.5 + g * 3, 3 + g * 8, 1, 1, 1.2 + g * 1.5, 4 + g * 14, 1][model] ?? 1
+    c[3] = [0, -0.1, -0.2, 0, 0, -0.05, -0.15, 0][model] ?? 0
+    this.two = model === 1 || model === 2 || model === 5 || model === 6
+    const comp = [1.6 / (1 + g * 1.5), 0.9 / (1 + g), 0.7 / (1 + g * 0.6), 1.5 / (1 + g * 1.5), 1.2 / (1 + g * 1.4), 1.0 / (1 + g), 0.6 / (1 + g * 0.5), 1.7 / (1 + g)][model] ?? 1
     c[4] = p.master * p.master * 1.6 * comp
-    this.tone[0].set('ls', model === 3 ? 90 : 130, 0.7, (p.bass - 0.5) * 24, sr)
-    this.tone[1].set('peak', model === 3 ? 500 : 650, 0.7, (p.mid - 0.5) * 20, sr)
+    this.tone[0].set('ls', bassAmp ? 90 : model === 6 ? 110 : 130, 0.7, (p.bass - 0.5) * 24, sr)
+    // the modern amp's middle control sits lower and cuts deeper: the scooped sound
+    this.tone[1].set('peak', bassAmp ? 500 : model === 6 ? 550 : 650, model === 6 ? 1 : 0.7, (p.mid - 0.5) * (model === 6 ? 28 : 20), sr)
     this.tone[2].set('hs', 3200, 0.7, (p.treble - 0.5) * 24, sr)
     this.tone[3].set('peak', 4200, 0.9, p.presence * 8, sr)
-    this.top.setFreq(model === 2 ? 6500 : 9000, sr)
-    const cab = Math.round(p.cab)
-    this.cabOn = cab < CAB_CURVES.length
+    this.top.setFreq(model === 2 || model === 6 ? 6500 : model === 4 ? 7000 : 9000, sr)
+    const cab = CAB_OF[Math.round(p.cab)] ?? -1
+    this.cabOn = cab >= 0
     if (this.cabOn) CAB_CURVES[cab].forEach((b, i) => this.cab[i].set(b[0], b[1], b[2], b[3], sr))
   }
   process(L: Float32Array, R: Float32Array, from: number, to: number) {
@@ -339,7 +364,7 @@ export const amp: PluginDef = {
   name: 'Guitar and Bass Amp',
   kind: 'fx',
   cat: 'Drive',
-  desc: 'Four amps, clean to high gain, with a tone stack and four speaker cabinets.',
+  desc: 'Eight amps, from clean to modern high gain and two for bass, with a tone stack and seven speaker cabinets.',
   params: ampParams,
   presets: [
     pr('Clean chime', { model: 0, gain: 0.35, mid: 0.45, treble: 0.6, presence: 0.5, cab: 0 }),
@@ -351,6 +376,19 @@ export const amp: PluginDef = {
     pr('Bass round', { model: 3, gain: 0.3, bass: 0.55, cab: 3 }),
     pr('Bass growl', { model: 3, gain: 0.8, mid: 0.6, cab: 3 }),
     pr('Direct crunch', { model: 1, gain: 0.5, cab: 4 }),
+    pr('Tweed blues', { model: 4, gain: 0.55, bass: 0.45, mid: 0.6, treble: 0.55, cab: 0 }),
+    pr('Tweed, turned right up', { model: 4, gain: 0.95, bass: 0.4, mid: 0.65, treble: 0.5, cab: 0, master: 0.5 }),
+    pr('Small amp, big sound', { model: 4, gain: 0.8, mid: 0.6, cab: 5 }),
+    pr('Jangle', { model: 5, gain: 0.3, bass: 0.45, treble: 0.65, presence: 0.6, cab: 7 }),
+    pr('Chime with bite', { model: 5, gain: 0.65, mid: 0.55, treble: 0.6, cab: 7 }),
+    pr('Sixties beat group', { model: 5, gain: 0.5, bass: 0.4, mid: 0.6, treble: 0.7, cab: 1 }),
+    pr('Modern rhythm, scooped', { model: 6, gain: 0.6, bass: 0.65, mid: 0.25, treble: 0.6, presence: 0.5, cab: 2 }),
+    pr('Modern lead', { model: 6, gain: 0.8, bass: 0.5, mid: 0.6, treble: 0.55, presence: 0.45, cab: 2 }),
+    pr('Tight and percussive', { model: 6, gain: 0.45, bass: 0.55, mid: 0.4, treble: 0.65, cab: 2 }),
+    pr('Bass, clean and punchy', { model: 7, gain: 0.4, bass: 0.6, mid: 0.5, treble: 0.55, cab: 6 }),
+    pr('Bass, bright slap', { model: 7, gain: 0.5, bass: 0.6, mid: 0.35, treble: 0.75, presence: 0.6, cab: 6 }),
+    pr('Bass, old and woolly', { model: 3, gain: 0.5, bass: 0.7, mid: 0.45, treble: 0.3, cab: 3 }),
+    pr('Practice amp in a bedroom', { model: 1, gain: 0.6, cab: 5 }),
   ],
   create: (sr) => new Amp(sr),
 }

@@ -45,6 +45,8 @@ export interface PluginDSP {
   noteOff?(note: number): void
   allOff?(): void
   tempo?(bpm: number): void
+  /** While the song plays: the beat (in quarter notes from the start of the song) at the first frame of the next process call. */
+  beat?(pos: number): void
   data?(d: unknown, pool: AudioPool): void
 }
 

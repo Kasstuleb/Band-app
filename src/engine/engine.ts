@@ -540,7 +540,11 @@ export class Engine {
       if (playing && b.auto.length) this.applyAuto(b)
       this.strip(b, off, end, !b.mute)
     }
-    for (const f of this.masterFx) if (!f.bypass) f.dsp.process(mL, mR, off, end)
+    for (const f of this.masterFx) {
+      if (f.bypass) continue
+      if (playing) f.dsp.beat?.(b0)
+      f.dsp.process(mL, mR, off, end)
+    }
     // master volume, smoothed
     const tg = this.masterVol
     let g = this.mGain < 0 ? tg : this.mGain
@@ -584,7 +588,11 @@ export class Engine {
       }
       if (pre > 1e-9) tr.silent = 0
       if (tr.silent < 400) {
-        for (const f of tr.fx) if (!f.bypass) f.dsp.process(L, R, off, end)
+        for (const f of tr.fx) {
+          if (f.bypass) continue
+          if (this.playing) f.dsp.beat?.(this.win[0])
+          f.dsp.process(L, R, off, end)
+        }
         let post = 0
         for (let i = off; i < end; i++) {
           const a = L[i] < 0 ? -L[i] : L[i]
