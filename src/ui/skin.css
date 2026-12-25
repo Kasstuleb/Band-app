@@ -1,65 +1,65 @@
 /* MUSI — the look. Two skins over one layout: "dark" (near-black, colour glows) and "light" (warm paper, ink).
-   Flat blocks of colour, soft grainy glows behind the things you play, a wide display face for the name,
+   Flat blocks of colour, soft grainy glows behind the things you play, Helvetica, set tight and heavy, for the name,
    small mono capitals for labels, and a little film grain over everything.
    This file only restyles; where things are and how big they are is in app.css. */
 
 :root {
   /* dark skin (the default) */
-  --ink: #150f08;
-  --panel: #23190e;
-  --panel-2: #2e2216;
-  --panel-3: #3d2f20;
-  --line-soft: #2c2014;
-  --line: #40311f;
-  --line-strong: #6b5942;
-  --text: #f8f3e0;
-  --muted: #a89a82;
-  --play: #31db92;
-  --rec: #ff5831;
-  --amber: #ffd93b;
-  --accent: #ffd93b;
-  --focus: #96deea;
+  --ink: #050505;
+  --panel: #0d0d0d;
+  --panel-2: #171717;
+  --panel-3: #242424;
+  --line-soft: #181818;
+  --line: #2a2a2a;
+  --line-strong: #555;
+  --text: #f2f2ef;
+  --muted: #8d8d88;
+  --play: #17a877;
+  --rec: #e2391c;
+  --amber: #eb9a0a;
+  --accent: #eb9a0a;
+  --focus: #6f8cff;
   /* text on a block of track colour, whatever the skin */
-  --on-c: #23190e;
-  --lane-alt: #1c140b;
+  --on-c: #f2f2ef;
+  --lane-alt: #0a0a0a;
   --sel-in: #fff;
   --sel-out: #000;
-  --knob-cap: #f8f3e0;
+  --knob-cap: #f2f2ef;
   --knob-hot: #ffffff;
-  --knob-track: #0e0a05;
+  --knob-track: #000;
   --glow: 0.55;
   --grain: 0.42;
   --grain-blend: soft-light;
   --shadow: rgba(0, 0, 0, 0.5);
-  --display: 'Unbounded Variable', 'Arial Black', system-ui, sans-serif;
+  --display: 'Helvetica Neue', Helvetica, 'Inter Variable', Arial, sans-serif;
   --mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --r: 7px;
   color-scheme: dark;
-  font-family: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: 'Helvetica Neue', Helvetica, 'Inter Variable', Arial, sans-serif;
   font-size: 15px;
 }
 
 :root[data-skin='light'] {
-  --ink: #e9e2c8;
-  --panel: #f8f3e0;
-  --panel-2: #efe8d0;
-  --panel-3: #fffdf3;
-  --line-soft: #e0d8bd;
-  --line: #23190e;
-  --line-strong: #23190e;
-  --text: #23190e;
-  --muted: #6b5d48;
-  --play: #12a86a;
-  --rec: #ff5831;
-  --amber: #ffd93b;
-  --accent: #1569ff;
-  --focus: #1569ff;
-  --lane-alt: #efe8d0;
-  --sel-in: #23190e;
-  --sel-out: #f8f3e0;
-  --knob-cap: #23190e;
-  --knob-hot: #3d2f20;
-  --knob-track: #ded5b8;
+  --ink: #dedcd6;
+  --panel: #f0efeb;
+  --panel-2: #e6e4de;
+  --panel-3: #fbfaf7;
+  --line-soft: #d9d7d0;
+  --line: #0a0a0a;
+  --line-strong: #0a0a0a;
+  --text: #0a0a0a;
+  --muted: #5c5c58;
+  --play: #0c7a58;
+  --rec: #e2391c;
+  --amber: #eb9a0a;
+  --accent: #1c3fd6;
+  --focus: #1c3fd6;
+  --lane-alt: #e6e4de;
+  --sel-in: #0a0a0a;
+  --sel-out: #f0efeb;
+  --knob-cap: #0a0a0a;
+  --knob-hot: #333;
+  --knob-track: #cfcdc6;
   --glow: 0.42;
   --grain: 0.2;
   --grain-blend: multiply;
@@ -578,14 +578,14 @@ input[type='search'],
   background: linear-gradient(0deg, var(--c), var(--c2));
 }
 .strip.master {
-  --c: #ff5831;
+  --c: #e2391c;
   border-top-color: transparent;
   background:
-    radial-gradient(120% 220px at 50% 0%, color-mix(in oklab, #ff7bdd 34%, var(--panel)), var(--panel) 100%) padding-box,
-    linear-gradient(90deg, #ffd93b, #ff5831 40%, #ff7bdd 70%, #1569ff) border-box;
+    radial-gradient(120% 220px at 50% 0%, color-mix(in oklab, #cf3f8c 30%, var(--panel)), var(--panel) 100%) padding-box,
+    linear-gradient(90deg, #eb9a0a, #e2391c 40%, #cf3f8c 70%, #1c3fd6) border-box;
 }
 .strip.master .fader-fill {
-  background: linear-gradient(0deg, #1569ff, #ff7bdd 45%, #ff5831 75%, #ffd93b);
+  background: linear-gradient(0deg, #1c3fd6, #cf3f8c 45%, #e2391c 75%, #eb9a0a);
 }
 
 /* ---------------------------------------------------------------- edge
@@ -618,3 +618,17 @@ h1, h2, .dialog h2, .strip-name, .start h1 {
   font-weight: 800;
   letter-spacing: -0.02em;
 }
+
+/* ---------------------------------------------------------------- round three: Helvetica and deep inks
+   The name on a block of colour is paper or ink, whichever reads on that colour. */
+@supports (color: oklch(from red l c h)) {
+  .clip { color: oklch(from var(--c) clamp(0.08, (0.72 - l) * 1000, 0.96) 0 0); box-shadow: none; }
+}
+.clip { box-shadow: none; }
+h1, h2, .dialog h2, .strip-name, .start h1, .song-name {
+  font-family: var(--display);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+.strip-name, .song-name, .plugin-name { font-size: 13px; letter-spacing: 0; font-weight: 700; }
+.start h1 { letter-spacing: -0.06em; font-weight: 700; }

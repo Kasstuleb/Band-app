@@ -393,7 +393,8 @@ works, what is rough and what is missing.
 
 MIT, see [LICENSE](LICENSE).
 
-The typefaces are Unbounded, Instrument Sans and DM Mono, all SIL Open Font
-License 1.1, bundled through `@fontsource`. The recorded drum kits are public
+The interface is set in Helvetica Neue where the device has it, with Inter
+bundled for where it does not, and DM Mono for labels (both SIL Open Font
+License 1.1, through `@fontsource`). The recorded drum kits are public
 domain (CC0); `public/kits/CREDITS.txt` names where they came from.
 Runtime dependencies: React, Immer, fflate, PeerJS (all MIT).

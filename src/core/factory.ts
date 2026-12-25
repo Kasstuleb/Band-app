@@ -4,13 +4,14 @@ import { chain } from './chains'
 import { barBeats, DRUM_VOICES, uid } from './time'
 import { PROJECT_VERSION, type AudioClip, type MidiClip, type Note, type Pattern, type PatternClip, type PluginState, type Project, type Track } from './types'
 
-/** Track colours: eight flat inks. In the same order as the paler set they replace, so old songs map across. */
-export const COLORS = ['#ff5831', '#ffd93b', '#31db92', '#96deea', '#1569ff', '#9292ff', '#ff7bdd', '#ff8b0d']
-/** The ink each colour runs into where a track is a mix of others (a bus): red into pink, yellow into orange… */
-const PAIR: Record<string, string> = { '#ff5831': '#ff7bdd', '#ffd93b': '#ff8b0d', '#31db92': '#96deea', '#96deea': '#31db92', '#1569ff': '#9292ff', '#9292ff': '#1569ff', '#ff7bdd': '#ff5831', '#ff8b0d': '#ffd93b' }
+/** Track colours: eight deep inks. In the same order as the sets they replace, so old songs map across. */
+export const COLORS = ['#e2391c', '#eb9a0a', '#0c7a58', '#0e6c8a', '#1c3fd6', '#5a3bd2', '#cf3f8c', '#7d1f2c']
+/** The ink each colour runs into where a track is a mix of others (a bus): vermilion into orchid, cobalt into violet… */
+const PAIR: Record<string, string> = { '#e2391c': '#cf3f8c', '#eb9a0a': '#e2391c', '#0c7a58': '#0e6c8a', '#0e6c8a': '#1c3fd6', '#1c3fd6': '#5a3bd2', '#5a3bd2': '#cf3f8c', '#cf3f8c': '#eb9a0a', '#7d1f2c': '#e2391c' }
 export const pairColor = (c: string) => PAIR[c.toLowerCase()] ?? c
 const OLD_COLORS = [
   // the first MUSI drafts
+  ...['#ff5831', '#ffd93b', '#31db92', '#96deea', '#1569ff', '#9292ff', '#ff7bdd', '#ff8b0d'],
   ...['#f0431f', '#f5a31a', '#12a47f', '#3a9bd9', '#2b4ee6', '#7d55f2', '#e85fb4', '#a8323f'],
   '#ff7a59', '#ffc53d', '#7ddc6e', '#3fd0e0', '#6f9bff', '#b88cff', '#ff7fb6', '#c8b46a']
 /** The colour a track made before the MUSI look has now. */
