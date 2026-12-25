@@ -40,6 +40,40 @@ export function App() {
       return true
     }
   }, [])
+  // How much room the bars at the top leave. The editors below never take all of it, and on a screen too short for
+  // tracks and an editor together (a phone on its side) it is one or the other.
+  const frame = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const app = frame.current
+    const head = app?.querySelector('.chrome')
+    if (!app || !head) return
+    let first = true
+    const fit = () => {
+      const h = Math.round(head.getBoundingClientRect().height)
+      const short = window.innerHeight - h < 520
+      app.style.setProperty('--head-h', `${h}px`)
+      app.classList.toggle('short', short)
+      if (first) {
+        // a song opens on its tracks there, not on an editor that hides them
+        if (short) {
+          if (ui.state.panel !== null) ui.set({ panel: null })
+        } else {
+          // and on a small screen the editors start low enough to leave two tracks in sight
+          const room = window.innerHeight - h - 270
+          if (ui.state.panelH > room) ui.set({ panelH: Math.max(180, room) })
+        }
+      }
+      first = false
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(head)
+    window.addEventListener('resize', fit)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', fit)
+    }
+  }, [started])
   if (!started) {
     return (
       <>
@@ -52,6 +86,7 @@ export function App() {
   return (
     <div
       className="app"
+      ref={frame}
       onContextMenu={(e) => {
         // like a desktop app: no browser menu, except where text is being typed
         const el = e.target as HTMLElement
@@ -135,9 +170,9 @@ function Bottom() {
         onPointerUp={() => (drag.current = null)}
       >
         {tabs.map((t) => (
-          <button type="button" key={t.id} className={`tab ${panel === t.id ? 'on' : ''}`} aria-pressed={panel === t.id} onClick={() => ui.set({ panel: panel === t.id ? null : t.id })}>
+          <button type="button" key={t.id} className={`tab ${panel === t.id ? 'on' : ''}`} aria-label={t.label} aria-pressed={panel === t.id} onClick={() => ui.set({ panel: panel === t.id ? null : t.id })}>
             <Icon n={t.icon} size={18} />
-            {t.label}
+            <span className="tab-label">{t.label}</span>
           </button>
         ))}
         <span className="grow grip" aria-hidden="true" />

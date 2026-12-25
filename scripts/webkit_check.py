@@ -191,6 +191,8 @@ try:
         mp.evaluate('window.__midi.send([0x80, 62, 0])')
         check('webkit, with MIDI given to the page: the keyboard is found and plays', st == {'midi': 'on', 'inputs': ['Test Keys']} and pk > 0.01, f'{st} peak={pk:.3f}')
         mctx.close()
+        # phone-sized screens, in the engine iPhones use
+        checks.small(b, BASE, lambda name, ok, detail='': check('webkit, ' + name, ok, detail if not ok else ''))
         b.close()
 finally:
     server.terminate()

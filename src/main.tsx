@@ -9,6 +9,7 @@ import { claudeRuntime, local } from './state/claude'
 import { initDesktop } from './state/desktop'
 import { flushSave, initAutosave } from './state/projects'
 import { store } from './state/store'
+import { watchUpdates } from './state/update'
 import { ui } from './state/ui'
 import { App } from './ui/App'
 import { Lock } from './ui/Lock'
@@ -31,18 +32,9 @@ createRoot(document.getElementById('root')!).render(
 // Offline support: the service worker precaches the whole app.
 if ('serviceWorker' in navigator && import.meta.env.PROD && !claudeRuntime()) {
   window.addEventListener('load', () => {
-    // only an update of an already-installed app is worth announcing
-    const hadController = !!navigator.serviceWorker.controller
     navigator.serviceWorker
       .register(new URL('./sw.js', document.baseURI), { scope: './' })
-      .then((reg) => {
-        reg.addEventListener('updatefound', () => {
-          const sw = reg.installing
-          sw?.addEventListener('statechange', () => {
-            if (sw.state === 'activated' && hadController) ui.toast('A new version is ready. Reload to use it.', 6000)
-          })
-        })
-      })
+      .then(watchUpdates)
       .catch((err) => console.warn('Service worker registration failed', err))
   })
 }

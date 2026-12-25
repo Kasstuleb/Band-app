@@ -739,6 +739,35 @@ and an iPhone, and a way out of a song to start another.
   seven days. The lasting way is Apple's paid developer programme.
 - The shells need the internet the first time they are opened.
 
+## After phase 3: updates you can see, and phone-sized screens
+
+Asked: how an installed copy is updated.
+
+### Works
+
+- **Updates.** The notice that a new version had arrived was a line of text
+  that vanished after six seconds and had no button, and the iPhone and iPad
+  app has no reload of its own, so there was no clear way to apply one there.
+  It is now a bar that stays, with **Reload now** (saves the song, then
+  reloads) and **Later**. Settings shows the version and has **Check for a
+  new version**. A copy left open for days looks again when it comes back to
+  the front. Checked in Chrome against a real second build: the bar appears,
+  the song survives, the new build loads and is kept for offline use.
+- **Phones.** Found while checking the bar: on a phone the tracks were hidden
+  entirely, upright and sideways, because the editors kept their 340 px. On a
+  phone on its side a song now opens on its tracks, and an opened editor takes
+  the whole space under the top bars until it is hidden again. Upright, the
+  editors start lower so two tracks stay in sight, the tab row keeps icons
+  and only the open tab's word, and the menu bar fits. Choosing the last tab
+  used to slide the whole app sideways; nothing can do that now. Checked at
+  390 x 780 and 844 x 390 in Chrome and WebKit.
+
+### Rough
+
+- An upright phone is still cramped: the top bars take four rows. Sideways
+  is the better way to hold it.
+- The update bar was tried in Chrome only, not inside the downloaded apps.
+
 ## After phase 3: running as a Claude artifact
 
 The build also runs inside Claude's artifact viewer, which is a sandboxed

@@ -3508,3 +3508,88 @@ input[type='range'].range {
     overflow: visible;
   }
 }
+
+/* A newer build has arrived. It stays until used or put off, in the bottom corner, clear of the transport. */
+.update-bar {
+  position: fixed;
+  right: calc(14px + env(safe-area-inset-right));
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  z-index: 89;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: calc(100vw - 28px);
+  padding: 8px 10px 8px 18px;
+  border-radius: 16px;
+  background: var(--panel-2, var(--panel));
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  font-weight: 600;
+}
+
+/* The editors never squeeze the tracks out: however far they are dragged up, they stop short of the bars at the top
+   (measured in App) plus room for the ruler and part of a track. */
+.bottom:not(.closed) {
+  max-height: max(150px, calc(100dvh - var(--head-h, 120px) - 130px));
+}
+
+/* A screen too short for both (a phone on its side): the open editor takes the whole space under the top bars, and
+   closing it brings the tracks back. */
+.app.short:has(.bottom:not(.closed)) {
+  grid-template-rows: auto 0 minmax(0, 1fr);
+}
+
+.app.short .bottom:not(.closed) {
+  height: auto !important;
+  max-height: none;
+}
+
+/* The arrange toolbar's hint needs a wide screen; squeezed, it wraps into a tall column and pushes the tracks down. */
+@media (max-width: 900px) {
+  .main .toolbar > .hint {
+    display: none;
+  }
+}
+
+/* Nothing may scroll the whole app sideways, whatever is asked to come into view. */
+.app {
+  overflow: clip;
+}
+
+.menubar {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.menubar::-webkit-scrollbar {
+  display: none;
+}
+
+/* A phone held upright: the row of editor tabs and the menu bar are wider than the screen as they stand. The tabs
+   keep their icons and only the open one keeps its word; the menus sit closer together. */
+@media (max-width: 600px) {
+  .bottom-tabs .tab:not(.on) .tab-label,
+  .bottom-tabs .grip {
+    display: none;
+  }
+
+  .bottom-tabs .tab {
+    min-width: 44px;
+    justify-content: center;
+  }
+
+  .bottom-tabs > .icon-btn:last-child {
+    margin-left: auto;
+  }
+
+  .menubar {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+
+  .menubar button {
+    padding: 0 6px;
+  }
+}

@@ -19,6 +19,8 @@ export interface UIState {
   /** the effect whose controls should be shown and scrolled to */
   fxOpen: string | null
   toast: string
+  /** a newer build has been fetched and is waiting for a reload */
+  update: boolean
   playing: boolean
   recording: boolean
   /** MIDI learn: waiting for a control to be moved for this target */
@@ -68,6 +70,7 @@ class UI {
     snap: 0.25,
     dialog: null,
     toast: '',
+    update: false,
     playing: false,
     recording: false,
     learn: null,

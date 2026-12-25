@@ -256,6 +256,8 @@ def run(page, ctx, browser, BASE, SHOTS, check, band, errors):
     guitar(browser, BASE, SHOTS, check, band)
     import pathlib
     lock(browser, pathlib.Path(__file__).resolve().parent.parent, check)
+    update(browser, pathlib.Path(__file__).resolve().parent.parent, check)
+    small(browser, BASE, check)
 
 def phase2(page, SHOTS, check, band):
     """Recording, audio editing, effects, buses, export."""
@@ -2288,3 +2290,130 @@ def guitar(browser, BASE, SHOTS, check, band):
     fit = page.evaluate("(() => { const t = document.querySelector('.topbar'); return [t.scrollWidth <= t.clientWidth + 1, [...t.querySelectorAll('button')].every(b => { const r = b.getBoundingClientRect(); return r.right <= window.innerWidth + 1 && r.left >= -1 })] })()")
     check('narrow screen: the top bar wraps instead of running off the edge', fit == [True, True], json_s(fit))
     ctx.close()
+
+
+def update(browser, ROOT, check):
+    """An installed copy meeting a newer build: it is told, nothing is lost, and Reload brings the new one."""
+    import json, re, shutil, subprocess, tempfile, pathlib
+    site = pathlib.Path(tempfile.mkdtemp(prefix='band-update-')) / 'site'
+    shutil.copytree(pathlib.Path(ROOT) / 'dist', site)
+    port = 4396
+    base = f'http://localhost:{port}/u/'
+    server = subprocess.Popen(['node', 'scripts/serve.mjs', str(port), '/u/', str(site)], cwd=ROOT, stdout=subprocess.DEVNULL)
+    time.sleep(0.8)
+    try:
+        ctx = browser.new_context(viewport={'width': 1100, 'height': 800})
+        page = ctx.new_page()
+        errs = []
+        page.on('pageerror', lambda e: errs.append(str(e)))
+        page.goto(base)
+        page.wait_for_selector('.start h1')
+        page.wait_for_function('navigator.serviceWorker.controller !== null', timeout=15000)
+        check('update: a first install is not announced as an update', page.locator('.update-bar').count() == 0)
+        page.get_by_role('button', name='Empty song').click()
+        page.wait_for_selector('.track-head')
+        page.locator('.song-name').fill('Kept song')
+        page.keyboard.press('Tab')
+
+        def settings():
+            page.evaluate("window.__band.ui.set({ dialog: 'settings' })")
+            page.wait_for_selector('.dialog')
+        settings()
+        row = page.locator('dl.info dt', has_text='Version').locator('xpath=following-sibling::dd[1]')
+        version = json.loads((pathlib.Path(ROOT) / 'package.json').read_text())['version']
+        check('update: Settings says which version this is', f'Band {version}.' in row.text_content(), row.text_content()[:60])
+        page.get_by_role('button', name='Check for a new version').click()
+        page.wait_for_function("document.querySelector('dl.info').textContent.includes('is the newest version')", timeout=15000)
+        check('update: asked with nothing new on the server, it says this is the newest', page.locator('.update-bar').count() == 0)
+
+        # a newer build appears on the server
+        html = (site / 'index.html').read_text()
+        (site / 'index.html').write_text(html.replace('<head>', '<head><meta name="band-test" content="next">', 1))
+        sw = (site / 'sw.js').read_text()
+        (site / 'sw.js').write_text(re.sub(r"const VERSION = '([0-9a-f]+)'", r"const VERSION = '\1next'", sw, count=1))
+        page.get_by_role('button', name='Check for a new version').click()
+        page.wait_for_selector('.update-bar', timeout=30000)
+        check('update: a newer build on the server brings a bar that says so, with a Reload button',
+              'new version' in page.locator('.update-bar').text_content() and page.locator('.update-bar').get_by_role('button', name='Reload now').count() == 1)
+        check('update: Settings offers the reload too', row.get_by_role('button', name='Reload now').count() == 1, row.text_content()[:70])
+        page.keyboard.press('Escape')
+        time.sleep(6.5)
+        check('update: the bar stays until it is answered', page.locator('.update-bar').count() == 1)
+        page.locator('.update-bar').get_by_role('button', name='Later').click()
+        check('update: Later puts it away and the song carries on', page.locator('.update-bar').count() == 0 and page.locator('.song-name').input_value() == 'Kept song'
+              and page.evaluate("document.querySelector('meta[name=band-test]') === null"))
+        settings()
+        with page.expect_navigation():
+            row.get_by_role('button', name='Reload now').click()
+        page.wait_for_function('!!window.__band', timeout=15000)
+        time.sleep(0.6)
+        check('update: Reload loads the new build', page.evaluate("document.querySelector('meta[name=band-test]')?.content") == 'next' and page.locator('.update-bar').count() == 0)
+        if page.locator('.start h1').count():
+            names = page.evaluate("[...document.querySelectorAll('.project-open')].map(e => e.textContent.trim())")
+        else:
+            names = [page.locator('.song-name').input_value()]
+        check('update: the song was saved before the reload', any(n.startswith('Kept song') for n in names), json_s(names[:3]))
+        ctx.set_offline(True)
+        page.reload()
+        page.wait_for_function('!!window.__band', timeout=15000)
+        check('update: and the new build is kept for offline use', page.evaluate("document.querySelector('meta[name=band-test]')?.content") == 'next')
+        ctx.set_offline(False)
+        check('update: no page errors', not errs, '; '.join(errs[:3]))
+        ctx.close()
+    finally:
+        server.terminate()
+
+
+def small(browser, BASE, check):
+    """Phone-sized screens: the tracks stay in sight, nothing scrolls the app sideways, and every bar is in reach."""
+    geo = """(() => {
+      const g = s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)] }
+      const heads = [...document.querySelectorAll('.track-head')].map(e => Math.round(e.getBoundingClientRect().bottom))
+      const b = g('.bottom')
+      return { main: g('.main'), bottom: b, heads, seen: heads.filter(y => y <= b[0] + 1).length,
+               side: document.documentElement.scrollLeft, wide: document.documentElement.scrollWidth - window.innerWidth,
+               panel: window.__band.ui.state.panel,
+               out: [...document.querySelectorAll('.chrome button, .bottom-tabs button')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > window.innerWidth + 1 || r.left < -1) }).length }
+    })()"""
+    def song(w, h):
+        ctx = browser.new_context(viewport={'width': w, 'height': h}, has_touch=True)
+        page = ctx.new_page()
+        page.goto(BASE)
+        page.wait_for_selector('.start h1')
+        page.get_by_role('button', name='Empty song').click()
+        page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+        time.sleep(0.4)
+        return ctx, page
+
+    # a phone held upright
+    ctx, page = song(390, 780)
+    g = page.evaluate(geo)
+    check('phone upright: both tracks are in sight above the editors', g['seen'] >= 2 and g['panel'] == 'editor', json_s(g))
+    check('phone upright: every bar fits the width', g['out'] == 0 and g['wide'] <= 0, json_s(g))
+    page.get_by_role('button', name='Loops', exact=True).click()
+    time.sleep(0.3)
+    g = page.evaluate(geo)
+    check('phone upright: choosing the last tab does not slide the app sideways', g['side'] == 0 and g['panel'] == 'loops', json_s(g))
+    check('phone upright: the button that hides the editors is in reach', page.get_by_role('button', name='Hide the editors').bounding_box()['x'] + 44 <= 391)
+    ctx.close()
+
+    # a phone on its side: too short for tracks and an editor together, so it is one or the other
+    ctx, page = song(844, 390)
+    g = page.evaluate(geo)
+    check('phone sideways: a song opens on its tracks, editors shut', g['panel'] is None and g['seen'] >= 1 and g['main'][1] - g['main'][0] > 150, json_s(g))
+    page.get_by_role('button', name='Keys', exact=True).click()
+    time.sleep(0.3)
+    g = page.evaluate(geo)
+    check('phone sideways: an opened editor takes the whole space under the top bars', g['panel'] == 'keys' and g['bottom'][0] <= g['main'][0] + 1 and g['bottom'][1] >= 388, json_s(g))
+    page.get_by_role('button', name='Hide the editors').click()
+    time.sleep(0.3)
+    g = page.evaluate(geo)
+    check('phone sideways: and hiding it brings the tracks back', g['panel'] is None and g['seen'] >= 1, json_s(g))
+    ctx.close()
+
+    # a tablet and a desktop keep tracks and editors side by side as before
+    for name, (w, h) in {'tablet upright': (820, 1180), 'desktop': (1280, 820)}.items():
+        ctx, page = song(w, h)
+        g = page.evaluate(geo)
+        check(f'{name}: tracks and the editor share the screen, the editor at its usual height', g['panel'] == 'editor' and g['seen'] >= 2 and g['bottom'][1] - g['bottom'][0] == 340, json_s(g))
+        ctx.close()

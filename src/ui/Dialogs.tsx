@@ -15,6 +15,7 @@ import { pickFile } from '../state/files'
 import { deleteItem, exportItem, importItems, useLibrary } from '../state/library'
 import { deleteProject, importProject, lastProjectId, listProjects, loadProject, openProject, type ProjectMeta } from '../state/projects'
 import { store, useProject } from '../state/store'
+import { applyUpdate, checkForUpdate } from '../state/update'
 import { answerPrompt, askConfirm, ui, useUI } from '../state/ui'
 import { addInstrumentTrack, addPlainTrack, changeTrackInstrument, addAmpTrack } from './actions'
 import { Icon, IconBtn } from './controls'
@@ -322,6 +323,10 @@ function Settings() {
             'Running in the browser. Use “Install” in the address bar (Chrome, Edge) or Share, then “Add to Home Screen” (iPad) or File, then “Add to Dock” (Safari on Mac).'
           )}
         </dd>
+        <dt>Version</dt>
+        <dd>
+          <UpdateRow />
+        </dd>
       </dl>
       <div className="form-row">
         <button
@@ -335,7 +340,7 @@ function Settings() {
           <Icon n="import" /> Import presets, kits, chains or templates…
         </button>
       </div>
-      <p className="hint">Band {__APP_VERSION__}. Open source under the MIT licence. Every sound is synthesized in your browser.</p>
+      <p className="hint">Open source under the MIT licence. Every sound is synthesized in your browser.</p>
     </Dialog>
   )
 }
@@ -531,11 +536,76 @@ function Prompt() {
   )
 }
 
+/** Settings: which version this is, and a way to ask for a newer one now. */
+function UpdateRow() {
+  const ready = useUI((s) => s.update)
+  const [said, setSaid] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (claudeRuntime()) return <>Band {__APP_VERSION__}. This copy changes when it is updated in Claude: close it and open it again to get the newest.</>
+  if (ready) {
+    return (
+      <>
+        Band {__APP_VERSION__}. A newer one has arrived.{' '}
+        <button type="button" className="btn small primary" onClick={() => void applyUpdate()}>
+          Reload now
+        </button>
+      </>
+    )
+  }
+  return (
+    <>
+      Band {__APP_VERSION__}.{' '}
+      <button
+        type="button"
+        className="btn small"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          setSaid('Looking…')
+          const a = await checkForUpdate()
+          setBusy(false)
+          setSaid(
+            a === 'latest'
+              ? `Band ${__APP_VERSION__} is the newest version.`
+              : a === 'offline'
+                ? 'Could not look: this device seems to be offline.'
+                : a === 'none'
+                  ? 'Nothing is kept on this device yet, so every opening loads the newest version.'
+                  : '',
+          )
+        }}
+      >
+        Check for a new version
+      </button>{' '}
+      <span role="status">{said || 'Band also looks by itself every time it is opened online.'}</span>
+    </>
+  )
+}
+
+/** A newer build has been fetched: say so, and stay until it is used. */
+function UpdateBar() {
+  const ready = useUI((s) => s.update)
+  const [later, setLater] = useState(false)
+  if (!ready || later) return null
+  return (
+    <div className="update-bar" role="status">
+      <span>A new version of Band is ready.</span>
+      <button type="button" className="btn primary" onClick={() => void applyUpdate()}>
+        Reload now
+      </button>
+      <button type="button" className="btn" onClick={() => setLater(true)}>
+        Later
+      </button>
+    </div>
+  )
+}
+
 export function Dialogs({ extra }: { extra?: ReactNode }) {
   const dialog = useUI((s) => s.dialog)
   const toast = useUI((s) => s.toast)
   return (
     <>
+      <UpdateBar />
       {dialog === 'new' ? (
         <Dialog title="New song" wide>
           <TemplateTiles />

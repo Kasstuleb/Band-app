@@ -64,6 +64,26 @@ songs and recordings stay on your device.
 Every control has a Simple view with a few big knobs and an Advanced view with
 everything.
 
+## Updates
+
+Nobody downloads Band a second time. Every copy (the web page, the page added
+to a home screen, and the downloaded Mac, Windows, iPhone and iPad apps) loads
+Band from the web address and keeps it on the device for offline use. Each
+time it is opened online it looks for a newer build and fetches it in the
+background. When one has arrived, a bar in the bottom corner says "A new
+version of Band is ready" with a **Reload now** button: the song is saved
+first, then the new version loads. **Later** puts the bar away; the new
+version is then used the next time Band is opened.
+
+**Settings → Version** (in the File menu, or under the menu button on a touch
+screen) shows which version a device has and has a **Check for a new
+version** button, for asking at once.
+
+The one exception is a change to the window round Band in a downloaded app
+(its icon, permissions or the MIDI bridge on iPhone and iPad). That needs the
+new file from the Releases page, or pressing Play again in Xcode. The copy
+installed from Claude is updated from Claude: close it and open it again.
+
 ## Several songs
 
 Band keeps as many songs as you like on the device. The **Home** button at the
@@ -292,8 +312,7 @@ email addresses that may enter; each person signs in with a code sent to
 their email. The repository can then be private too. This takes some setting
 up in the Cloudflare dashboard and nothing in the app changes.
 
-Either way everyone gets updates the same way as now: the app checks for a
-new version when it is opened online and says "A new version is ready".
+Either way everyone gets updates the same way as now: see "Updates" below.
 
 ## Checks
 
