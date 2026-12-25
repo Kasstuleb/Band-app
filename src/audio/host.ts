@@ -16,6 +16,7 @@ import { AUDITION_ID, clipsMsg, songMsg, trackMsg, type FromEngine, type ToEngin
 import type { StretchDone, StretchJob } from '../engine/stretch.worker'
 import workletUrl from '../engine/worklet.ts?worker&url'
 import { getAudio, putAudio } from '../state/audiostore'
+import { anyClip } from '../core/ops'
 import { store } from '../state/store'
 import { local } from '../state/claude'
 import { ui } from '../state/ui'
@@ -375,7 +376,7 @@ class Host {
 
   // ------------------------------------------------------------------ one drum pattern, looping by itself
 
-  private pv: { trackId: ID; pattern: number; step: number; cycleAt: number; log: number[] } | null = null
+  private pv: { trackId: ID; pattern: number; step: number; cycleAt: number; log: number[]; order: string | null; bar: number } | null = null
   private pvTimer = 0
 
   /**
@@ -383,16 +384,34 @@ class Host {
    * ear. The hits are given to the engine a little ahead with their exact
    * moment on the audio clock, so the groove is as tight as on the timeline,
    * and each pass reads the pattern afresh, so edits are heard at once.
+   *
+   * Given a beat region (`order`), it goes through that region's patterns in
+   * their order instead, bar after bar: the way to hear a drummer's variation
+   * and fill without leaving the editor.
    */
-  startPreview(trackId: ID, pattern: number) {
+  startPreview(trackId: ID, pattern: number, order: string | null = null) {
     if (!this.node || !this.ctx) return
     if (this.playing) this.stop()
     this.stopPreview()
     this.stopLoop()
-    this.pv = { trackId, pattern, step: 0, cycleAt: this.ctx.currentTime + 0.06, log: [] }
+    this.pv = { trackId, pattern, step: 0, cycleAt: this.ctx.currentTime + 0.06, log: [], order, bar: 0 }
+    if (order) this.pv.pattern = this.orderAt(order, 0) ?? pattern
     this.pvTimer = window.setInterval(() => this.pvTick(), 25)
     this.pvTick()
     ui.set({ preview: trackId })
+  }
+
+  /** The pattern a beat region plays in its bar number `bar`, going round. */
+  private orderAt(key: string, bar: number): number | null {
+    const c = anyClip(store.project, key)?.clip
+    if (!c || c.kind !== 'pattern') return null
+    const chain = c.chain.length ? c.chain : [0]
+    return chain[bar % chain.length]
+  }
+
+  /** A looping pattern is going through a region's order, not round one pattern. */
+  previewOrder(): boolean {
+    return !!this.pv?.order
   }
 
   stopPreview() {
@@ -409,7 +428,7 @@ class Host {
     const ctx = this.ctx
     if (!pv || !ctx) return
     const t = store.track(pv.trackId)
-    const pat = t?.patterns[pv.pattern]
+    let pat = t?.patterns[pv.pattern]
     if (!t || !pat || this.playing) return this.stopPreview()
     const spb = 60 / store.project.bpm
     // after a pause (a hidden tab) start again from now instead of catching up in a burst
@@ -422,6 +441,15 @@ class Host {
       if (pv.step >= pat.steps) {
         pv.step = 0
         pv.cycleAt += pat.steps * STEP * spb
+        if (pv.order) {
+          // on to the next bar of the region's order
+          pv.bar++
+          const next = this.orderAt(pv.order, pv.bar)
+          if (next !== null && t.patterns[next]) {
+            pv.pattern = next
+            pat = t.patterns[next]
+          }
+        }
       }
       const when = pv.cycleAt + stepBeat(pv.step, t.swing) * spb
       if (when >= horizon) break

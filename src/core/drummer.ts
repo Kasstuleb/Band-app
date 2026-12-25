@@ -173,8 +173,31 @@ export function drummerFill(lanes: number[][], s: DrummerSettings, steps: number
   return out
 }
 
-/** The four patterns of a drummer part and the order they play in over eight bars. */
-export function drummerPart(s: DrummerSettings, steps = 16): { patterns: number[][][]; chain: number[]; swing: number } {
+/**
+ * The order the four patterns play in, one a bar, over a region of so many
+ * bars: the groove comes back with a crash, a variation now and then, and a
+ * fill to end each phrase. A phrase is eight bars, or four with fills turned
+ * well up; a shorter region is one phrase, so that its fill is still played.
+ */
+export function drummerChain(bars: number, fills: number): number[] {
+  const n = Math.max(1, Math.round(bars))
+  if (n === 1) return [0]
+  const phrase = Math.min(n, fills > 0.7 ? 4 : 8)
+  const out: number[] = []
+  for (let i = 0; i < n; i++) {
+    const k = i % phrase
+    // the last phrase may be cut short by the end of the region
+    const len = Math.min(phrase, n - (i - k))
+    if (k === 0) out.push(len > 1 ? 3 : 0)
+    else if (k === len - 1) out.push(fills > 0.05 ? 2 : 1)
+    else if (k % 4 === 3 || (len >= 4 && k === len - 2)) out.push(1)
+    else out.push(0)
+  }
+  return out
+}
+
+/** The four patterns of a drummer part and the order they play in over a region of `bars` bars. */
+export function drummerPart(s: DrummerSettings, steps = 16, bars = 8): { patterns: number[][][]; chain: number[]; swing: number } {
   const style = drummerStyle(s.style)
   const main = drummerBar(style, s, steps, 1)
   const alt = drummerBar(style, { ...s, complexity: Math.min(1, s.complexity + 0.12) }, steps, 2)
@@ -187,9 +210,7 @@ export function drummerPart(s: DrummerSettings, steps = 16): { patterns: number[
     land[10][0] = clampVel(70 + 55 * s.loudness)
     land[4][0] = 0
   }
-  // with fills turned well up there is one every four bars, otherwise every eight
-  const chain = s.fills > 0.7 ? [3, 0, 1, 2, 3, 0, 1, 2] : [3, 0, 0, 1, 0, 0, 1, 2]
-  return { patterns: [main, alt, fill, land], chain, swing: style.swing }
+  return { patterns: [main, alt, fill, land], chain: drummerChain(bars, s.fills), swing: style.swing }
 }
 
 /**
@@ -201,7 +222,10 @@ export function drummerPart(s: DrummerSettings, steps = 16): { patterns: number[
 export function applyDrummer(p: Project, t: Track, s: DrummerSettings, regionId?: string | null): string | null {
   if (t.kind !== 'inst' || t.inst?.type !== 'drums') return null
   const steps = Math.max(8, Math.min(32, Math.round(barBeats(p) / STEP)))
-  const part = drummerPart(s, steps)
+  const bar = barBeats(p)
+  const had = t.clips.find((c) => c.id === regionId && c.kind === 'pattern') ?? t.clips.find((c) => c.kind === 'pattern')
+  // the order is written for the region it will play in, so a four-bar beat gets its fill too
+  const part = drummerPart(s, steps, had ? Math.max(1, Math.round(had.len / bar)) : 8)
   const names = ['A', 'B', 'C', 'D']
   for (let i = 0; i < 4; i++) {
     let pat: Pattern | undefined = t.patterns[i]
@@ -214,9 +238,8 @@ export function applyDrummer(p: Project, t: Track, s: DrummerSettings, regionId?
   }
   t.swing = part.swing
   t.drummer = { ...s }
-  let clip = t.clips.find((c) => c.id === regionId && c.kind === 'pattern') ?? t.clips.find((c) => c.kind === 'pattern')
+  let clip = had
   if (!clip) {
-    const bar = barBeats(p)
     if (t.clips.some((c) => c.start < bar * 8 - 1e-6)) return null
     const first = !p.tracks.some((x) => x.clips.length > 0)
     clip = { id: uid(), kind: 'pattern', name: 'Drummer', start: 0, len: bar * 8, chain: part.chain }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_STYLES, drummerBar, drummerPart, drummerStyle, type DrummerSettings } from '../src/core/drummer'
-import { instTrack, midiClip, newProject } from '../src/core/factory'
+import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_STYLES, drummerBar, drummerChain, drummerPart, drummerStyle, type DrummerSettings } from '../src/core/drummer'
+import { instTrack, midiClip, newProject, patternClip } from '../src/core/factory'
 
 const hits = (lanes: number[][], lane?: number) => (lane === undefined ? lanes : [lanes[lane]]).reduce((a, l) => a + l.filter((v) => v > 0).length, 0)
 const at = (lanes: number[][], lane: number) => lanes[lane].map((v, i) => (v > 0 ? i : -1)).filter((i) => i >= 0)
@@ -92,6 +92,33 @@ describe('the drummer', () => {
         }
       }
     }
+  })
+
+  it('on a region shorter than eight bars the fill is still played: the order is written to fit the region', () => {
+    // every starter song has a four-bar beat: the drummer used to give it the first half of an eight-bar order, and the fill never came
+    const p = newProject()
+    const d = instTrack('drums', 'Club Punch Kit', 'Drums', 0)
+    d.clips = [patternClip(0, 16, [0, 0, 0, 1])]
+    p.tracks = [d]
+    applyDrummer(p, d, S({ fills: 0.5 }))
+    const clip = d.clips[0]
+    if (clip.kind !== 'pattern') throw new Error('not a beat')
+    expect(clip.len).toBe(16)
+    expect(clip.chain).toEqual([3, 0, 1, 2])
+    // the fill pattern really is a fill: its last beat differs from the groove's
+    expect(d.patterns[2].lanes).not.toEqual(d.patterns[1].lanes)
+    // with fills off there is none, at any length
+    for (const bars of [1, 2, 3, 4, 6, 8, 12]) expect(drummerChain(bars, 0), `${bars} bars`).not.toContain(2)
+    // with fills on, every length from two bars up ends on one, and the order is as long as the region
+    for (const bars of [2, 3, 4, 5, 6, 8, 12, 16]) {
+      const ch = drummerChain(bars, 0.5)
+      expect(ch.length, `${bars} bars`).toBe(bars)
+      expect(ch[bars - 1], `${bars} bars`).toBe(2)
+    }
+    expect(drummerChain(1, 0.5)).toEqual([0])
+    expect(drummerChain(8, 0.5)).toEqual([3, 0, 0, 1, 0, 0, 1, 2])
+    expect(drummerChain(8, 0.9)).toEqual([3, 0, 1, 2, 3, 0, 1, 2])
+    expect(drummerChain(16, 0.5)).toEqual([3, 0, 0, 1, 0, 0, 1, 2, 3, 0, 0, 1, 0, 0, 1, 2])
   })
 
   it('a fill clears the end of the bar for the snare and toms, and the bar after it lands on a crash', () => {

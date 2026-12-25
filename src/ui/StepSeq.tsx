@@ -89,7 +89,7 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
 
   // a pattern that is looping by itself follows the pattern being looked at, and stops when this editor goes away
   useEffect(() => {
-    if (host.previewing(track.id) >= 0 && host.previewing(track.id) !== idx) host.startPreview(track.id, idx)
+    if (host.previewing(track.id) >= 0 && !host.previewOrder() && host.previewing(track.id) !== idx) host.startPreview(track.id, idx)
   }, [track.id, idx])
   useEffect(() => () => host.stopPreview(), [track.id])
 
@@ -223,10 +223,11 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
       <div className="toolbar">
         <IconBtn
           icon={looping ? 'stop' : 'play'}
-          label={looping ? 'Stop the pattern' : 'Loop this pattern by itself'}
+          label={looping ? 'Stop the pattern' : mode === 'drummer' && clip ? 'Hear the drummer’s part: every bar of the order, with its variation and fill' : 'Loop this pattern by itself'}
           className={`seq-play ${looping ? 'on' : ''}`}
           size={22}
-          onClick={() => (looping ? host.stopPreview() : host.startPreview(track.id, idx))}
+          // with the drummer open, Play goes through the whole order, so the variation and the fill are heard too
+          onClick={() => (looping ? host.stopPreview() : mode === 'drummer' && clip ? host.startPreview(track.id, idx, clipKey) : host.startPreview(track.id, idx))}
         />
         <div className="seg" role="group" aria-label="Write the beat yourself, or let the drummer">
           <button type="button" className={mode === 'grid' ? 'on' : ''} aria-pressed={mode === 'grid'} onClick={() => setMode('grid')} title="Switch each step on and off yourself">
