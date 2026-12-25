@@ -669,12 +669,12 @@ h1, h2, .dialog h2, .strip-name, .start h1, .song-name {
 
 /* ------------------------------------------------------------ the poster carried into the app */
 
-/* dialog titles are set in the same serif as the name on the front page */
+/* dialog titles are set in the same grotesque as the name on the front page */
 .dialog h2 {
-  font-family: 'Gloock', Georgia, serif;
-  font-weight: 400;
-  font-size: 30px;
-  letter-spacing: -0.02em;
+  font-family: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+  font-weight: 600;
+  font-size: 28px;
+  letter-spacing: -0.04em;
   line-height: 1;
   text-transform: none;
 }

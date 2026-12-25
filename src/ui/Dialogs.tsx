@@ -22,7 +22,6 @@ import { addInstrumentTrack, addPlainTrack, changeTrackInstrument, addAmpTrack, 
 import { importStems } from './menu'
 import { Icon, IconBtn, Seg } from './controls'
 import carpetArt from './art/carpet.webp'
-import dancerArt from './art/dancer.webp'
 import hatArt from './art/hat.webp'
 import thumbArt from './art/thumb.webp'
 
@@ -149,44 +148,38 @@ export function Start() {
   const folderState = useUI((s) => s.folder)
   const inClaude = !!claudeRuntime()
   return (
-    <div className="start poster">
-      <div className="start-inner">
-        <div className="poster-top" aria-hidden="true">
+    <div className="start gt">
+      <div className="gt-wrap">
+        <div className="gt-top" aria-hidden="true">
           <span>N° 01</span>
           <span>A studio for songs</span>
-          <span>Synths / drums / tape</span>
-          <span className="poster-star">✱</span>
+          <span className="gt-kicker">Synths / drums / tape</span>
+          <span className="gt-star">✱</span>
         </div>
-        <div className="start-hero">
-          <div className="poster-art" aria-hidden="true">
-            <img className="p-carpet" src={carpetArt} alt="" />
-            <svg className="p-marks" aria-hidden="true" focusable="false" viewBox="0 0 600 520" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 40c60-9 150 3 232-6 40-4 77 2 118-3" strokeWidth="1.6" />
-              <path d="M24 86l44 46M70 84l-48 50M46 78l2 62M16 110l62-2" strokeWidth="2.2" />
-              <path d="M566 96c5 70-6 150 3 224 4 40-3 92 2 150" strokeWidth="1.4" />
-              <path d="M300 492c50-6 96 4 150-2 30-3 64 3 96-1" strokeWidth="1.6" />
-              <path d="M246 150l28 0-9-8m9 8l-9 8" strokeWidth="1.8" />
-              <path d="M110 470c14-18 22-2 34-14s20 4 34-10 22 6 36-8" strokeWidth="1.6" />
-              <circle cx="92" cy="300" r="5" strokeWidth="1.6" />
-              <path d="M84 322h20M94 316v48" strokeWidth="1.6" />
+        <div className="gt-hero">
+          <div className="gt-art poster-art" aria-hidden="true">
+            <img className="gt-carpet" src={carpetArt} alt="" />
+            <svg className="gt-marks" aria-hidden="true" focusable="false" viewBox="0 0 600 520" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M330 26c40-6 96 3 150-4 30-3 60 2 96-2" strokeWidth="1.6" />
+              <path d="M286 190l44 46M332 188l-48 50M308 182l2 62M278 214l62-2" strokeWidth="2.2" />
+              <path d="M590 96c5 70-6 150 3 224 4 40-3 92 2 150" strokeWidth="1.4" />
+              <path d="M356 118l28 0-9-8m9 8l-9 8" strokeWidth="1.8" />
             </svg>
           </div>
           <h1>musi</h1>
-          <div className="poster-art poster-figs" aria-hidden="true">
-            <img className="p-hat" src={hatArt} alt="" />
-            <img className="p-dancer" src={dancerArt} alt="" />
-            <span className="p-inset">
+          <div className="gt-art gt-figs" aria-hidden="true">
+            <img className="gt-hat" src={hatArt} alt="" />
+            <span className="gt-inset">
               <img src={thumbArt} alt="" />
             </span>
           </div>
-          <p>Make a song with synths, drum machines and your own recordings. {inClaude ? 'Everything stays on this device.' : 'Everything stays on this device, and it works without a connection.'}</p>
+          <div className="gt-say">
+            <p className="gt-lede">Make a song with synths, drum machines and your own recordings.</p>
+            <p className="gt-note">{inClaude ? 'Everything stays on this device.' : 'Everything stays on this device, and it works without a connection.'}</p>
+          </div>
         </div>
-        <div className="start-cols">
-          <section>
-            <h2>Start a new song</h2>
-            <TemplateTiles />
-          </section>
-          <section>
+        <div className="gt-grid">
+          <section className="gt-card gt-carry">
             <h2>Carry on</h2>
             {last ? (
               <button type="button" className="btn primary big" onClick={() => start(async () => (await loadProject(last)) ?? TEMPLATES[0].build())}>
@@ -194,15 +187,21 @@ export function Start() {
               </button>
             ) : null}
             <ProjectList limit={6} />
-            <button type="button" className="btn" onClick={openFile}>
-              <Icon n="import" /> Open a song file…
-            </button>
-            {install === 'available' || install === 'installed' ? (
-              <button type="button" className="btn" onClick={() => void installApp()}>
-                <Icon n="export" /> {install === 'installed' ? 'Open the MUSI app' : 'Install MUSI as an app'}
+            <div className="gt-actions">
+              <button type="button" className="btn" onClick={openFile}>
+                <Icon n="import" /> Open a song file…
               </button>
-            ) : null}
+              {install === 'available' || install === 'installed' ? (
+                <button type="button" className="btn" onClick={() => void installApp()}>
+                  <Icon n="export" /> {install === 'installed' ? 'Open the MUSI app' : 'Install MUSI as an app'}
+                </button>
+              ) : null}
+            </div>
             <FolderNote state={folderState} inClaude={inClaude} />
+          </section>
+          <section className="gt-card gt-new">
+            <h2>Start a new song</h2>
+            <TemplateTiles />
           </section>
         </div>
       </div>

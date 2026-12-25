@@ -21,7 +21,7 @@ import { Lock } from './ui/Lock'
 import './ui/app.css'
 import './ui/skin.css'
 import './ui/poster.css'
-import '@fontsource/gloock/400.css'
+import '@fontsource-variable/archivo/index.css'
 
 initKeyboard()
 // A pinch on a trackpad (a wheel with Ctrl held) zooms the timeline or the piano roll under it, never the whole page.
