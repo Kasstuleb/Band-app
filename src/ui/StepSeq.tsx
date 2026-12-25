@@ -8,7 +8,7 @@ import type { Pattern, Track } from '../core/types'
 import { P } from '../engine/plugin'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
-import { addRegion, clipboard } from './actions'
+import { addRegion, clipboard, setTapSound } from './actions'
 import { IconBtn, Knob, useFrame } from './controls'
 import { DrummerPanel } from './Drummer'
 import { key, openMenu, type CtxItem } from './ContextMenu'
@@ -40,6 +40,7 @@ function playingStep(track: Track, beat: number): { pattern: number; step: numbe
 
 export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | null }) {
   const sel = useUI((s) => s.pattern)
+  const tapSound = useUI((s) => s.tapSound)
   const idx = Math.min(sel, Math.max(0, track.patterns.length - 1))
   const pat: Pattern | undefined = track.patterns[idx]
   const clip = useProject((p) => {
@@ -288,6 +289,10 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
           Clear
         </button>
         <IconBtn icon="more" label="More for this pattern: copy, paste, delete" onClick={(e) => openMenu(e, patternMenu(), `Pattern ${LETTERS[idx]}`)} />
+        <label className="example-tick tap-tick" title="On: a step plays its hit the moment you tap it. Off: you hear it only when the playhead gets there.">
+          <input type="checkbox" checked={tapSound} onChange={(e) => setTapSound(e.target.checked)} />
+          <span>Hear taps</span>
+        </label>
         <span className="toolbar-sep" />
         {clip ? (
           <div className="chain" aria-label="Pattern order for the selected region">
@@ -371,7 +376,7 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
                     drag.current = { v, s, y0: e.clientY, base: wasOn ? vel : 100, wasOn, moved: false }
                     if (!wasOn) {
                       setVel(v, s, 100, `step:${v}:${s}`)
-                      host.noteOn(track.id, DRUM_NOTES[v], 100)
+                      if (ui.state.tapSound) host.noteOn(track.id, DRUM_NOTES[v], 100)
                     }
                   }}
                   onPointerMove={(e) => {

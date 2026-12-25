@@ -68,6 +68,12 @@ export function playExample(trackId: ID, kind: 'drums' | 'bass' | 'chord' | 'not
   host.audition(trackId, kind)
 }
 
+/** Hear a drum step the moment it is tapped, or only when the playhead reaches it. Remembered on this device. */
+export function setTapSound(on: boolean) {
+  ui.set({ tapSound: on })
+  local.set('band.tapSound', on ? '1' : '0')
+}
+
 /** Switch the example sound on or off, and remember it on this device. */
 export function setExample(on: boolean) {
   ui.set({ example: on })

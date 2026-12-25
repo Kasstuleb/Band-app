@@ -597,16 +597,58 @@ p {
 .loop-band {
   position: absolute;
   bottom: 0;
-  height: 14px;
-  border-radius: 4px 4px 0 0;
+  height: 22px;
+  min-width: 8px;
+  border-radius: 6px 6px 0 0;
   background: var(--line-strong);
-  opacity: 0.7;
-  pointer-events: none;
+  opacity: 0.75;
+  cursor: grab;
+  touch-action: none;
+}
+
+.loop-band:active {
+  cursor: grabbing;
 }
 
 .loop-band.on {
   background: var(--amber);
   opacity: 1;
+}
+
+/* an end of the loop: a wide invisible target around a visible notch */
+.loop-grip {
+  position: absolute;
+  top: -12px;
+  bottom: 0;
+  width: 28px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.loop-grip.lo {
+  left: -10px;
+}
+
+.loop-grip.hi {
+  right: -10px;
+}
+
+.loop-grip::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.loop-grip.lo::after {
+  left: 14px;
+}
+
+.loop-grip.hi::after {
+  right: 14px;
 }
 
 .track-head {
@@ -3602,4 +3644,10 @@ input[type='range'].range {
 
 .midi-flip {
   flex: 1 1 100%;
+}
+
+.tap-tick {
+  padding: 0 6px;
+  gap: 8px;
+  white-space: nowrap;
 }

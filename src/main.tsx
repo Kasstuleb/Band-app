@@ -19,6 +19,7 @@ import './ui/app.css'
 initKeyboard()
 keepAwake()
 if (local.get('band.example') === '0') ui.set({ example: false })
+if (local.get('band.tapSound') === '0') ui.set({ tapSound: false })
 initAutosave()
 void loadLibrary()
 void initDesktop()

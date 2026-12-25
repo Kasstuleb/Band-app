@@ -40,6 +40,8 @@ export interface UIState {
   pedalFlip: boolean
   /** play a short example when a sound is picked (never on a track that already has music) */
   example: boolean
+  /** tapping a drum step plays its hit at once; off, a step is only heard when the playhead reaches it */
+  tapSound: boolean
   inputOn: boolean
   /** the automation lane shown under a track: trackId -> lane id */
   /** id of the track whose drum pattern is looping by itself, if any */
@@ -90,6 +92,7 @@ class UI {
     pedalSuspect: false,
     pedalFlip: false,
     example: true,
+    tapSound: true,
     inputOn: false,
     autoLane: {},
     autoWrite: false,
