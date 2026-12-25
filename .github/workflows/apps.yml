@@ -23,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-15-intel
             args: --mac dmg --arm64 --x64
             files: desktop/dist/*.dmg
           - os: windows-latest
@@ -49,7 +49,8 @@ jobs:
           if-no-files-found: error
 
   ios:
-    runs-on: macos-latest
+    # Intel Macs: GitHub's Apple-chip runners are often too busy to start
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Make the Xcode project
