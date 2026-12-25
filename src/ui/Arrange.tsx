@@ -1,3 +1,4 @@
+import { clipFades, clipGain, gainText } from '../core/fades'
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { host, PEAK_BUCKET } from '../audio/host'
 import { compatible, findClip, setClipBeats, timelineBeats } from '../core/ops'
@@ -172,6 +173,9 @@ function ArrToolbar() {
               }
             />
           ) : null}
+          <button type="button" className="btn small" title="This region's own volume, its fade in and fade out, and crossfades" onClick={() => ui.set({ dialog: 'fades' })}>
+            Fades
+          </button>
           <IconBtn icon="grid" label="Copy to a clip slot, to play it live in Clips" onClick={sendSelectedToLauncher} />
           <IconBtn icon="trash" label="Delete region" onClick={deleteSelectedClip} />
         </>
@@ -572,11 +576,40 @@ const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { 
         {clip.kind !== 'pattern' && clip.loop > 0 ? ' ↻' : ''}
       </div>
       <ClipPreview clip={clip} track={track} width={width} bpm={bpm} />
+      <FadeShape clip={clip} bpm={bpm} len={len} />
       {clip.kind === 'audio' ? <div className="clip-handle l" data-h="l" /> : null}
       <div className="clip-handle r" data-h="r" />
     </div>
   )
 })
+
+/** A region's fades drawn over it as the darkened corners they cut away, with its volume when that is not plain. */
+function FadeShape({ clip, bpm, len }: { clip: Clip; bpm: number; len: number }) {
+  const f = clipFades(clip, bpm)
+  const g = clipGain(clip)
+  const plain = Math.abs(g - 1) < 1e-3
+  if (f.in === 0 && f.out === 0 && plain) return null
+  const a = Math.min(100, (f.in / len) * 100)
+  const b = Math.min(100, (f.out / len) * 100)
+  // the curve of the fade: quick at first, easing into full level
+  const curve = (x0: number, x1: number) => {
+    let d = ''
+    for (let k = 0; k <= 8; k++) {
+      const u = k / 8
+      d += `L${x0 + (x1 - x0) * u} ${100 - Math.sin((u * Math.PI) / 2) * 100} `
+    }
+    return d
+  }
+  return (
+    <>
+      <svg className="clip-fades" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {a > 0 ? <path d={`M0 100 ${curve(0, a)} L0 0 Z`} /> : null}
+        {b > 0 ? <path d={`M100 100 ${curve(100, 100 - b)} L100 0 Z`} /> : null}
+      </svg>
+      {plain ? null : <span className="clip-gain">{gainText(g)}</span>}
+    </>
+  )
+}
 
 /** Small picture of what is inside a region. */
 function ClipPreview({ clip, track, width, bpm }: { clip: Clip; track: Track; width: number; bpm: number }) {

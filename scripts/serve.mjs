@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Tiny static server for the built app. Usage: node scripts/serve.mjs [port] [/sub/path/]
+// Tiny static server for the built app. Usage: node scripts/serve.mjs [port] [/sub/path/] [folder]
 // Serves ./dist under the given path, to check that the build works from any sub-path.
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -9,7 +9,8 @@ const port = Number(process.argv[2] ?? 4173)
 let base = process.argv[3] ?? '/'
 if (!base.startsWith('/')) base = '/' + base
 if (!base.endsWith('/')) base += '/'
-const root = join(process.cwd(), 'dist')
+// a fourth argument serves another folder than ./dist
+const root = process.argv[4] ? normalize(process.argv[4]) : join(process.cwd(), 'dist')
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',

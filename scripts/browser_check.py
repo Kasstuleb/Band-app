@@ -44,6 +44,10 @@ def main():
                 checks.basics(browser, BASE, SHOTS, check, band)
             elif only == 'extras':
                 checks.extras(browser, BASE, SHOTS, check, band)
+            elif only == 'more':
+                checks.more(browser, BASE, SHOTS, check, band)
+            elif only == 'lock':
+                checks.lock(browser, ROOT, check)
             elif only == '16':
                 checks.sixteen(browser, BASE, check, band)
             elif only == '3':

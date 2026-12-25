@@ -13,7 +13,7 @@ export interface UIState {
   zoom: number
   /** snap grid in beats (0 = off) */
   snap: number
-  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help'
+  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades'
   toast: string
   playing: boolean
   recording: boolean

@@ -26,7 +26,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
+      - name: Build
+        env:
+          # optional: a repository secret named BAND_PASSPHRASE puts a passphrase screen in front of the app
+          BAND_PASSPHRASE: ${{ secrets.BAND_PASSPHRASE }}
+        run: |
+          if [ -n "$BAND_PASSPHRASE" ]; then
+            export VITE_LOCK_HASH="$(printf '%s' "band:$BAND_PASSPHRASE" | sha256sum | cut -d' ' -f1)"
+          fi
+          npm run build
       - name: Publish dist to the gh-pages branch
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

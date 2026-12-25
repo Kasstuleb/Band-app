@@ -1,4 +1,6 @@
 /** What the right-click (or long-press) menus offer. */
+import { blendPartner } from '../core/fades'
+import { crossfadeSelected } from './Fades'
 import { host } from '../audio/host'
 import { COLORS } from '../core/factory'
 import { setFollow } from '../core/follow'
@@ -41,9 +43,12 @@ export function clipMenu(clipId: ID, trackId: ID): CtxItem[] {
   const c = f.clip
   const loops = c.kind !== 'pattern'
   const looped = c.kind !== 'pattern' && c.loop > 0
+  const partner = blendPartner(store.project, clipId)
   return [
     { label: 'Edit', icon: 'pencil', onClick: () => ui.set({ panel: 'editor' }) },
     { label: 'Rename…', onClick: () => void renameClip(clipId) },
+    { label: 'Volume and fades…', sep: true, onClick: () => ui.set({ dialog: 'fades' }) },
+    ...(partner ? [{ label: `Crossfade with ${(partner.a.id === clipId ? partner.b : partner.a).name}`, onClick: () => void crossfadeSelected() } as CtxItem] : []),
     { label: 'Split at the playhead', icon: 'split', sep: true, onClick: splitSelectedClip },
     { label: 'Duplicate', icon: 'copy', hint: key('D'), onClick: duplicateSelectedClip },
     { label: 'Copy', hint: key('C'), onClick: copySelectedClip },

@@ -144,6 +144,10 @@ class RTrack {
   peakL = 0
   peakR = 0
   silent = 0
+  /** some region on the track has a volume or a fade of its own */
+  shaped = false
+  /** the region volume in force at the end of the last segment */
+  rg = 1
   launch: { slot: number; start: number } | null = null
   queued: { slot: number; at: number } | null = null
   recL: Float32Array | null = null
@@ -280,6 +284,7 @@ export class Engine {
         const tr = this.tracks.get(m.id)
         if (!tr) break
         tr.clips = m.clips
+        tr.shaped = m.clips.some((c) => c.kind !== 'audio' && (!!c.fadeIn || !!c.fadeOut || (c.gain ?? 1) !== 1))
         tr.patterns = m.patterns
         tr.swing = m.swing
         tr.slots = m.slots
@@ -532,8 +537,10 @@ export class Engine {
       tr.L.fill(0, off, end)
       tr.R.fill(0, off, end)
       if (playing && tr.auto.length) this.applyAuto(tr)
-      if (tr.kind === 'inst') this.renderInst(tr, off, seg)
-      else this.renderAudio(tr, off, seg, inL, inR)
+      if (tr.kind === 'inst') {
+        this.renderInst(tr, off, seg)
+        if (tr.shaped || tr.rg !== 1) this.regionShape(tr, off, end, playing && !tr.launch ? regionGain(tr.clips, b1, this.bpm) : 1)
+      } else this.renderAudio(tr, off, seg, inL, inR)
       this.strip(tr, off, end, !tr.mute && (!this.anySolo || tr.solo))
     }
     for (const b of this.buses) {
@@ -571,6 +578,20 @@ export class Engine {
     this.mPeakR = pr
     if (playing && (this.metro || b0 < this.countInEnd)) this.click(off, seg, true)
     else if (this.ck[1] > 0.0005) this.click(off, seg, false)
+  }
+
+  /** A region's own volume and fades, on an instrument track: applied to what the instrument plays, before the effects, so echoes and reverb ring on. */
+  private regionShape(tr: RTrack, off: number, end: number, target: number) {
+    const L = tr.L
+    const R = tr.R
+    let g = tr.rg
+    const d = (target - g) / (end - off)
+    for (let i = off; i < end; i++) {
+      g += d
+      L[i] *= g
+      R[i] *= g
+    }
+    tr.rg = target
   }
 
   /** Insert effects, fader, pan, metering, routing. */
@@ -1013,9 +1034,10 @@ export class Engine {
       }
       let e = g
       if (!looped) {
-        if (t < fi) e *= t / fi
+        // a quarter of a sine: two regions fading across one another keep their combined loudness
+        if (t < fi) e *= Math.sin((t / fi) * HALF_PI)
         const rem = lenS - t
-        if (rem < fo) e *= rem / fo
+        if (rem < fo) e *= Math.sin((rem / fo) * HALF_PI)
       }
       tr.L[i] += c0[p] * e
       tr.R[i] += c1[p] * e
@@ -1063,6 +1085,46 @@ export class Engine {
     ck[1] = amp
     ck[2] = inc
   }
+}
+
+const HALF_PI = Math.PI / 2
+
+/**
+ * The volume the regions of an instrument track give it at a beat: the
+ * region's own volume, shaped by its fades. Past the end of a region its last
+ * volume is held for a while (so a faded-out part does not come back while its
+ * notes ring off) and then lets go, so the track is itself again for whatever
+ * is played next.
+ */
+export function regionGain(clips: Clip[], beat: number, bpm: number): number {
+  let inside = -1
+  let lastEnd = -Infinity
+  let held = 1
+  for (const c of clips) {
+    if (c.kind === 'audio') continue
+    const g = c.gain ?? 1
+    const fi = c.fadeIn ?? 0
+    const fo = c.fadeOut ?? 0
+    const x = beat - c.start
+    if (x >= 0 && x < c.len) {
+      let e = g
+      if (x < fi) e *= Math.sin((x / fi) * HALF_PI)
+      if (c.len - x < fo) e *= Math.sin(((c.len - x) / fo) * HALF_PI)
+      // two regions at once on one track share its one volume: the louder wins
+      if (e > inside) inside = e
+    } else if (x >= c.len && c.start + c.len > lastEnd) {
+      lastEnd = c.start + c.len
+      held = fo > 0 ? 0 : g
+    }
+  }
+  if (inside >= 0) return inside
+  if (lastEnd === -Infinity) return 1
+  // hold for two beats or a second and a half, whichever is longer, then ease back over a beat
+  const hold = Math.max(2, (1.5 * bpm) / 60)
+  const since = beat - lastEnd
+  if (since <= hold) return held
+  if (since >= hold + 1) return 1
+  return held + (1 - held) * (since - hold)
 }
 
 /** Value of an automation lane at a beat (linear between points, held outside). */

@@ -1,3 +1,4 @@
+import { FadesDialog } from './Fades'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { host } from '../audio/host'
 import { initMidi, midiHelp, midiSupported, targetName } from '../audio/midi'
@@ -535,6 +536,7 @@ export function Dialogs({ extra }: { extra?: ReactNode }) {
       ) : null}
       {dialog === 'addTrack' ? <AddTrack /> : null}
       {dialog === 'instrument' ? <ChangeInstrument /> : null}
+      {dialog === 'fades' ? <FadesDialog /> : null}
       {dialog === 'settings' ? <Settings /> : null}
       {dialog === 'help' ? <Help /> : null}
       {extra}

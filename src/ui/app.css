@@ -3052,3 +3052,129 @@ p {
   margin: 28px 2px;
   color: var(--muted);
 }
+
+/* ------------------------------------------------------------ region volume and fades */
+
+.clip-fades {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.clip-fades path {
+  fill: rgba(20, 18, 24, 0.5);
+}
+
+.clip-gain {
+  position: absolute;
+  right: 6px;
+  bottom: 3px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(20, 18, 24, 0.72);
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.fades {
+  display: grid;
+  gap: 10px;
+  min-width: min(520px, 80vw);
+}
+
+.fade-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 84px;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.fade-row output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+input[type='range'].range {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--text);
+  touch-action: pan-y;
+}
+
+.fade-quick {
+  flex-wrap: wrap;
+}
+
+.fade-blend {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.fade-blend h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.fade-blend .hint {
+  margin: 0;
+  line-height: 1.45;
+  max-width: 62ch;
+}
+
+/* ------------------------------------------------------------ the passphrase lock */
+
+.lock {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--ink);
+}
+
+.lock-card {
+  display: grid;
+  gap: 12px;
+  width: min(420px, 100%);
+  padding: 28px;
+  border-radius: 20px;
+  background: var(--panel);
+}
+
+.lock-card h1 {
+  margin: 0;
+  font-size: 34px;
+  letter-spacing: -0.02em;
+}
+
+.lock-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.lock-card label {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.lock-card input {
+  width: 100%;
+  font-size: 17px;
+}
+
+.lock-card .lock-wrong {
+  color: var(--rec);
+}

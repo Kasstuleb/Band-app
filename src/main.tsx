@@ -11,6 +11,7 @@ import { flushSave, initAutosave } from './state/projects'
 import { store } from './state/store'
 import { ui } from './state/ui'
 import { App } from './ui/App'
+import { Lock } from './ui/Lock'
 import './ui/app.css'
 
 initKeyboard()
@@ -20,7 +21,9 @@ void initDesktop()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Lock>
+      <App />
+    </Lock>
   </StrictMode>,
 )
 

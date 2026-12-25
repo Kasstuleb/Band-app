@@ -26,6 +26,10 @@ export interface MidiClip extends ClipBase {
   notes: Note[]
   /** when > 0 the first `loop` beats repeat until `len` */
   loop: number
+  /** volume of this region alone (linear, 1 when left out), and its fades in beats */
+  gain?: number
+  fadeIn?: number
+  fadeOut?: number
 }
 
 export interface PatternClip extends ClipBase {
@@ -33,6 +37,10 @@ export interface PatternClip extends ClipBase {
   len: number
   /** indices into track.patterns, played in order and repeated */
   chain: number[]
+  /** volume of this region alone (linear, 1 when left out), and its fades in beats */
+  gain?: number
+  fadeIn?: number
+  fadeOut?: number
 }
 
 export interface AudioClip extends ClipBase {
