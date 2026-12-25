@@ -357,6 +357,52 @@ class Host {
     this.playing = true
     this.tickAt = performance.now()
     ui.set({ playing: true })
+    this.jam?.transport('play', this.beat, 0)
+  }
+
+  // ------------------------------------------------------------------ playing together on two devices
+
+  /** Set while a song is shared: told of every Play, Stop, jump and note on this device, to pass them on. */
+  jam: { transport(kind: 'play' | 'stop' | 'seek', beat: number, wait: number): void; note(track: ID, note: number, vel: number, on: boolean): void } | null = null
+
+  /** Do what the other device did, without telling it back. */
+  private fromJam(fn: () => void) {
+    const j = this.jam
+    this.jam = null
+    try {
+      fn()
+    } finally {
+      this.jam = j
+    }
+  }
+  /** The other device pressed Play, and is at this beat by now. */
+  jamPlay(beat: number) {
+    if (!this.node || this.recording) return
+    this.fromJam(() => {
+      if (this.playing) this.seek(beat)
+      else {
+        this.beat = Math.max(0, beat)
+        this.play()
+      }
+    })
+  }
+  jamStop(beat: number) {
+    this.fromJam(() => {
+      if (this.playing) this.stop()
+      this.seek(beat)
+    })
+  }
+  jamSeek(beat: number) {
+    this.fromJam(() => this.seek(beat))
+  }
+  /** A note played on the other device: heard here, never recorded here. */
+  jamNote(track: ID, note: number, vel: number, on: boolean) {
+    if (!store.track(track)) return
+    this.post(on ? { t: 'noteOn', id: track, note, vel, guest: true } : { t: 'noteOff', id: track, note, guest: true })
+  }
+  /** Audio that was missing has arrived (from the other device): take it in. */
+  gotAudio(id: ID) {
+    if (!this.buffers.has(id) && !this.loading.has(id)) void this.loadAudio(id)
   }
 
   stop() {
@@ -367,6 +413,7 @@ class Host {
       this.beat = this.now()
       this.playing = false
       ui.set({ playing: false })
+      this.jam?.transport('stop', this.beat, 0)
     } else {
       const lp = store.project.loop
       this.seek(lp.on && this.beat > lp.start ? lp.start : 0)
@@ -594,6 +641,7 @@ class Host {
     this.seekAt = this.tickAt
     this.post({ t: 'seek', beat: this.beat })
     this.changed()
+    this.jam?.transport('seek', this.beat, 0)
   }
 
   async record() {
@@ -657,6 +705,8 @@ class Host {
     this.playing = true
     this.recording = true
     this.tickAt = performance.now()
+    // someone playing along on another device starts when the count-in is over
+    this.jam?.transport('play', this.recStart, p.countIn ? (barBeats(p) * 60) / p.bpm : 0)
     if (p.countIn) this.beat -= barBeats(p)
     ui.set({ playing: true, recording: true })
   }
@@ -691,18 +741,23 @@ class Host {
     if (!trackId || note < 0 || note > 127) return
     this.held.set(note, trackId)
     this.post({ t: 'noteOn', id: trackId, note, vel })
+    this.jam?.note(trackId, note, vel, true)
   }
 
   noteOff(_trackId: ID | null, note: number) {
     const id = this.held.get(note) ?? _trackId
     this.held.delete(note)
-    if (id) this.post({ t: 'noteOff', id, note })
+    if (id) {
+      this.post({ t: 'noteOff', id, note })
+      this.jam?.note(id, note, 0, false)
+    }
   }
 
   /** End a note on exactly this track, whatever has been played on other tracks since. */
   noteOffOn(trackId: ID, note: number) {
     if (this.held.get(note) === trackId) this.held.delete(note)
     this.post({ t: 'noteOff', id: trackId, note })
+    this.jam?.note(trackId, note, 0, false)
   }
 
   /** Called when everything is silenced (Stop while stopped): others that hold notes let go too. */

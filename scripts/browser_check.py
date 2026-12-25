@@ -52,6 +52,8 @@ def main():
                 checks.update(browser, ROOT, check)
             elif only == 'update2':
                 checks.update2(browser, BASE, SHOTS, check, band)
+            elif only == 'jam':
+                checks.jam(browser, BASE, SHOTS, check, band)
             elif only == 'small':
                 checks.small(browser, BASE, check)
             elif only == 'keyboards':

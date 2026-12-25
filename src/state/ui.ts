@@ -13,7 +13,7 @@ export interface UIState {
   zoom: number
   /** snap grid in beats (0 = off) */
   snap: number
-  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades' | 'fxpick'
+  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades' | 'fxpick' | 'jam'
   /** where the effect being picked will go: the track (or 'master') and the place in its chain */
   fxAt: { track: string; at: number } | null
   /** the effect whose controls should be shown and scrolled to */
@@ -57,6 +57,10 @@ export interface UIState {
   autoLane: Record<string, string>
   /** which pads / keys octave the on-screen keyboard shows */
   octave: number
+  /** a jam: this song shared with other devices ('opening' = getting a code, 'joining' = looking for the jam) */
+  jam: { role: 'host' | 'guest'; code: string; people: number; state: 'opening' | 'joining' | 'on' } | null
+  /** the track the other person in the jam has selected */
+  jamTrack: string | null
   /** two players on this device: the Keys tab shows two keyboards or pad sets, each on its own track */
   duo: boolean
   /** the second player's track */
@@ -111,6 +115,8 @@ class UI {
     preview: null,
     audition: null,
     octave: 3,
+    jam: null,
+    jamTrack: null,
     duo: false,
     duoTrack: null,
     octave2: 3,

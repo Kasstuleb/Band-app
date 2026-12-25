@@ -5,6 +5,7 @@ import { host } from '../audio/host'
 import { initMidi, targetName } from '../audio/midi'
 import { MidiLine } from './Keys'
 import { COLORS, migrate, newPlugin, TEMPLATES } from '../core/factory'
+import { jam, meeting, tidyCode } from '../state/jam'
 import { uid } from '../core/time'
 import type { Project } from '../core/types'
 import { instruments } from '../engine/registry'
@@ -613,6 +614,73 @@ function UpdateBar() {
   )
 }
 
+function JamDialog() {
+  const j = useUI((s) => s.jam)
+  const [code, setCode] = useState('')
+  const go = async (fn: () => Promise<void>) => {
+    try {
+      await host.start()
+    } catch {
+      /* the jam still works for editing; sound starts on the next tap */
+    }
+    void fn()
+  }
+  return (
+    <Dialog title="Jam together">
+      {!j ? (
+        <>
+          <p className="hint">Two devices, one song. Everything either of you plays, records or changes shows up on both, as it happens.</p>
+          <div className="jam-choice">
+            <button type="button" className="btn primary" onClick={() => void go(() => jam.start(meeting()))}>
+              Start a jam with this song
+            </button>
+            <span className="jam-or">or join one</span>
+            <form
+              className="jam-join"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (code.length === 5) void go(() => jam.join(meeting(), code))
+              }}
+            >
+              <input className="jam-code-in" aria-label="Jam code" placeholder="CODE" autoCapitalize="characters" autoComplete="off" spellCheck={false} value={code} onChange={(e) => setCode(tidyCode(e.target.value))} />
+              <button type="submit" className="btn" disabled={code.length !== 5}>
+                Join
+              </button>
+            </form>
+          </div>
+          <p className="hint small">
+            Joining opens the other person's song here and keeps a copy on this device. Both devices need the internet to find each other; after that they talk to each other directly and the song is not stored anywhere else. Over the internet there is always a small delay, so
+            playing tightly in time with each other works best with the metronome on.
+          </p>
+        </>
+      ) : (
+        <>
+          {j.state === 'opening' ? <p className="hint">Getting a code…</p> : null}
+          {j.state === 'joining' ? <p className="hint">Looking for the jam {j.code}…</p> : null}
+          {j.state === 'on' && j.role === 'host' ? (
+            <>
+              <p className="hint">On the other device: open MUSI, choose Jam and type this code.</p>
+              <div className="jam-code" aria-label="Jam code">
+                {j.code}
+              </div>
+              <p className="hint">{j.people === 0 ? 'Waiting for someone to join…' : j.people === 1 ? 'One other device is in the jam.' : `${j.people} other devices are in the jam.`}</p>
+            </>
+          ) : null}
+          {j.state === 'on' && j.role === 'guest' ? <p className="hint">You are in the jam {j.code}. The song is on both devices and stays on this one when the jam ends.</p> : null}
+          <div className="form-row">
+            <button type="button" className="btn" onClick={() => (jam.end(), ui.set({ dialog: null }))}>
+              {j.role === 'host' ? 'End the jam' : 'Leave the jam'}
+            </button>
+            <button type="button" className="btn primary" onClick={() => ui.set({ dialog: null })}>
+              Done
+            </button>
+          </div>
+        </>
+      )}
+    </Dialog>
+  )
+}
+
 export function Dialogs({ extra }: { extra?: ReactNode }) {
   const dialog = useUI((s) => s.dialog)
   const toast = useUI((s) => s.toast)
@@ -642,6 +710,7 @@ export function Dialogs({ extra }: { extra?: ReactNode }) {
           <FxPicker />
         </Dialog>
       ) : null}
+      {dialog === 'jam' ? <JamDialog /> : null}
       {dialog === 'settings' ? <Settings /> : null}
       {dialog === 'help' ? <Help /> : null}
       {extra}

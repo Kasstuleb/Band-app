@@ -1,4 +1,6 @@
-# Band
+# MUSI
+
+(Called Band until version 0.6. The address, the repository and your songs are the same as before.)
 
 A music production app that runs in the browser: instruments, a drum machine,
 recording, effects, a mixer and a clip launcher, in one page that installs
@@ -6,8 +8,9 @@ like an app and keeps working with no connection. No backend, no accounts:
 songs and recordings stay on your device.
 
 - Works in desktop Chrome and Edge (Windows, Mac) and in Safari on iPad.
-- Every built-in sound is synthesized in the browser. The app ships no
-  samples; the sampler plays your own recordings and files.
+- The instruments are synthesized in the browser. The only recordings the app
+  ships are four small drum kits of public-domain samples (2.4 MB, see
+  `public/kits/CREDITS.txt`); the sampler plays your own recordings and files.
 - MIT licence.
 
 ## What is in it
@@ -218,6 +221,43 @@ In this app MIDI keyboards work: USB ones when plugged in, Bluetooth ones
 from the **Bluetooth keyboards…** button in the Keys tab. This app has been
 compiled but not run on a device by its author.
 
+## Jamming: one song on two devices
+
+**Jam** in the top bar shares the open song. One person starts the jam and
+gets a five-character code; the other opens MUSI, taps Jam and types it. From
+then on the song is the same on both devices: notes, takes, mixer moves,
+Play and Stop all arrive on the other device as they happen, and notes one
+person plays are heard on the other. Undo takes back your own changes only.
+When the jam ends, each device keeps the song.
+
+- The devices find each other through the public PeerJS meeting point
+  (`0.peerjs.com`), so both need the internet to connect. After that they talk
+  directly (WebRTC). The song and recordings are not stored on any server.
+- There is always some delay between two devices, a few hundredths of a second
+  on one Wi-Fi network and more across the internet. Play starts in step on both,
+  but two people will not hear each other's live notes tightly enough to play
+  a fast part in unison. Recording against the song on your own device is exact.
+- Up to four devices can join one jam.
+- `?jam=here` in the address makes two windows of one browser meet without any
+  network. The checks use this. The route over the internet has been built
+  against the PeerJS documentation but could not be run where this was written.
+
+## Two players on one device
+
+**Two players** in the Keys tab splits it into two keyboards or drum pads, each
+on its own track. Both record at once. A MIDI keyboard can be pinned to a
+track, so one person plays it while the other plays the screen.
+
+## Drum kits
+
+Besides the synthesized kits there are four recorded ones (Rehearsal Room,
+Garage, Dead Seventies, Big Room Rock). **Kit from files…** in the Sound tab
+makes a kit from your own WAV, MP3, FLAC or OGG files, or from a zip of them:
+files are matched to drums by their names (kick, snare, hat, tom…). Any single
+drum can be swapped from its row menu in the step grid. Free packs that work
+well: the Karoryfer kits, VSCO 2 Community Edition, and any pack of one-shot
+drum hits.
+
 ## Playing from a keyboard
 
 - **A MIDI keyboard** works where the browser has Web MIDI: Chrome and Edge
@@ -353,6 +393,7 @@ works, what is rough and what is missing.
 
 MIT, see [LICENSE](LICENSE).
 
-The interface typeface is [Bricolage Grotesque](https://github.com/ateliertriay/bricolage),
-SIL Open Font License 1.1, bundled through `@fontsource-variable/bricolage-grotesque`.
-Runtime dependencies: React, Immer, fflate (all MIT).
+The typefaces are Unbounded, Instrument Sans and DM Mono, all SIL Open Font
+License 1.1, bundled through `@fontsource`. The recorded drum kits are public
+domain (CC0); `public/kits/CREDITS.txt` names where they came from.
+Runtime dependencies: React, Immer, fflate, PeerJS (all MIT).

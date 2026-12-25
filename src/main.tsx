@@ -12,6 +12,8 @@ import { keepAwake } from './state/awake'
 import { claudeRuntime, local } from './state/claude'
 import { initDesktop } from './state/desktop'
 import { flushSave, initAutosave } from './state/projects'
+import { putAudio } from './state/audiostore'
+import { jam } from './state/jam'
 import { store } from './state/store'
 import { watchUpdates } from './state/update'
 import { ui } from './state/ui'
@@ -54,4 +56,4 @@ if ('serviceWorker' in navigator && import.meta.env.PROD && !claudeRuntime()) {
 }
 
 // Handy for debugging and for the browser tests.
-;(window as unknown as Record<string, unknown>).__band = { host, store, ui, feedMidi, flush: flushSave }
+;(window as unknown as Record<string, unknown>).__band = { host, store, ui, feedMidi, flush: flushSave, jam, putAudio }

@@ -63,8 +63,9 @@ export type ToEngine =
   | { t: 'recOn' }
   | { t: 'stop' }
   | { t: 'seek'; beat: number }
-  | { t: 'noteOn'; id: ID; note: number; vel: number }
-  | { t: 'noteOff'; id: ID; note: number }
+  /** `guest`: played by someone on another device; it is heard here but never recorded here */
+  | { t: 'noteOn'; id: ID; note: number; vel: number; guest?: boolean }
+  | { t: 'noteOff'; id: ID; note: number; guest?: boolean }
   /**
    * A note at an exact moment: `frame` counts audio frames on the engine's clock
    * (a velocity of 0 ends the note). The host sends `time`, the audio clock in
@@ -135,7 +136,7 @@ class RTrack {
   gR = -1
   L = new Float32Array(BLOCK)
   R = new Float32Array(BLOCK)
-  /** live note events, packed [on, note, vel] */
+  /** live note events, packed [on, note, vel]; on is 1 or 0, plus 2 for a note played on another device */
   live: number[] = []
   /** notes waiting for their moment: [frame, 1 on / 0 off, note, velocity, ...] */
   sched: number[] = []
@@ -314,12 +315,12 @@ export class Engine {
         break
       case 'noteOn': {
         const tr = this.tracks.get(m.id)
-        if (tr) tr.live.push(1, m.note, m.vel)
+        if (tr) tr.live.push(m.guest ? 3 : 1, m.note, m.vel)
         break
       }
       case 'noteOff': {
         const tr = this.tracks.get(m.id)
-        if (tr) tr.live.push(0, m.note, 0)
+        if (tr) tr.live.push(m.guest ? 2 : 0, m.note, 0)
         break
       }
       case 'audio':
@@ -712,8 +713,8 @@ export class Engine {
     const live = tr.live
     if (live.length) {
       for (let i = 0; i < live.length; i += 3) {
-        this.pushEv(0, live[i], live[i + 1], live[i + 2])
-        if (this.rec && this.playing && tr.arm) this.post({ t: 'recNote', id: tr.id, note: live[i + 1], vel: live[i + 2], beat: this.win[0], on: live[i] === 1 })
+        this.pushEv(0, live[i] & 1, live[i + 1], live[i + 2])
+        if (live[i] < 2 && this.rec && this.playing && tr.arm) this.post({ t: 'recNote', id: tr.id, note: live[i + 1], vel: live[i + 2], beat: this.win[0], on: live[i] === 1 })
       }
       live.length = 0
     }

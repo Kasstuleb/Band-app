@@ -158,6 +158,7 @@ export function TopBar() {
   const countIn = useProject((p) => p.countIn)
   const name = useProject((p) => p.name)
   const hist = useHistory()
+  const jamOn = useUI((s) => s.jam)
 
   // the window (or the tab) is named after the song, as a desktop app would be
   useEffect(() => {
@@ -195,6 +196,10 @@ export function TopBar() {
       ) : null}
 
       <span className="grow" />
+      <button type="button" className={`btn small jam-btn ${jamOn ? 'live' : ''}`} aria-label={jamOn ? `Jam ${jamOn.code}` : 'Jam'} title={jamOn ? 'This song is shared in a jam. Tap for the code, or to leave.' : 'Jam: share this song with another device and play in it together'} onClick={() => ui.set({ dialog: 'jam' })}>
+        {jamOn ? <span className="jam-dot" /> : null}
+        {jamOn && jamOn.state === 'on' && jamOn.people ? `Jam · ${jamOn.people + 1}` : 'Jam'}
+      </button>
       <Seg<View>
         label="View"
         value={view}

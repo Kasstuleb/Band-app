@@ -335,13 +335,15 @@ const TrackRow = memo(function TrackRow({ track, index, zoom, bpm, selected, sel
   }
   const lanePress = useLongPress((at) => openMenu(at, laneMenu(track.id, laneBeat(at.clientX)), track.name))
   const headPress = useLongPress((at) => openMenu(at, trackMenu(track.id), track.name))
+  const partner = useUI((s) => s.jamTrack === track.id)
   const def = track.inst ? getPlugin(track.inst.type) : null
   const sub = track.kind === 'audio' ? 'Audio' : track.kind === 'bus' ? 'Bus' : (track.inst?.preset || def?.name || '')
   const autoLane = lane ? track.auto.find((a) => a.id === lane) : undefined
   return (
     <div className={`arr-row ${selected ? 'sel' : ''}`} style={{ '--c': track.color, height: ROW_H + (autoLane ? AUTO_H : 0) } as CSSProperties}>
       <div
-        className="track-head"
+        className={`track-head ${partner ? 'jam-here' : ''}`}
+        title={partner ? 'The other person in the jam is on this track' : undefined}
         onPointerDown={(e) => {
           selectTrack(track.id)
           // press and hold anywhere on the header that is not a control of its own; the name counts as header

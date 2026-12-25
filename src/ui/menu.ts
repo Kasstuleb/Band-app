@@ -61,6 +61,7 @@ export function fileMenu(): CtxItem[] {
     { label: 'All songs', icon: 'home', onClick: () => void goHome() },
     { label: 'New song…', icon: 'plus', onClick: () => ui.set({ dialog: 'new' }) },
     { label: 'Open song…', icon: 'folder', onClick: () => ui.set({ dialog: 'open' }) },
+    { label: 'Jam together…', icon: 'loop', onClick: () => ui.set({ dialog: 'jam' }) },
     { label: 'Save now', icon: 'save', hint: key('S'), onClick: () => void shortcuts.onSave?.() },
     {
       label: 'Save a copy as file',

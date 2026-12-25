@@ -532,3 +532,59 @@ input[type='search'],
     grid-template-areas: 'title' 'text' 'pads';
   }
 }
+
+/* ---------------------------------------------------------------- jam */
+.jam-btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.jam-btn.live { border-color: var(--accent); color: var(--accent); }
+.jam-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: jam-pulse 1.6s ease-in-out infinite; }
+@keyframes jam-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .jam-dot { animation: none; } }
+.jam-choice { display: flex; flex-direction: column; gap: 12px; align-items: stretch; margin: 14px 0; }
+.jam-or { font-family: var(--mono, monospace); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.6; text-align: center; }
+.jam-join { display: flex; gap: 8px; }
+.jam-code-in { flex: 1; min-width: 0; height: 44px; text-align: center; font-family: var(--mono, monospace); font-size: 20px; letter-spacing: 0.3em; text-transform: uppercase; }
+.jam-code { font-family: var(--display, inherit); font-size: 44px; letter-spacing: 0.18em; text-align: center; padding: 14px 0; color: var(--accent); user-select: all; }
+.hint.small { font-size: 12px; opacity: 0.75; }
+.track-head.jam-here { box-shadow: inset 3px 0 0 var(--accent); }
+
+/* ---------------------------------------------------------------- track colours as gradients
+   Each track colour runs into a deeper neighbour of itself (vermilion into magenta, gold into orange, cobalt into
+   ink blue), the way the colour fields do in a risograph print. Browsers without relative colours keep the flat ink. */
+@supports (color: oklch(from red l c h)) {
+  .clip,
+  .clip.audio,
+  .track-strip,
+  .strip,
+  .fader-fill,
+  .slot.playing,
+  .player-tag,
+  .chain .chip {
+    --c2: oklch(from var(--c) calc(l * 0.62) calc(c * 1.05) calc(h - 48));
+    --c3: oklch(from var(--c) calc(l * 1.08 + 0.04) c calc(h + 18));
+  }
+  .clip {
+    background: linear-gradient(105deg, var(--c3) 0%, var(--c) 34%, var(--c2) 100%);
+    /* ink or paper for the name, whichever reads on this colour */
+    color: oklch(from var(--c) clamp(0.1, (0.7 - l) * 1000, 0.98) 0.01 h);
+  }
+  .clip.audio {
+    background: linear-gradient(105deg, color-mix(in oklab, var(--c3) 80%, #fff) 0%, var(--c) 45%, var(--c2) 100%);
+  }
+  .track-strip {
+    background: linear-gradient(180deg, var(--c3), var(--c) 45%, var(--c2));
+    opacity: 0.9;
+  }
+  .strip {
+    border-top-color: transparent;
+    background:
+      linear-gradient(180deg, color-mix(in oklab, var(--c) 24%, var(--panel)), var(--panel) 96px) padding-box,
+      linear-gradient(90deg, var(--c3), var(--c) 40%, var(--c2)) border-box;
+  }
+  .fader-fill {
+    background: linear-gradient(0deg, var(--c2), var(--c) 55%, var(--c3));
+  }
+  .slot.playing,
+  .player-tag {
+    background: linear-gradient(105deg, var(--c3), var(--c) 40%, var(--c2));
+  }
+}
