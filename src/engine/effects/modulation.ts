@@ -403,3 +403,123 @@ export const tremolo: PluginDef = {
   presets: [pr('Vintage amp', {}), pr('Slow pulse', { rate: 2, depth: 0.8 }), pr('Auto-pan', { rate: 0.6, depth: 0.9, stereo: 1 }), pr('Chopper 1/16', { sync: 4, depth: 1, shape: 2 }), pr('Throb 1/8', { sync: 2, depth: 0.8 })],
   create: (sr) => new Tremolo(sr),
 }
+
+// ---------------------------------------------------------------- vibrato
+
+const VIB_SYNC = ['Free', '1/4', '1/8', '1/8 triplet', '1/16']
+const vibParams: ParamDef[] = [
+  P('rate', 'Speed', 0.5, 12, 5.5, { ...RATE, macro: 'Speed' }),
+  E('sync', 'Follow tempo', VIB_SYNC, 0),
+  P('depth', 'Depth', 0, 100, 25, { unit: 'ct', macro: 'Depth' }),
+  P('onset', 'Starts after', 0, 1.5, 0.25, { unit: 's', macro: 'Starts after' }),
+  E('shape', 'Shape', ['Smooth', 'Triangle'], 0),
+  P('mix', 'Mix', 0, 1, 1, PCT),
+]
+
+/**
+ * Pitch vibrato for anything: a short delay whose length swings, which bends the pitch of whatever goes through it.
+ * It waits for each new note (a jump in level) and then fades in, the way a player or singer brings vibrato on.
+ */
+class Vibrato extends Base implements PluginDSP {
+  private sr: number
+  private bpm = 120
+  private dl: Delay
+  private dr: Delay
+  /** [inc, swing in samples, onset step per sample, mix] and state [4] phase, [5] fade, [6] fast level, [7] slow level, [8] smoothed swing */
+  private c = new Float64Array(9)
+  private shape = 0
+  constructor(sr: number) {
+    super(vibParams)
+    this.sr = sr
+    this.dl = new Delay(sr * 0.06)
+    this.dr = new Delay(sr * 0.06)
+    this.c[5] = 1
+  }
+  tempo(bpm: number) {
+    this.bpm = bpm
+    this.dirty = true
+  }
+  process(L: Float32Array, R: Float32Array, from: number, to: number) {
+    const c = this.c
+    if (this.dirty) {
+      const p = this.p
+      this.dirty = false
+      const sync = Math.round(p.sync)
+      const hz = sync > 0 ? this.bpm / 60 / SYNC_BEATS[sync] : p.rate
+      c[0] = hz / this.sr
+      // a delay that swings bends the pitch by how fast its length changes; cents to a ratio is ln2/1200
+      const ratio = (p.depth * Math.LN2) / 1200
+      this.shape = Math.round(p.shape)
+      // the steepest part of the wave sets the bend: 8 a cycle for the smooth shape here, 4 for the triangle
+      c[1] = Math.min(this.sr * 0.025, (ratio / ((this.shape === 0 ? 8 : 4) * hz)) * this.sr)
+      c[2] = p.onset > 0.005 ? 1 / (p.onset * this.sr) : 1
+      c[3] = p.mix
+    }
+    const inc = c[0], target = c[1], step = c[2], mix = c[3]
+    const shape = this.shape
+    const bl = this.dl.buf
+    const br = this.dr.buf
+    const mask = this.dl.mask
+    const size = mask + 1
+    let w = this.dl.w
+    let ph = c[4], fade = c[5], fast = c[6], slow = c[7], swing = c[8]
+    for (let i = from; i < to; i++) {
+      const l = L[i]
+      const r = R[i]
+      // a new note: the level jumps well above where it has been
+      const a = l < 0 ? -l : l
+      fast += (a - fast) * (a > fast ? 0.05 : 0.002)
+      slow += (fast - slow) * 0.0002
+      if (step < 1 && fast > slow * 2.5 + 0.004 && fade > 0.3) {
+        fade = 0
+        slow = fast
+      }
+      if (fade < 1) fade += step
+      swing += (target - swing) * 0.001
+      ph += inc
+      if (ph >= 1) ph -= 1
+      let lfo: number
+      if (shape === 0) {
+        const x = 2 * ph - 1
+        lfo = 4 * x * (1 - (x < 0 ? -x : x))
+      } else lfo = ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph
+      // the fade is eased so that the vibrato creeps in
+      const f = fade >= 1 ? 1 : fade * fade
+      bl[w] = l
+      br[w] = r
+      const pos = w + size - (swing + 2 + swing * f * lfo)
+      const k = pos | 0
+      const fr = pos - k
+      const wl = bl[k & mask] + (bl[(k + 1) & mask] - bl[k & mask]) * fr
+      const wr = br[k & mask] + (br[(k + 1) & mask] - br[k & mask]) * fr
+      L[i] = l + (wl - l) * mix
+      R[i] = r + (wr - r) * mix
+      w = (w + 1) & mask
+    }
+    this.dl.w = this.dr.w = w
+    c[4] = ph
+    c[5] = fade
+    c[6] = fast
+    c[7] = slow
+    c[8] = swing
+  }
+}
+
+export const vibrato: PluginDef = {
+  id: 'vibrato',
+  name: 'Vibrato',
+  kind: 'fx',
+  cat: 'Modulation',
+  desc: 'Wavers the pitch of anything: keys, synths, a recorded bass or a voice. It waits for each note, then comes in.',
+  params: vibParams,
+  presets: [
+    pr('Gentle', {}),
+    pr('Singing', { rate: 5.8, depth: 40, onset: 0.35 }),
+    pr('Bass, slow and deep', { rate: 4.2, depth: 35, onset: 0.3 }),
+    pr('Wide', { rate: 6, depth: 70, onset: 0.15 }),
+    pr('Nervous', { rate: 8.5, depth: 30, onset: 0 }),
+    pr('Slow wobble', { rate: 1.6, depth: 60, onset: 0 }),
+    pr('In time, 1/8', { sync: 2, depth: 45, onset: 0 }),
+  ],
+  create: (sr) => new Vibrato(sr),
+}

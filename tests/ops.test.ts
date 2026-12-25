@@ -117,7 +117,8 @@ describe('saving files inside the Claude viewer', () => {
     expect(viewerFileName('Song.wav')).toEqual({ name: 'Song.wav.zip', wrap: true })
     expect(viewerFileName('Song.mid')).toEqual({ name: 'Song.mid.zip', wrap: true })
     // a song file is already a zip: it only gets the extension, so it opens again as it is
-    expect(viewerFileName('Song.band')).toEqual({ name: 'Song.band.zip', wrap: false })
+    expect(viewerFileName('Song.musi')).toEqual({ name: 'Song.musi.zip', wrap: false })
+    expect(viewerFileName('Old.band')).toEqual({ name: 'Old.band.zip', wrap: false })
   })
 })
 

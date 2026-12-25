@@ -1,5 +1,4 @@
-import '@fontsource-variable/instrument-sans/standard.css'
-import '@fontsource-variable/unbounded/wght.css'
+import '@fontsource-variable/inter/wght.css'
 import '@fontsource/dm-mono/latin-400.css'
 import '@fontsource/dm-mono/latin-500.css'
 import { StrictMode } from 'react'
@@ -21,6 +20,8 @@ import { App } from './ui/App'
 import { Lock } from './ui/Lock'
 import './ui/app.css'
 import './ui/skin.css'
+import './ui/poster.css'
+import '@fontsource/gloock/400.css'
 
 initKeyboard()
 keepAwake()

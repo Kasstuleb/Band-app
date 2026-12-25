@@ -18,8 +18,13 @@ import { deleteProject, importProject, lastProjectId, listProjects, loadProject,
 import { store, useProject } from '../state/store'
 import { applyUpdate, checkForUpdate } from '../state/update'
 import { answerPrompt, askConfirm, ui, useUI } from '../state/ui'
-import { addInstrumentTrack, addPlainTrack, changeTrackInstrument, addAmpTrack, setSkin } from './actions'
+import { addInstrumentTrack, addPlainTrack, changeTrackInstrument, addAmpTrack, AUDIO_TYPES, importSoundPack, setSkin } from './actions'
+import { importStems } from './menu'
 import { Icon, IconBtn, Seg } from './controls'
+import carpetArt from './art/carpet.webp'
+import dancerArt from './art/dancer.webp'
+import hatArt from './art/hat.webp'
+import thumbArt from './art/thumb.webp'
 
 export function Dialog({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
   const close = onClose ?? (() => ui.set({ dialog: null }))
@@ -127,7 +132,7 @@ function ProjectList({ limit }: { limit?: number }) {
 }
 
 const openFile = async () => {
-  const [f] = await pickFile('.band,.zip,application/octet-stream')
+  const [f] = await pickFile('.musi,.band,.zip,application/octet-stream')
   if (!f) return
   try {
     const p = await importProject(f)
@@ -143,24 +148,38 @@ export function Start() {
   const install = useUI((s) => s.install)
   const folderState = useUI((s) => s.folder)
   const inClaude = !!claudeRuntime()
-  const pads = useRef(
-    ['x...x...x...x...', '....x.......x...', 'x.x.x.x.x.x.x.xx', '..x...x..x....x.'].map((r) => [...r].map((c) => c === 'x')),
-  ).current
   return (
-    <div className="start">
+    <div className="start poster">
       <div className="start-inner">
+        <div className="poster-top" aria-hidden="true">
+          <span>N° 01</span>
+          <span>A studio for songs</span>
+          <span>Synths / drums / tape</span>
+          <span className="poster-star">✱</span>
+        </div>
         <div className="start-hero">
-          <h1>MUSI</h1>
-          <p>Make a song with synths, drum machines and your own recordings. {inClaude ? 'Everything stays on this device.' : 'Everything stays on this device, and it works without a connection.'}</p>
-          <div className="start-pads" aria-hidden="true">
-            {pads.map((row, r) => (
-              <div key={r} className="start-row" style={{ '--c': COLORS[[0, 1, 3, 5][r]] } as CSSProperties}>
-                {row.map((on, s) => (
-                  <i key={s} className={on ? 'on' : ''} style={{ animationDelay: `${s * 0.125}s` }} />
-                ))}
-              </div>
-            ))}
+          <div className="poster-art" aria-hidden="true">
+            <img className="p-carpet" src={carpetArt} alt="" />
+            <svg className="p-marks" aria-hidden="true" focusable="false" viewBox="0 0 600 520" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 40c60-9 150 3 232-6 40-4 77 2 118-3" strokeWidth="1.6" />
+              <path d="M24 86l44 46M70 84l-48 50M46 78l2 62M16 110l62-2" strokeWidth="2.2" />
+              <path d="M566 96c5 70-6 150 3 224 4 40-3 92 2 150" strokeWidth="1.4" />
+              <path d="M300 492c50-6 96 4 150-2 30-3 64 3 96-1" strokeWidth="1.6" />
+              <path d="M246 150l28 0-9-8m9 8l-9 8" strokeWidth="1.8" />
+              <path d="M110 470c14-18 22-2 34-14s20 4 34-10 22 6 36-8" strokeWidth="1.6" />
+              <circle cx="92" cy="300" r="5" strokeWidth="1.6" />
+              <path d="M84 322h20M94 316v48" strokeWidth="1.6" />
+            </svg>
           </div>
+          <h1>musi</h1>
+          <div className="poster-art poster-figs" aria-hidden="true">
+            <img className="p-hat" src={hatArt} alt="" />
+            <img className="p-dancer" src={dancerArt} alt="" />
+            <span className="p-inset">
+              <img src={thumbArt} alt="" />
+            </span>
+          </div>
+          <p>Make a song with synths, drum machines and your own recordings. {inClaude ? 'Everything stays on this device.' : 'Everything stays on this device, and it works without a connection.'}</p>
         </div>
         <div className="start-cols">
           <section>
@@ -458,6 +477,42 @@ function ChangeInstrument() {
   )
 }
 
+/** How a GarageBand or Logic song gets here with its sounds intact, and the button that takes the exported files. */
+function StemsDialog() {
+  return (
+    <Dialog title="Bring in a GarageBand or Logic song">
+      <p className="hint">
+        MUSI cannot open a GarageBand or Logic project itself: those files only play with Apple's own instruments and effects. What does carry over, sounding exactly as it did, is each track saved as audio. Then every part is on its
+        own track here, ready to mix, cut and add to.
+      </p>
+      <ol className="steps">
+        <li>
+          <strong>With Logic Pro (Mac or iPad):</strong> open the GarageBand song in Logic, then choose Export, All Tracks as Audio Files. Every track is saved as its own file, all the same length.
+        </li>
+        <li>
+          <strong>With GarageBand alone:</strong> press Solo on one track, then Share, Export Song to Disk (on iPad: Share, Song). Do that for each track. Start every export from the beginning of the song so they line up.
+        </li>
+        <li>
+          <strong>Notes you want to keep changing:</strong> from Logic, also export the regions as a MIDI file. Here they become instrument tracks you can edit and give any sound.
+        </li>
+        <li>Choose all the exported files below, or one zip of them. Then set the tempo to the song's tempo.</li>
+      </ol>
+      <div className="row end">
+        <button
+          type="button"
+          className="btn primary"
+          onClick={async () => {
+            const files = await pickFile(AUDIO_TYPES + ',.mid,.midi,audio/midi,.zip,application/zip', true)
+            if (files.length) await importStems(files)
+          }}
+        >
+          <Icon n="import" /> Choose the exported files…
+        </button>
+      </div>
+    </Dialog>
+  )
+}
+
 function AddTrack() {
   return (
     <Dialog title="Add a track">
@@ -509,6 +564,22 @@ function AddTrack() {
         <button type="button" className="tile" style={{ '--c': COLORS[5] } as CSSProperties} onClick={() => addPlainTrack('bus')}>
           <strong>Empty bus</strong>
           <span>A group or shared effect chain of your own. Route tracks to it in the mixer.</span>
+        </button>
+        <button
+          type="button"
+          className="tile"
+          style={{ '--c': COLORS[1] } as CSSProperties}
+          onClick={async () => {
+            const files = await pickFile(AUDIO_TYPES + ',.zip,application/zip,.sfz', true)
+            if (files.length) await importSoundPack(files)
+          }}
+        >
+          <strong>From a sound pack…</strong>
+          <span>A zip or folder of samples. Each folder in it becomes an instrument: a drum kit, a keyboard of sampled notes, or pads. SFZ packs too.</span>
+        </button>
+        <button type="button" className="tile" style={{ '--c': COLORS[3] } as CSSProperties} onClick={() => ui.set({ dialog: 'stems' })}>
+          <strong>From GarageBand or Logic…</strong>
+          <span>Bring in a song's tracks as audio, sounding as they did, each on its own track.</span>
         </button>
       </div>
     </Dialog>
@@ -711,6 +782,7 @@ export function Dialogs({ extra }: { extra?: ReactNode }) {
         </Dialog>
       ) : null}
       {dialog === 'jam' ? <JamDialog /> : null}
+      {dialog === 'stems' ? <StemsDialog /> : null}
       {dialog === 'settings' ? <Settings /> : null}
       {dialog === 'help' ? <Help /> : null}
       {extra}

@@ -190,7 +190,7 @@ export async function exportProject(p: Project) {
     if (blob) files['audio/' + id] = new Uint8Array(await blob.arrayBuffer())
   }
   const zip = zipSync(files, { level: 0 })
-  return saveFile(new Blob([zip as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), safeName(p.name) + '.band')
+  return saveFile(new Blob([zip as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), safeName(p.name) + '.musi')
 }
 
 export async function importProject(file: Blob): Promise<Project> {

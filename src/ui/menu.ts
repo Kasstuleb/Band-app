@@ -8,7 +8,7 @@ import { saveItem } from '../state/library'
 import { exportProject, flushSave, importProject, openProject } from '../state/projects'
 import { store } from '../state/store'
 import { askText, ui, type Panel } from '../state/ui'
-import { addRegion, AUDIO_TYPES, importAudioFile, zoomBy, goHome, setSkin } from './actions'
+import { addRegion, AUDIO_TYPES, importAudioFile, importSoundPack, zoomBy, goHome, setSkin } from './actions'
 import { key, MAC, type CtxItem } from './ContextMenu'
 import { clipMenu, trackMenu } from './menus'
 
@@ -76,7 +76,7 @@ export function fileMenu(): CtxItem[] {
       label: 'Open a song file…',
       icon: 'import',
       onClick: async () => {
-        const [f] = await pickFile('.band,.zip,application/octet-stream')
+        const [f] = await pickFile('.musi,.band,.zip,application/octet-stream')
         if (!f) return
         try {
           openProject(await importProject(f))
@@ -118,6 +118,15 @@ export function fileMenu(): CtxItem[] {
         for (const f of await pickFile(AUDIO_TYPES, true)) await importAudioFile(f, f.name)
       },
     },
+    {
+      label: 'Import sound pack…',
+      icon: 'import',
+      onClick: async () => {
+        const files = await pickFile(AUDIO_TYPES + ',.zip,application/zip,.sfz', true)
+        if (files.length) await importSoundPack(files)
+      },
+    },
+    { label: 'Bring in a GarageBand or Logic song…', icon: 'import', onClick: () => ui.set({ dialog: 'stems' }) },
     { label: 'Settings', icon: 'gear', sep: true, onClick: () => ui.set({ dialog: 'settings' }) },
     { label: 'Keys and shortcuts', icon: 'help', onClick: () => ui.set({ dialog: 'help' }) },
   ]
@@ -222,3 +231,42 @@ export const MENUS: { id: string; label: string; items: () => CtxItem[] }[] = [
   { id: 'view', label: 'View', items: viewMenu },
   { id: 'help', label: 'Help', items: helpMenu },
 ]
+
+
+/**
+ * Bring in a song made elsewhere (GarageBand, Logic, any other program) from what it exported: every audio file
+ * becomes a track of its own starting at bar 1, so the tracks line up as they did, and a MIDI file brings its
+ * notes as instrument tracks. A zip of such files works too.
+ */
+export async function importStems(picked: File[]) {
+  const files: { name: string; blob: Blob }[] = []
+  for (const f of picked) {
+    if (/\.zip$/i.test(f.name)) {
+      const { unzipSync } = await import('fflate')
+      try {
+        for (const [path, data] of Object.entries(unzipSync(new Uint8Array(await f.arrayBuffer())))) {
+          const name = path.split('/').pop() ?? path
+          if (!name.startsWith('._') && !path.includes('__MACOSX') && data.length && /\.(wav|wave|mp3|m4a|aac|ogg|flac|aif|aiff|mid|midi)$/i.test(name)) files.push({ name, blob: new Blob([data as Uint8Array<ArrayBuffer>]) })
+        }
+      } catch {
+        ui.toast('That zip could not be opened.')
+      }
+    } else files.push({ name: f.name, blob: f })
+  }
+  files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+  const before = store.project.tracks.length
+  // the MIDI file first: into an empty song it brings the tempo, which the audio then sits on
+  for (const f of files) if (/\.midi?$/i.test(f.name)) await importMidiFile(f.blob, f.name)
+  let audio = 0
+  for (const f of files) {
+    if (/\.midi?$/i.test(f.name)) continue
+    const n = store.project.tracks.length
+    await importAudioFile(f.blob, f.name, undefined, 0)
+    if (store.project.tracks.length > n) audio++
+  }
+  const made = store.project.tracks.length - before
+  if (!made) return ui.toast('Nothing in there could be read. Export the tracks as WAV, AIFF, MP3 or M4A files.', 6000)
+  host.seek(0)
+  ui.set({ dialog: null, view: 'arrange' })
+  ui.toast(`${made} track${made === 1 ? '' : 's'} brought in${audio ? ', each starting at bar 1' : ''}. Set the tempo to the song's so the bars line up.`, 7000)
+}

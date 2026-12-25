@@ -11,10 +11,10 @@ interface Downloads {
 /** File types the Claude viewer lets a page save. Anything else goes out inside a zip. */
 const VIEWER_SAVES = new Set(['json', 'zip', 'txt', 'md', 'csv', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'pdf', 'mp3', 'm4a', 'mp4', 'webm', 'html'])
 
-/** What a file will be called when the viewer saves it: `.band` songs and unknown types become zips. */
+/** What a file will be called when the viewer saves it: `.musi` songs and unknown types become zips. */
 export function viewerFileName(name: string): { name: string; wrap: boolean } {
   const ext = (name.split('.').pop() ?? '').toLowerCase()
-  if (ext === 'band') return { name: name + '.zip', wrap: false } // a song file is a zip already
+  if (ext === 'musi' || ext === 'band') return { name: name + '.zip', wrap: false } // a song file is a zip already
   if (VIEWER_SAVES.has(ext)) return { name, wrap: false }
   return { name: name + '.zip', wrap: true }
 }
