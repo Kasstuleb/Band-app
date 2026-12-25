@@ -9,6 +9,7 @@ import type { Clip, ID, PluginState } from '../core/types'
 import { defaults, toNorm } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
 import { local } from '../state/claude'
+import { flushSave } from '../state/projects'
 import { store } from '../state/store'
 import { askConfirm, askText, ui } from '../state/ui'
 import { recordMove } from './autowrite'
@@ -518,4 +519,19 @@ export function setTrackChain(trackId: ID, name: string) {
     if (t) t.fx = fx
   })
   ui.toast(`${name}: change it under Effects`)
+}
+
+// ---------------------------------------------------------------- back to the songs
+
+/** Leave the song for the start screen, where a new one is begun or another opened. The song is saved first. */
+export async function goHome() {
+  host.stop()
+  host.stopPreview()
+  host.stopLoop()
+  try {
+    await flushSave()
+  } catch {
+    /* the song autosaves as it goes; this was only to be sure of the last second */
+  }
+  ui.set({ started: false, dialog: null })
 }

@@ -8,7 +8,7 @@ import { saveItem } from '../state/library'
 import { exportProject, flushSave, importProject, openProject } from '../state/projects'
 import { store } from '../state/store'
 import { askText, ui, type Panel } from '../state/ui'
-import { addRegion, AUDIO_TYPES, importAudioFile, zoomBy } from './actions'
+import { addRegion, AUDIO_TYPES, importAudioFile, zoomBy, goHome } from './actions'
 import { key, MAC, type CtxItem } from './ContextMenu'
 import { clipMenu, trackMenu } from './menus'
 
@@ -58,6 +58,7 @@ export async function exportMidiFile() {
 /** Song files: new, open, save, import, export. Also what the song menu button shows on a touch screen. */
 export function fileMenu(): CtxItem[] {
   return [
+    { label: 'All songs', icon: 'home', onClick: () => void goHome() },
     { label: 'New song…', icon: 'plus', onClick: () => ui.set({ dialog: 'new' }) },
     { label: 'Open song…', icon: 'folder', onClick: () => ui.set({ dialog: 'open' }) },
     { label: 'Save now', icon: 'save', hint: key('S'), onClick: () => void shortcuts.onSave?.() },

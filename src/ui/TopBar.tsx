@@ -1,3 +1,4 @@
+import { goHome } from './actions'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { host } from '../audio/host'
 import { formatPos } from '../core/time'
@@ -167,6 +168,7 @@ export function TopBar() {
   return (
     <header className="topbar">
       <Menu label="Menu" items={allMenus} button={<Icon n="menu" />} />
+      <IconBtn icon="home" label="All songs: start a new one, or open another" className="home-btn" onClick={() => void goHome()} />
       <input className="song-name" aria-label="Song name" value={name} onChange={(e) => store.update((p) => void (p.name = e.target.value), { key: 'name' })} />
       <IconBtn icon="undo" label="Undo" keys={key('Z')} disabled={!hist.undo} onClick={() => store.undo()} />
       <IconBtn icon="redo" label="Redo" keys={MAC ? '⇧⌘Z' : 'Ctrl+Y'} disabled={!hist.redo} onClick={() => store.redo()} />

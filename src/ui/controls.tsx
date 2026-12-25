@@ -31,6 +31,7 @@ export function useFrame(cb: (t: number) => void) {
 // ---------------------------------------------------------------- icons
 
 const PATHS: Record<string, string> = {
+  home: 'M12 3.2 2.8 11.5h2.7V20h5v-5.5h3V20h5v-8.5h2.7z',
   play: 'M7 4.5v15l13-7.5z',
   stop: 'M6 6h12v12H6z',
   rec: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z',
