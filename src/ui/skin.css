@@ -5,30 +5,30 @@
 
 :root {
   /* dark skin (the default) */
-  --ink: #050505;
-  --panel: #0d0d0d;
-  --panel-2: #171717;
-  --panel-3: #242424;
-  --line-soft: #181818;
-  --line: #2a2a2a;
+  --ink: #100f0e;
+  --panel: #171614;
+  --panel-2: #201e1c;
+  --panel-3: #2c2a27;
+  --line-soft: #1f1d1b;
+  --line: #322f2c;
   --line-strong: #555;
-  --text: #f2f2ef;
-  --muted: #8d8d88;
+  --text: #efe8da;
+  --muted: #948c80;
   --play: #8fc79b;
-  --rec: #f82524;
-  --amber: #ccb02b;
-  --accent: #e0261f;
+  --rec: #d8402f;
+  --amber: #c9ae4a;
+  --accent: #cf4636;
   --focus: #8e9bff;
   /* text on a block of track colour, whatever the skin */
-  --on-c: #f2f2ef;
-  --lane-alt: #0a0a0a;
+  --on-c: #f4eee2;
+  --lane-alt: #131211;
   --sel-in: #fff;
   --sel-out: #000;
-  --knob-cap: #f2f2ef;
+  --knob-cap: #efe8da;
   --knob-hot: #ffffff;
   --knob-track: #000;
   --glow: 0.55;
-  --grain: 0.62;
+  --grain: 0.12;
   --grain-blend: soft-light;
   --shadow: rgba(0, 0, 0, 0.5);
   --display: 'Helvetica Neue', Helvetica, 'Inter Variable', Arial, sans-serif;
@@ -40,28 +40,28 @@
 }
 
 :root[data-skin='light'] {
-  --ink: #d6c7b2;
-  --panel: #e7dccb;
-  --panel-2: #efe6d8;
-  --panel-3: #f9f3e8;
-  --line-soft: #d9cbb6;
-  --line: #c2b09a;
-  --line-strong: #8f7a64;
-  --text: #2b1714;
-  --muted: #7d6856;
+  --ink: #e6dfd0;
+  --panel: #efe9dc;
+  --panel-2: #f5f0e5;
+  --panel-3: #fcf9f1;
+  --line-soft: #e2dacb;
+  --line: #d3c9b7;
+  --line-strong: #a3967f;
+  --text: #2a211e;
+  --muted: #7f7466;
   --play: #4c8a63;
-  --rec: #e0301f;
-  --amber: #d9b93a;
-  --accent: #b5151b;
+  --rec: #cf3d2c;
+  --amber: #d4b955;
+  --accent: #b5382b;
   --focus: #0f2cec;
-  --lane-alt: #e0d4c1;
-  --sel-in: #2b1714;
-  --sel-out: #f9f3e8;
-  --knob-cap: #3b0016;
-  --knob-hot: #5e0618;
-  --knob-track: #cdbda6;
+  --lane-alt: #eae3d5;
+  --sel-in: #2a211e;
+  --sel-out: #fcf9f1;
+  --knob-cap: #2a211e;
+  --knob-hot: #4a2a24;
+  --knob-track: #d8cfbe;
   --glow: 0.42;
-  --grain: 0.36;
+  --grain: 0.08;
   --grain-blend: multiply;
   --shadow: rgba(40, 30, 10, 0.22);
   color-scheme: light;
@@ -582,10 +582,10 @@ input[type='search'],
   border-top-color: transparent;
   background:
     linear-gradient(var(--panel), var(--panel)) padding-box,
-    linear-gradient(90deg, #f7e68e, #f05807, #e44b81, #9d015d, #0f2cec, #00045b) border-box;
+    linear-gradient(90deg, #e3d28f, #dd7440, #d56a8c, #8f2f63, #3f55c9, #1d2466) border-box;
 }
 .strip.master .fader-fill {
-  background: linear-gradient(0deg, #00045b, #0f2cec, #9d015d, #e44b81, #f05807, #f7e68e);
+  background: linear-gradient(0deg, #1d2466, #3f55c9, #8f2f63, #d56a8c, #dd7440, #e3d28f);
 }
 
 /* ---------------------------------------------------------------- edge
@@ -680,8 +680,21 @@ h1, h2, .dialog h2, .strip-name, .start h1, .song-name {
 }
 
 /* the open tab of the bottom panel and the chosen view are marked in red */
-.tabs button.on, .tab.on { box-shadow: inset 0 2px 0 var(--accent); }
-.seg button.on { box-shadow: inset 0 -2px 0 var(--accent); }
+
 
 /* a rougher, more photocopied grain */
-body::after { filter: contrast(1.5); }
+
+
+
+/* ------------------------------------------------------------ calmer
+   The same poster, printed more quietly: softened inks on cream, hairlines instead of black rules, blocks with a
+   small radius, and only a trace of grain. */
+.strip, .dialog, .clip, .pad, .step, .tile, .fx-slot, .param-group, .amp-knobs, .slot, .keys-player, .menu, .ctx, .toast, .loop-band, input, textarea {
+  border-radius: 6px !important;
+}
+.dialog { border-radius: 10px !important; }
+:root[data-skin='light'] .topbar,
+:root[data-skin='light'] .bottom { border-color: var(--line); }
+.strip.master { --c: #dd7440; }
+.arr-row.bus .clip-name { background: #2a211e; color: #f4eee2; border-radius: 3px; }
+h1, h2, .strip-name, .song-name { letter-spacing: -0.02em; }

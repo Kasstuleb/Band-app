@@ -1,7 +1,7 @@
 /**
  * Sound packs: a folder or zip of samples becomes instruments. Each folder in the pack is one instrument:
  * drum hits make a drum kit, notes of one instrument (named C3, F#2, 060...) a keyboard that plays them across
- * the keys, anything else a set of pads. A pack that carries an .sfz file is laid out the way that file says.
+ * the keys, one sound on its own a keyboard too, anything else a set of pads. A pack that carries an .sfz file is laid out the way that file says.
  */
 import { voiceFor } from './drumkit'
 
@@ -145,8 +145,9 @@ export function planPack(paths: string[], sfz: Record<string, string> = {}, pack
         i += kit.length
         out.push({ name: k > 1 ? `${name} ${k}` : name, kind: 'drums', files: kit, zones: [] })
       }
-    } else if (files.length === 1 && noted.length === 1) {
-      out.push({ name: tidy(base(files[0])), kind: 'keys', files, zones: [{ file: files[0], root: noted[0].root, lo: 0, hi: 127 }] })
+    } else if (files.length === 1) {
+      // one sound alone in its folder is an instrument to play: at the note its name gives, or else from middle C
+      out.push({ name: tidy(base(files[0])), kind: 'keys', files, zones: [{ file: files[0], root: noted[0]?.root ?? 60, lo: 0, hi: 127 }] })
     } else {
       const some = files.slice(0, 64)
       out.push({ name, kind: 'pads', files: some, zones: some.map((f, i) => ({ file: f, root: 36 + i, lo: 36 + i, hi: 36 + i })) })

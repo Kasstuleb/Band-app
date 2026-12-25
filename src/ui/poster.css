@@ -3,31 +3,24 @@
  * colour, a big serif name and a few pen marks. The dark skin prints it on red, the light skin on paper with a red name.
  */
 .start.poster {
-  --ground: #b5151b;
-  --ground-2: #8e0d16;
-  --pen: #0b0808;
+  --ground: #ece4d4;
+  --ground-2: #dcd1bd;
+  --pen: #2a211e;
   --sheet: #f0e5d0;
-  --name: var(--sheet);
+  --name: #b93426;
   /* what the buttons and lists on this page are drawn with */
-  --text: #0b0808;
-  --muted: rgba(11, 8, 8, 0.84);
+  --text: #2a211e;
+  --muted: rgba(42, 33, 30, 0.72);
   --ink: var(--ground);
   --panel: transparent;
   --panel-2: transparent;
-  --panel-3: rgba(11, 8, 8, 0.12);
-  --line: rgba(11, 8, 8, 0.85);
-  --line-soft: rgba(11, 8, 8, 0.4);
-  --accent: #0b0808;
-  --focus: #f0e5d0;
+  --panel-3: rgba(42, 33, 30, 0.08);
+  --line: rgba(42, 33, 30, 0.5);
+  --line-soft: rgba(42, 33, 30, 0.25);
+  --accent: #2a211e;
+  --focus: #b93426;
   color: var(--text);
   background: var(--ground);
-}
-
-:root[data-skin='light'] .start.poster {
-  --ground: #e6dccb;
-  --ground-2: #d3c5ae;
-  --name: #c2141b;
-  --focus: #c2141b;
 }
 
 /* the ground: worn darker at the edges and in blotches, under a heavy photocopier grain */
@@ -37,15 +30,8 @@
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(60vmax 44vmax at 4% 62%, color-mix(in srgb, #000 34%, transparent), transparent 62%),
-    radial-gradient(50vmax 40vmax at 96% 104%, color-mix(in srgb, #000 30%, transparent), transparent 60%),
-    radial-gradient(90vmax 70vmax at 60% 20%, transparent 40%, color-mix(in srgb, var(--ground-2) 80%, transparent) 100%),
-    var(--ground);
-}
-
-:root[data-skin='light'] .start.poster::before {
-  background:
-    radial-gradient(60vmax 44vmax at 4% 62%, color-mix(in srgb, #3b0016 12%, transparent), transparent 62%),
+    radial-gradient(60vmax 44vmax at 4% 62%, color-mix(in srgb, #b93426 7%, transparent), transparent 62%),
+    radial-gradient(50vmax 40vmax at 96% 104%, color-mix(in srgb, #3f55c9 6%, transparent), transparent 60%),
     radial-gradient(90vmax 70vmax at 60% 20%, transparent 40%, color-mix(in srgb, var(--ground-2) 80%, transparent) 100%),
     var(--ground);
 }
@@ -58,9 +44,8 @@
   pointer-events: none;
   background: url('./grain.png');
   background-size: 220px;
-  opacity: 0.5;
+  opacity: 0.1;
   mix-blend-mode: multiply;
-  filter: contrast(1.9);
 }
 
 .start.poster .start-inner {
@@ -75,7 +60,7 @@
   gap: clamp(14px, 4vw, 48px);
   align-items: baseline;
   padding-bottom: 9px;
-  border-bottom: 1.5px solid var(--pen);
+  border-bottom: 1px solid var(--pen);
   font-family: var(--mono, 'DM Mono', monospace);
   font-size: 11px;
   letter-spacing: 0.12em;
@@ -96,7 +81,7 @@
   display: block;
   height: clamp(400px, 62vh, 600px);
   margin-bottom: clamp(26px, 4vw, 44px);
-  border-bottom: 1.5px solid var(--pen);
+  border-bottom: 1px solid var(--pen);
 }
 
 /* the figures stand in front of the name, the carpet hangs behind it; all of it is cut off by the rule underneath */
@@ -136,16 +121,16 @@
   height: 86%;
   aspect-ratio: 760 / 1225;
   object-fit: cover;
-  transform: rotate(-2.2deg);
-  box-shadow: 0 0 0 1.5px var(--pen), 10px 12px 0 color-mix(in srgb, #000 55%, transparent);
-  filter: saturate(1.15) contrast(1.08);
+  transform: rotate(-1.2deg);
+  box-shadow: 0 0 0 1px var(--pen), 0 18px 40px -18px rgba(60, 30, 20, 0.45);
+  filter: saturate(0.92);
 }
 
 .p-dancer {
   right: 2%;
   bottom: -14%;
   height: 112%;
-  filter: drop-shadow(-14px 10px 0 color-mix(in srgb, #000 28%, transparent));
+  filter: drop-shadow(-10px 14px 18px rgba(60, 30, 20, 0.22));
 }
 
 .p-hat {
@@ -163,8 +148,8 @@
   aspect-ratio: 1;
   overflow: hidden;
   background: var(--sheet);
-  box-shadow: 0 0 0 5px var(--sheet), 0 0 0 6.5px var(--pen), 7px 8px 0 5px color-mix(in srgb, #000 45%, transparent);
-  transform: rotate(3deg);
+  box-shadow: 0 0 0 5px #fbf7ee, 0 0 0 6px var(--pen), 0 16px 30px -12px rgba(60, 30, 20, 0.4);
+  transform: rotate(2deg);
 }
 
 .p-inset img {
@@ -199,7 +184,7 @@
   line-height: 0.74;
   text-transform: none;
   color: var(--name);
-  text-shadow: 0.02em 0.02em 0 color-mix(in srgb, #000 50%, transparent);
+  text-shadow: none;
 }
 
 :root[data-skin='light'] .start.poster .start-hero h1 {
@@ -214,7 +199,7 @@
   margin: 0;
   padding: 7px 10px;
   background: var(--pen);
-  color: var(--sheet);
+  color: #f4eee2;
   font-size: 14px;
   line-height: 1.4;
 }
@@ -228,13 +213,13 @@
   text-transform: uppercase;
   padding-bottom: 8px;
   margin-bottom: 12px;
-  border-bottom: 1.5px solid var(--pen);
+  border-bottom: 1px solid var(--pen);
 }
 
 .start.poster .tile {
   border-radius: 0;
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--pen);
+  box-shadow: inset 0 0 0 1px var(--line);
   backdrop-filter: none;
   transition: background 0.12s, color 0.12s;
 }
@@ -261,7 +246,7 @@
   border-radius: 0 !important;
   background: transparent;
   color: var(--pen);
-  box-shadow: inset 0 0 0 1.5px var(--pen);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .start.poster .btn:hover:not(:disabled) {
@@ -315,3 +300,10 @@
     font-size: clamp(110px, 36vw, 250px);
   }
 }
+
+
+/* calmer: the inset keeps a cream ground, the lists are softly rounded, the pen marks are faint */
+:root[data-skin='light'] .p-inset, .p-inset { background: #e9c9c2; }
+.p-marks { opacity: 0.55; }
+.start.poster .tile, .start.poster .btn, .start.poster .btn.primary, .start.poster .project-open { border-radius: 6px !important; }
+.start.poster .start-hero p { border-radius: 4px; }
