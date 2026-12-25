@@ -1,18 +1,18 @@
 # The iPhone and iPad app: a window round the web app, with MIDI added.
-# `xcodegen generate` turns this into Band.xcodeproj (the GitHub workflow does it).
-name: Band
+# `xcodegen generate` turns this into MUSI.xcodeproj (the GitHub workflow does it).
+name: MUSI
 options:
   bundleIdPrefix: io.github.kasstuleb
   deploymentTarget:
     iOS: "16.0"
 targets:
-  Band:
+  MUSI:
     type: application
     platform: iOS
     sources:
-      - Band
+      - MUSI
     info:
-      path: Band/Info.plist
+      path: MUSI/Info.plist
       properties:
         CFBundleDisplayName: MUSI
         UILaunchScreen: {}

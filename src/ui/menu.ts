@@ -76,7 +76,7 @@ export function fileMenu(): CtxItem[] {
       label: 'Open a song file…',
       icon: 'import',
       onClick: async () => {
-        const [f] = await pickFile('.band,.zip,application/octet-stream')
+        const [f] = await pickFile('.musi,.band,.zip,application/octet-stream')
         if (!f) return
         try {
           openProject(await importProject(f))

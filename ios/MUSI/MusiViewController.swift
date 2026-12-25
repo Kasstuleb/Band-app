@@ -5,7 +5,7 @@ import WebKit
 /// One screen: the web app, filling it. What the app adds to the web page is
 /// MIDI (USB and Bluetooth keyboards), saving exported files, and a message
 /// when there is no internet on the very first start.
-final class BandViewController: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler, WKDownloadDelegate {
+final class MusiViewController: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler, WKDownloadDelegate {
     private let home = URL(string: "https://kasstuleb.github.io/Band-app/")!
     private var webView: WKWebView!
     private let midi = MIDIBridge()

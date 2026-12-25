@@ -108,7 +108,7 @@ beforeEach(async () => {
 describe('songs folder', () => {
   it('sets up its folders and a note that explains them, once', async () => {
     for (const d of ['Songs', 'Audio', 'Library/Presets', 'Library/Effect chains', 'Library/Templates', 'Exports']) expect(fs.dirs.has(`${ROOT}/${d}`), d).toBe(true)
-    expect(dec.decode(fs.files.get(`${ROOT}/About this folder.txt`)!)).toContain('Band keeps your music in this folder')
+    expect(dec.decode(fs.files.get(`${ROOT}/About this folder.txt`)!)).toContain('MUSI keeps your music in this folder')
     fs.files.set(`${ROOT}/About this folder.txt`, enc.encode('my own notes'))
     await new SongFolder(fs, shell).open()
     expect(dec.decode(fs.files.get(`${ROOT}/About this folder.txt`)!)).toBe('my own notes')

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "MUSI as a Mac and Windows app: a window of its own round the web app, with MIDI allowed.",
   "license": "MIT",
-  "author": "Kasstuleb and Band contributors",
+  "author": "Kasstuleb and MUSI contributors",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

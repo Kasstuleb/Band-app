@@ -51,7 +51,7 @@ export const FOLDER_LABEL = 'Music ▸ Band'
 const CHUNK = 4 * 1024 * 1024
 const KIND_DIR: Record<FolderItem['kind'], string> = { preset: 'Presets', chain: 'Effect chains', template: 'Templates' }
 
-const ABOUT = `Band keeps your music in this folder.
+const ABOUT = `MUSI keeps your music in this folder.
 
 Songs         One file per song: the notes, sounds and mix.
 Audio         Recordings and audio files your songs use. A song refers to
@@ -60,10 +60,10 @@ Library       Presets, drum kits, effect chains and templates you saved.
 Exports       WAV, MIDI and song files you exported.
 
 You can back this folder up or copy it to another Mac. To send one song to
-someone, use "Save a copy as file" in Band's menu: that makes a single file
+someone, use "Save a copy as file" in MUSI's menu: that makes a single file
 with the song and its audio together.
 
-Deleting a song in Band moves its file to the Trash.
+Deleting a song in MUSI moves its file to the Trash.
 `
 
 /** A file name made from a title: no characters a file system dislikes, not too long. */

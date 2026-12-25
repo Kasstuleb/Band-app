@@ -90,7 +90,7 @@ export async function deleteItem(id: string) {
   emit()
 }
 
-const EXT: Record<LibItem['kind'], string> = { preset: 'bandpreset', chain: 'bandchain', template: 'bandtemplate' }
+const EXT: Record<LibItem['kind'], string> = { preset: 'musipreset', chain: 'musichain', template: 'musitemplate' }
 
 export function exportItem(item: LibItem) {
   const blob = new Blob([JSON.stringify({ band: 1, ...item }, null, 1)], { type: 'application/json' })

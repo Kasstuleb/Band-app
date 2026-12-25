@@ -58,7 +58,7 @@ songs and recordings stay on your device.
   View, Help), right-click menus everywhere (press and hold on a touch
   screen), a label with name and key when the mouse rests on a button, copy,
   cut, paste, undo and redo, and its own window and Dock icon once installed.
-- **Files:** songs as one `.band` file, WAV mixdown and stems, MIDI files in
+- **Files:** songs as one `.musi` file (older `.band` files still open), WAV mixdown and stems, MIDI files in
   and out, and your own presets, kits, effect chains and templates as files.
 - **Playing:** MIDI keyboards and controllers (with MIDI learn) where the
   browser has Web MIDI, the computer keyboard, and on-screen keys and pads
@@ -69,27 +69,27 @@ everything.
 
 ## Updates
 
-Nobody downloads Band a second time. Every copy (the web page, the page added
+Nobody downloads MUSI a second time. Every copy (the web page, the page added
 to a home screen, and the downloaded Mac, Windows, iPhone and iPad apps) loads
-Band from the web address and keeps it on the device for offline use. Each
+MUSI from the web address and keeps it on the device for offline use. Each
 time it is opened online it looks for a newer build and fetches it in the
 background. When one has arrived, a bar in the bottom corner says "A new
-version of Band is ready" with a **Reload now** button: the song is saved
+version of MUSI is ready" with a **Reload now** button: the song is saved
 first, then the new version loads. **Later** puts the bar away; the new
-version is then used the next time Band is opened.
+version is then used the next time MUSI is opened.
 
 **Settings → Version** (in the File menu, or under the menu button on a touch
 screen) shows which version a device has and has a **Check for a new
 version** button, for asking at once.
 
-The one exception is a change to the window round Band in a downloaded app
+The one exception is a change to the window round MUSI in a downloaded app
 (its icon, permissions or the MIDI bridge on iPhone and iPad). That needs the
 new file from the Releases page, or pressing Play again in Xcode. The copy
 installed from Claude is updated from Claude: close it and open it again.
 
 ## Several songs
 
-Band keeps as many songs as you like on the device. The **Home** button at the
+MUSI keeps as many songs as you like on the device. The **Home** button at the
 left of the top bar (or **File → All songs**) leaves the song you are in,
 which is saved first, and shows the list of your songs next to the templates:
 start a new one, open another, or delete one. A song is renamed by typing in
@@ -109,7 +109,7 @@ first visit it starts offline. (A fork has its own address, shown under
    down arrow), or open the browser menu and choose **Cast, save and share →
    Install page as app** (Chrome) or **Apps → Install this site as an app**
    (Edge).
-3. Band now has its own window and an icon in the Dock, Launchpad or Start
+3. MUSI now has its own window and an icon in the Dock, Launchpad or Start
    menu.
 
 **Mac, Safari** (macOS 14 Sonoma or later)
@@ -117,7 +117,7 @@ first visit it starts offline. (A fork has its own address, shown under
 1. Open the page.
 2. **File → Add to Dock**.
 
-Safari cannot see MIDI keyboards, as a page or from the Dock. To play Band
+Safari cannot see MIDI keyboards, as a page or from the Dock. To play MUSI
 from a MIDI keyboard on a Mac, use Chrome or Edge. Everything else works in
 Safari, and the computer keyboard plays notes (A W S E D F …).
 
@@ -125,7 +125,7 @@ Safari, and the computer keyboard plays notes (A W S E D F …).
 
 1. Open the page in Safari.
 2. Tap **Share**, then **Add to Home Screen**.
-3. Start Band from the new icon. Safari on iPad and iPhone gives web pages no
+3. Start MUSI from the new icon. Safari on iPad and iPhone gives web pages no
    way to see a MIDI keyboard, so play with the keys on screen or with a
    typing keyboard paired to the iPad (A S D F G H J K are the white keys; on
    a drum track they are the drums).
@@ -136,12 +136,12 @@ copy as file** to keep backups or move a song to another device.
 ## As an app inside Claude
 
 The same build also runs as a Claude artifact, and the Claude desktop app can
-install an artifact as an app with its own window and Dock icon. Band notices
+install an artifact as an app with its own window and Dock icon. MUSI notices
 when it is running there and adapts.
 
-**In the installed app** Band can keep your music as ordinary files. Click
+**In the installed app** MUSI can keep your music as ordinary files. Click
 **Keep my songs in a folder on this Mac** on the start screen (or in
-Settings). Claude asks once whether Band may use files on the computer; Band
+Settings). Claude asks once whether MUSI may use files on the computer; MUSI
 only reads and writes inside `~/Music/Band`:
 
 ```
@@ -166,35 +166,35 @@ are kept inside the app and copied over afterwards.
 
 The GitHub Pages install has none of these limits.
 
-## Band as a downloaded app
+## MUSI as a downloaded app
 
-The files are on the repository's **Releases** page, under "Band apps":
+The files are on the repository's **Releases** page, under "MUSI apps":
 <https://github.com/Kasstuleb/Band-app/releases/tag/apps>. Each app is a
-window round the same Band that is on the web. It fetches Band the first time
+window round the same MUSI that is on the web. It fetches MUSI the first time
 it is opened, keeps it for offline use, and picks up new versions by itself,
-so an installed app never has to be downloaded again when Band changes. Songs
+so an installed app never has to be downloaded again when MUSI changes. Songs
 are kept inside each app, separately from the browser's.
 
 None of these is signed with a paid Apple or Microsoft certificate, so each
 system asks for a confirmation once.
 
-**Mac** (`Band-mac-arm64.dmg` for Macs with Apple's own chips, `x64` for
+**Mac** (`MUSI-mac-arm64.dmg` for Macs with Apple's own chips, `x64` for
 older Intel Macs)
 
-1. Open the .dmg and drag Band to Applications.
-2. Open Band. The Mac says it cannot check it. Close that message.
-3. Open **System Settings → Privacy & Security**, scroll down to "Band was
+1. Open the .dmg and drag MUSI to Applications.
+2. Open MUSI. The Mac says it cannot check it. Close that message.
+3. Open **System Settings → Privacy & Security**, scroll down to "MUSI was
    blocked", and click **Open Anyway**. This is needed only once.
 4. MIDI keyboards work as soon as they are plugged in. A Bluetooth keyboard
    is connected first in the Mac's **Audio MIDI Setup** app.
 
-**Windows** (`Band-Setup.exe`)
+**Windows** (`MUSI-Setup.exe`)
 
 1. Run it. Windows shows "Windows protected your PC": click **More info**,
    then **Run anyway**.
-2. Band installs and opens, and is in the Start menu from then on.
+2. MUSI installs and opens, and is in the Start menu from then on.
 
-**iPhone and iPad** (`Band-iOS-Xcode-project.zip`)
+**iPhone and iPad** (`MUSI-iOS-Xcode-project.zip`)
 
 Apple does not allow apps on an iPhone or iPad from a downloaded file. An app
 gets there through the App Store or TestFlight (both need Apple's paid
@@ -202,9 +202,9 @@ developer programme), or straight from Xcode on your own Mac, which is free
 and lasts seven days at a time:
 
 1. On the Mac, install **Xcode** from the App Store and open it once.
-2. Unzip the project and open `Band.xcodeproj`.
+2. Unzip the project and open `MUSI.xcodeproj`.
 3. **Xcode → Settings → Accounts**: add your Apple ID.
-4. Click **Band** at the top of the left column, then the **Signing &
+4. Click **MUSI** at the top of the left column, then the **Signing &
    Capabilities** tab. Choose your name under **Team**. If Xcode says the
    identifier is taken, change `io.github.kasstuleb.band` to anything of your
    own, such as `com.yourname.band`.
@@ -266,9 +266,9 @@ drum hits.
   It plays the selected instrument, or the first instrument when none is
   selected.
 - **Safari has no Web MIDI**, on the Mac, iPad or iPhone, and neither has the
-  copy of Band inside Claude. On a Mac there is a third-party Safari
+  copy of MUSI inside Claude. On a Mac there is a third-party Safari
   extension that adds it; on an iPad there are browser apps made for MIDI
-  web pages. Band uses Web MIDI wherever it finds it, so it should work in
+  web pages. MUSI uses Web MIDI wherever it finds it, so it should work in
   those, but neither has been tried.
 - **A typing keyboard** plays everywhere, including one paired with an iPad.
   Keys go by their place on the keyboard, so any language setting works.
@@ -329,7 +329,7 @@ For a fork or a copy:
 ## Keeping it to yourselves
 
 The app has no accounts and no server: songs live only on the device they
-were made on, and move between devices as `.band` files. So there is nothing
+were made on, and move between devices as `.musi` files. So there is nothing
 of yours on the internet to protect. What you may still want is for the link
 to open only for the people you gave it to. Two free ways:
 

@@ -127,7 +127,7 @@ function ProjectList({ limit }: { limit?: number }) {
 }
 
 const openFile = async () => {
-  const [f] = await pickFile('.band,.zip,application/octet-stream')
+  const [f] = await pickFile('.musi,.band,.zip,application/octet-stream')
   if (!f) return
   try {
     const p = await importProject(f)

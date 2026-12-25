@@ -61,18 +61,18 @@ jobs:
       - name: Check that it compiles (for the simulator, which needs no signing)
         working-directory: ios
         run: |
-          xcodebuild -project Band.xcodeproj -scheme Band -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
+          xcodebuild -project MUSI.xcodeproj -scheme MUSI -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
           exit ${PIPESTATUS[0]}
       - name: Pack the project
         run: |
           mkdir out
-          cp -R ios out/Band-iOS
-          rm -rf out/Band-iOS/build
-          (cd out && zip -qr Band-iOS-Xcode-project.zip Band-iOS)
+          cp -R ios out/MUSI-iOS
+          rm -rf out/MUSI-iOS/build
+          (cd out && zip -qr MUSI-iOS-Xcode-project.zip MUSI-iOS)
       - uses: actions/upload-artifact@v4
         with:
           name: ios-project
-          path: out/Band-iOS-Xcode-project.zip
+          path: out/MUSI-iOS-Xcode-project.zip
           if-no-files-found: error
 
   release:
@@ -83,11 +83,11 @@ jobs:
         with:
           path: got
           merge-multiple: true
-      - name: Put the files on the "Band apps" release
+      - name: Put the files on the "MUSI apps" release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           ls -la got
           gh release delete apps --yes --cleanup-tag || true
-          gh release create apps got/* --target "$GITHUB_SHA" --title "MUSI apps" --notes "MUSI as an app for Mac and Windows, and the Xcode project for iPhone and iPad. See the README, \"Band as a downloaded app\", for how to install each one. These files are not signed with paid Apple or Microsoft certificates, so the Mac and Windows ask for a confirmation the first time."
+          gh release create apps got/* --target "$GITHUB_SHA" --title "MUSI apps" --notes "MUSI as an app for Mac and Windows, and the Xcode project for iPhone and iPad. See the README, \"MUSI as a downloaded app\", for how to install each one. These files are not signed with paid Apple or Microsoft certificates, so the Mac and Windows ask for a confirmation the first time."

@@ -1313,7 +1313,7 @@ def basics(browser, BASE, SHOTS, check, band):
     time.sleep(0.5)
     check('loop: Space stops the pattern and does not start the song', band(page, 'ui.state.preview') is None and band(page, 'host.playing') is False)
     n_posted = page.evaluate('window.__posted.length')
-    time.sleep(1.2)
+    time.sleep(2.2)  # the last hit's tail and the reverb ring out first
     quiet = peak_over(page, 4, 0.5)
     check('loop: and it falls silent', quiet < 0.02 and page.evaluate('window.__posted.length') == n_posted, f'peak={quiet:.3f}')
     page.get_by_role('button', name='Loop this pattern by itself').click()
@@ -1675,7 +1675,7 @@ def desktop(browser, BASE, SHOTS, check, band):
     page.wait_for_function('window.__band.ui.state.folder === "on"', timeout=8000)
     names = page.evaluate(f'window.__desk.names("{R}/Songs")')
     check('folder: asking once copies the songs the app already had', page.evaluate('window.__desk.log.asked') == 1 and names == ['Synth pop.json'], json_s(names))
-    check('folder: it explains itself', 'Band keeps your music in this folder' in (page.evaluate(f'window.__desk.text("{R}/About this folder.txt")') or ''))
+    check('folder: it explains itself', 'MUSI keeps your music in this folder' in (page.evaluate(f'window.__desk.text("{R}/About this folder.txt")') or ''))
     time.sleep(0.3)
     page.screenshot(path=str(SHOTS / '61-desktop-settings.png'))
     page.keyboard.press('Escape')
