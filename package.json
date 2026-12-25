@@ -15,6 +15,7 @@
     "check:browser": "npm run build && python3 scripts/browser_check.py"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.0",
     "@fontsource-variable/inter": "^6.0.0",
     "@fontsource/dm-mono": "^6.0.0",
     "fflate": "^0.8.4",
@@ -24,7 +25,6 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@fontsource/gloock": "^6.0.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

@@ -1,330 +1,327 @@
 /*
- * The front page as a gig poster: one flat ground, photocopied figures cut out of their photographs, a carpet in full
- * colour, a big serif name and a few pen marks. The dark skin prints it on red, the light skin on paper with a red name.
+ * The start page: a dark page of large rounded cards, in paper, red and near-black, with tight grotesque type.
+ * The same in both skins.
  */
-.start.poster {
-  --ground: #ece4d4;
-  --ground-2: #dcd1bd;
-  --pen: #2a211e;
-  --sheet: #f0e5d0;
-  --name: #b93426;
-  /* what the buttons and lists on this page are drawn with */
-  --text: #2a211e;
-  --muted: rgba(42, 33, 30, 0.72);
-  --ink: var(--ground);
-  --panel: transparent;
-  --panel-2: transparent;
-  --panel-3: rgba(42, 33, 30, 0.08);
-  --line: rgba(42, 33, 30, 0.5);
-  --line-soft: rgba(42, 33, 30, 0.25);
-  --accent: #2a211e;
-  --focus: #b93426;
-  color: var(--text);
-  background: var(--ground);
+.start.gt {
+  --g-ink: #0c0c0b;
+  --g-paper: #f1f0ec;
+  --g-red: #e3002b;
+  --g-dark: #161615;
+  --g-mute: #a3a199;
+  --g-type: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+  background: var(--g-ink);
+  color: var(--g-paper);
+}
+.start.gt::before {
+  display: none;
 }
 
-/* the ground: worn darker at the edges and in blotches, under a heavy photocopier grain */
-.start.poster::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(60vmax 44vmax at 4% 62%, color-mix(in srgb, #b93426 7%, transparent), transparent 62%),
-    radial-gradient(50vmax 40vmax at 96% 104%, color-mix(in srgb, #3f55c9 6%, transparent), transparent 60%),
-    radial-gradient(90vmax 70vmax at 60% 20%, transparent 40%, color-mix(in srgb, var(--ground-2) 80%, transparent) 100%),
-    var(--ground);
+.gt-wrap {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 8px 8px;
+  padding-top: env(safe-area-inset-top);
 }
 
-.start.poster::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: url('./grain.png');
-  background-size: 220px;
-  opacity: 0.1;
-  mix-blend-mode: multiply;
-}
-
-.start.poster .start-inner {
-  position: relative;
-  z-index: 1;
-  max-width: 1160px;
-}
-
-/* the line of small print across the top */
-.poster-top {
+.gt-top {
   display: flex;
-  gap: clamp(14px, 4vw, 48px);
-  align-items: baseline;
-  padding-bottom: 9px;
-  border-bottom: 1px solid var(--pen);
-  font-family: var(--mono, 'DM Mono', monospace);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  white-space: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+.gt-mark {
+  font-family: var(--g-type);
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: -0.05em;
+}
+.gt-kicker {
+  color: var(--g-paper);
+}
+
+.gt-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 8px;
+}
+
+.gt-card {
+  position: relative;
+  min-width: 0;
+  border-radius: 22px;
+  padding: clamp(20px, 2.6vw, 34px);
   overflow: hidden;
 }
 
-.poster-top .poster-star {
-  margin-left: auto;
-  font-size: 22px;
-  line-height: 0.6;
-  letter-spacing: 0;
+/* ---- the picture card ---- */
+.gt-art {
+  display: grid;
+  place-items: center;
+  min-height: clamp(420px, 70vh, 680px);
+  background: var(--g-dark);
+  color: var(--g-paper);
 }
-
-.start.poster .start-hero {
+.gt-frame {
   position: relative;
-  display: block;
-  height: clamp(400px, 62vh, 600px);
-  margin-bottom: clamp(26px, 4vw, 44px);
-  border-bottom: 1px solid var(--pen);
+  height: min(76%, 520px);
+  aspect-ratio: 0.7;
+  max-width: 78%;
 }
-
-/* the figures stand in front of the name, the carpet hangs behind it; all of it is cut off by the rule underneath */
-.poster-art {
-  clip-path: inset(-80px -80px 0 -80px);
-}
-
-.poster-figs {
-  z-index: 2;
-  pointer-events: none;
-}
-
-.start.poster .start-hero h1 {
-  z-index: 1;
-}
-
-.start.poster .start-hero p {
-  z-index: 3;
-}
-
-.poster-art {
-  position: absolute;
-  inset: 0;
-}
-
-.poster-art img {
+.gt-frame img {
   position: absolute;
   display: block;
   user-select: none;
   -webkit-user-drag: none;
 }
-
-/* the carpet, in colour, hung like a print */
-.p-carpet {
-  right: 16%;
-  top: 7%;
-  height: 86%;
-  aspect-ratio: 760 / 1225;
-  object-fit: cover;
-  transform: rotate(-1.2deg);
-  box-shadow: 0 0 0 1px var(--pen), 0 18px 40px -18px rgba(60, 30, 20, 0.45);
-  filter: saturate(0.92);
-}
-
-.p-dancer {
-  right: 2%;
-  bottom: -14%;
-  height: 112%;
-  filter: drop-shadow(-10px 14px 18px rgba(60, 30, 20, 0.22));
-}
-
-.p-hat {
-  right: 35%;
-  bottom: -3%;
-  height: 80%;
-}
-
-/* the man, in a small frame of his own in the corner */
-.p-inset {
-  position: absolute;
-  left: 30%;
-  top: 6%;
-  width: clamp(92px, 12vw, 150px);
-  aspect-ratio: 1;
-  overflow: hidden;
-  background: var(--sheet);
-  box-shadow: 0 0 0 5px #fbf7ee, 0 0 0 6px var(--pen), 0 16px 30px -12px rgba(60, 30, 20, 0.4);
-  transform: rotate(2deg);
-}
-
-.p-inset img {
-  position: absolute;
-  width: 128%;
-  left: -16%;
-  top: -6%;
-}
-
-:root[data-skin='light'] .p-inset {
-  background: #c2141b;
-}
-
-.p-marks {
-  position: absolute;
+.gt-carpet {
   inset: 0;
   width: 100%;
   height: 100%;
-  color: var(--pen);
-  pointer-events: none;
+  object-fit: cover;
+}
+/* he stands in front of the carpet, feet on its lower edge */
+.gt-hat {
+  left: -38%;
+  bottom: -9%;
+  height: 96%;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.35));
+}
+.gt-inset {
+  position: absolute;
+  right: clamp(16px, 2.4vw, 30px);
+  top: clamp(16px, 2.4vw, 30px);
+  width: clamp(72px, 9vw, 112px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--g-red);
+}
+.gt-inset img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: multiply;
+}
+.gt-marks {
+  position: absolute;
+  left: clamp(14px, 2vw, 26px);
+  bottom: clamp(14px, 2vw, 26px);
+  width: 54px;
+  height: 54px;
+  opacity: 0.8;
 }
 
-.start.poster .start-hero h1 {
-  position: absolute;
-  left: -0.03em;
-  bottom: 0.44em;
+/* ---- the red card: what it is, and the name ---- */
+.gt-hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  background: var(--g-red);
+  color: var(--g-ink);
+}
+.gt-lede {
   margin: 0;
-  font-family: 'Gloock', 'Bodoni Moda', 'Didot', Georgia, serif;
-  font-weight: 400;
-  font-size: clamp(110px, 21.5vw, 252px);
-  letter-spacing: -0.055em;
-  line-height: 0.74;
+  max-width: 17em;
+  font-family: var(--g-type);
+  font-weight: 500;
+  font-size: clamp(27px, 3.3vw, 44px);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  word-spacing: 0.06em;
+}
+.gt-foot {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(14px, 2vw, 28px);
+}
+.start.gt h1 {
+  margin: 0 0 -0.12em -0.05em;
+  font-family: var(--g-type);
+  font-weight: 600;
+  font-size: clamp(120px, 17vw, 250px);
+  line-height: 0.78;
+  letter-spacing: -0.07em;
   text-transform: none;
-  color: var(--name);
+  color: var(--g-ink);
   text-shadow: none;
 }
-
-:root[data-skin='light'] .start.poster .start-hero h1 {
-  text-shadow: none;
+.gt-foot p {
+  margin: 0 0 0.5em;
+  max-width: 15em;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--g-ink);
 }
 
-.start.poster .start-hero p {
-  position: absolute;
-  left: 0;
-  bottom: 14px;
-  max-width: 34ch;
-  margin: 0;
-  padding: 7px 10px;
-  background: var(--pen);
-  color: #f4eee2;
+/* ---- the lists ---- */
+.start.gt h2 {
+  margin: 0 0 18px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: inherit;
+  border: 0;
+  padding: 0;
+}
+.gt-new {
+  background: var(--g-paper);
+  color: var(--g-ink);
+}
+.gt-carry {
+  background: var(--g-dark);
+  color: var(--g-paper);
+}
+
+.start.gt .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0 28px;
+}
+.start.gt .tile,
+.start.gt .tile.mine {
+  display: block;
+  padding: 16px 0 18px;
+  border: 0;
+  border-top: 1px solid rgba(12, 12, 11, 0.22);
+  border-radius: 0 !important;
+  background: none;
+  box-shadow: none;
+  color: var(--g-ink);
+  text-align: left;
+}
+.start.gt .tile:hover strong,
+.start.gt .tile-main:hover strong {
+  color: var(--g-red);
+}
+.start.gt .tile strong {
+  display: block;
+  font-family: var(--g-type);
+  font-weight: 600;
+  font-size: 24px;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  text-transform: none;
+  color: var(--g-ink);
+}
+.start.gt .tile span {
+  display: block;
+  margin-top: 6px;
   font-size: 14px;
   line-height: 1.4;
+  color: rgba(12, 12, 11, 0.66);
+}
+.start.gt .tile-main {
+  color: inherit;
+  text-align: left;
 }
 
-/* the lists under the poster: plain ruled boxes, ink on the ground */
-.start.poster .start-cols h2 {
-  font-family: var(--mono, 'DM Mono', monospace);
-  font-size: 12px;
+.start.gt .btn {
+  border-radius: 999px !important;
+  border: 1px solid rgba(241, 240, 236, 0.35);
+  background: none;
+  color: var(--g-paper);
+  box-shadow: none;
+  text-transform: none;
+  letter-spacing: 0;
   font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  padding-bottom: 8px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--pen);
 }
-
-.start.poster .tile {
-  border-radius: 0;
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--line);
-  backdrop-filter: none;
-  transition: background 0.12s, color 0.12s;
+.start.gt .btn.primary {
+  border-color: var(--g-paper);
+  background: var(--g-paper);
+  color: var(--g-ink);
 }
-
-.start.poster .tile:hover,
-.start.poster .tile:focus-visible {
-  background: var(--pen);
-  color: var(--sheet);
+.start.gt .btn.big {
+  width: 100%;
+  justify-content: center;
+  min-height: 52px;
+  font-size: 16px;
 }
-
-.start.poster .tile:hover span,
-.start.poster .tile:focus-visible span {
-  color: color-mix(in srgb, var(--sheet) 78%, transparent);
+.gt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
 }
-
-.start.poster .tile strong {
-  font-weight: 700;
-  letter-spacing: -0.01em;
+.start.gt .project-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
 }
-
-.start.poster .btn,
-.start.poster .btn.primary,
-.start.poster .project-open {
+.start.gt .project-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid rgba(241, 240, 236, 0.16);
+}
+.start.gt .project-open {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 0;
+  border: 0;
   border-radius: 0 !important;
-  background: transparent;
-  color: var(--pen);
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: none;
+  color: var(--g-paper);
+  text-align: left;
+}
+.start.gt .project-open strong {
+  display: block;
+  font-family: var(--g-type);
+  font-weight: 500;
+  font-size: 19px;
+  letter-spacing: -0.03em;
+}
+.start.gt .project-open span {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--g-mute);
+}
+.start.gt .project-open:hover strong {
+  color: #ff5a73;
+}
+.start.gt .gt-carry .icon-btn {
+  color: var(--g-mute);
+  background: none;
+  border: 0;
+}
+.start.gt .hint {
+  margin: 16px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--g-mute);
 }
 
-.start.poster .btn:hover:not(:disabled) {
-  background: var(--pen);
-  color: var(--sheet);
-}
-
-.start.poster .btn.primary {
-  background: var(--pen);
-  color: var(--sheet);
-}
-
-.start.poster .btn.primary:hover:not(:disabled) {
-  background: var(--sheet);
-  color: var(--pen);
-}
-
-.start.poster .project-open {
-  border-radius: 0;
-}
-
-.start.poster .hint {
-  color: var(--muted);
-}
-
+/* ---- narrower screens: one column, the name first ---- */
 @media (max-width: 820px) {
-  .start.poster .start-hero {
-    height: clamp(420px, 62vh, 620px);
+  .gt-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .p-carpet {
-    right: 8%;
-    top: 3%;
-    height: 66%;
+  .gt-hero {
+    order: -1;
+    min-height: min(62vh, 460px);
   }
-  .p-dancer {
-    right: -7%;
-    bottom: -8%;
-    height: 80%;
+  .gt-art {
+    min-height: 360px;
   }
-  .p-hat {
-    right: 52%;
-    bottom: 26%;
-    height: 50%;
+  .gt-frame {
+    height: 290px;
   }
-  .p-inset {
-    left: 4%;
-    top: 5%;
+  .start.gt h1 {
+    font-size: clamp(120px, 38vw, 230px);
   }
-  .start.poster .start-hero h1 {
-    bottom: 0.42em;
-    font-size: clamp(110px, 36vw, 250px);
+  .gt-foot {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 22px;
   }
-}
-
-
-/* calmer: the inset keeps a cream ground, the lists are softly rounded, the pen marks are faint */
-:root[data-skin='light'] .p-inset, .p-inset { background: #e9c9c2; }
-.p-marks { opacity: 0.55; }
-.start.poster .tile, .start.poster .btn, .start.poster .btn.primary, .start.poster .project-open { border-radius: 6px !important; }
-.start.poster .start-hero p { border-radius: 4px; }
-
-/* a phone held upright: the line of text sits under the poster, so the name is not covered */
-@media (max-width: 560px) {
-  .start.poster .start-hero {
-    height: clamp(380px, 56vh, 520px);
-    margin-bottom: 104px;
-  }
-  .start.poster .start-hero p {
-    top: calc(100% + 14px);
-    bottom: auto;
-    max-width: none;
-    padding: 0;
-    background: none;
-    color: var(--pen);
-    font-size: 15px;
-  }
-  .start.poster .start-hero h1 {
-    bottom: 0.36em;
-    font-size: clamp(96px, 31vw, 250px);
+  .gt-foot p {
+    order: -1;
+    margin: 0;
   }
 }
