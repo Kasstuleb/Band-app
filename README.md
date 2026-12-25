@@ -12,17 +12,38 @@ songs and recordings stay on your device.
 
 ## What is in it
 
-- **Instruments:** analog-style polysynth, six-operator FM synth, drawbar
-  organ with rotating speaker, string machine, drum machine with a step
-  sequencer, and a sampler that slices and maps your own audio.
+- **Instruments:** keyboards (grand and upright pianos, tine and reed
+  electric pianos, clavichord, harpsichord, vibraphone, marimba and other
+  mallets), guitars and basses (nylon, steel-string, twelve-string, electric,
+  fingered, picked and upright bass, harp, banjo), analog-style polysynth,
+  six-operator FM synth, drawbar organ with rotating speaker, string machine,
+  drum machine with a step sequencer, and a sampler that slices and maps your
+  own audio. All of them are synthesized or modelled: there are no recordings
+  of real instruments in the app.
+- **A drummer:** pick one of sixteen styles, slide a pad between simple and
+  complex and between soft and loud, say how often to fill, and it writes the
+  beat: four patterns and the order they play in, which you can then change
+  by hand in the grid.
+- **Loops:** more than sixty ready-made parts (drums, bass, chords and tunes)
+  in twelve sets whose parts fit together. They are notes and drum patterns,
+  not recordings, so they follow the song's tempo and key, play on any sound,
+  and can be edited once added. Listen first, then add one part or a whole
+  set.
 - **Recording:** microphone or audio interface, with a live waveform, latency
   compensation, trim, split, fades, loop and gain. Record with the loop on
   and every pass is kept as a take. Recordings follow the song's tempo
   without changing pitch, and so can any audio file once you say its tempo.
-- **Effects:** EQ, compressor, gate, limiter, de-esser, chorus, phaser,
-  flanger, tremolo, doubler, tape delay, plate and spring reverb, overdrive,
-  fuzz, bitcrusher, a guitar and bass amp with cabinets, and one-click chains
-  for vocals, guitar, bass and drums.
+- **Effects:** EQ, compressor, gate, limiter, de-esser, transient shaper,
+  pump (ducks on the beat, in time with the song), stereo tool, filter and
+  wah, chorus, phaser, flanger, tremolo, doubler, tape delay, plate, spring
+  and hall reverb, overdrive, fuzz, bitcrusher, tape machine, a guitar and
+  bass amp with eight amps and seven cabinets, and one-click chains for
+  vocals, guitar, bass, drums, keys and the whole mix.
+- **Mixing a region:** every region has its own volume, a fade in and a fade
+  out (the Fades button, or right-click a region). Overlap two regions and
+  Crossfade blends one into the other with the loudness kept even. For
+  volume that changes anywhere along a track, draw it as a line under the
+  track.
 - **Arranging:** timeline with regions, piano roll, automation lanes for any
   parameter (draw them, or switch on "Record moves" and turn the knob while
   the song plays), sends and buses, and a clip launcher for jamming with
@@ -142,10 +163,39 @@ For a fork or a copy:
    address shows nothing after a few minutes, open **Settings → Pages** and
    choose **Deploy from a branch**, branch `gh-pages`, folder `/ (root)`.
 
+## Keeping it to yourselves
+
+The app has no accounts and no server: songs live only on the device they
+were made on, and move between devices as `.band` files. So there is nothing
+of yours on the internet to protect. What you may still want is for the link
+to open only for the people you gave it to. Two free ways:
+
+**A shared passphrase (simplest).** In the repository on GitHub, open
+**Settings → Secrets and variables → Actions → New repository secret**, name
+it `BAND_PASSPHRASE`, and type the passphrase as its value. Then run the
+deploy again (push anything, or **Actions → Build and deploy → Run
+workflow**). From then on the site asks for the passphrase once on each
+device and remembers it. To change it, change the secret and deploy again;
+to remove the screen, delete the secret.
+
+This is a door, not a vault: it keeps out anyone who merely has the link, but
+the app's files are still public (a determined person could read them, or
+build their own copy from this repository), and only a hash of the passphrase
+is in them, so pick more than a short word.
+
+**A real login in front of the site.** Host the same build on Cloudflare
+Pages (free) and put Cloudflare Access in front of it, with a rule naming the
+email addresses that may enter; each person signs in with a code sent to
+their email. The repository can then be private too. This takes some setting
+up in the Cloudflare dashboard and nothing in the app changes.
+
+Either way everyone gets updates the same way as now: the app checks for a
+new version when it is opened online and says "A new version is ready".
+
 ## Checks
 
 ```sh
-npm test               # unit tests: timing, scheduling, instruments, effects, MIDI files, edits
+npm test               # unit tests: timing, scheduling, instruments, effects, drummer, loops, fades, MIDI files, edits
 npm run bench          # CPU cost and garbage per plugin, 16-track engine run
 npm run check:browser  # end-to-end run in headless Chrome (needs Python + Playwright)
 python3 scripts/webkit_check.py   # a shorter run in WebKit, the engine behind Safari

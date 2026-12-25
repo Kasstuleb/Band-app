@@ -371,6 +371,12 @@ function Help() {
         <dd>A menu for whatever is under the pointer: regions, tracks, notes, clips, drum rows and knobs. On a touch screen, press and hold.</dd>
         <dt>Ctrl or ⌘ + wheel</dt>
         <dd>Zoom the timeline or the piano roll</dd>
+        <dt>Drummer</dt>
+        <dd>On a drum track, switch the editor from Grid to Drummer: pick a style, drag the dot between simple and complex and between soft and loud. It writes patterns A to D; open the grid to change any hit.</dd>
+        <dt>Loops</dt>
+        <dd>The Loops tab has ready-made parts that follow the song’s tempo and key. Press play on one to hear it (with the song, if the song is playing), then Add. “Add all parts” brings in a whole set.</dd>
+        <dt>Fades and blending</dt>
+        <dd>Select a region and press Fades for its own volume, fade in and fade out. Drag two regions so that they overlap and Crossfade blends one into the other. For volume that changes anywhere, draw it under the track with Automation.</dd>
         <dt>Clips</dt>
         <dd>In the Clips view, tap a clip to start it on the next bar and a scene number to start a whole row. Press Record there and what you launch is written to the timeline, ready to edit and export.</dd>
         <dt>Automation</dt>

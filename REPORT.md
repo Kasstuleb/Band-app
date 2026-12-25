@@ -435,6 +435,127 @@ that it runs from a link on any computer without installing.
 
 ---
 
+## After phase 3: sounds, a drummer, loops and blending
+
+Asked for: more keyboard sounds, a drummer, more instruments, a loop library,
+guitar amps and other effects, more ways to mix; then, part way through,
+fades in and out, a crossfade between two parts, volume changes anywhere, and
+a login that is simple and free.
+
+### Works
+
+- **Keyboards** (new instrument): grand and upright piano, tine and reed
+  electric piano, clavichord, harpsichord, vibraphone, marimba, glockenspiel,
+  music box; 23 presets. **Guitars and Basses** (new instrument): nylon,
+  steel-string, twelve-string, electric, muted electric, fingered, picked and
+  upright bass, harp, banjo; 16 presets. An empty song now starts with the
+  grand piano.
+- **Drummer:** a Grid / Drummer switch on every drum track. Sixteen styles, a
+  pad from simple to complex and soft to loud (mouse, touch or arrow keys),
+  a Fills knob, "Another take", and a button for the tempo the style suits.
+  It writes patterns A to D, the swing, and an eight-bar region; changes are
+  heard while the song plays; the grid shows the result for hand edits; undo
+  works.
+- **Loops:** 68 loops (22 drums, 12 bass, 22 chords, 12 tunes and arpeggios)
+  in twelve sets plus ten extra drum loops. Search, filter by kind and style, see each loop's shape, hear it on
+  its own sound (alone, or in step with the song if the song is playing),
+  add it at the playhead, or add a whole set. A Key and a
+  major/minor/as-written choice for the song. Loops become ordinary note
+  regions, or drum patterns the drummer and the grid can change.
+- **Effects:** Hall Reverb, Filter and Wah, Pump, Stereo Tool, Tape Machine,
+  Transient Shaper; four more amps (small tweed, chiming top boost, modern
+  high gain, clean solid-state bass), three more cabinets, 13 more amp
+  settings; 12 more one-click chains. Effects can now know where the song is,
+  so Pump and tempo filter sweeps land on the beat every time.
+- **Region volume, fades, crossfade:** every region (notes and beats too) has
+  a volume, a fade in and a fade out, set in the Fades dialog and drawn on
+  the region. Crossfade finds the overlapping region and fades one out as the
+  other comes in, at even loudness. The dialog also opens the track's volume
+  line for changes anywhere.
+- **Passphrase screen:** off unless the site is built with a passphrase (a
+  GitHub secret). See the README.
+
+### Measured
+
+- Unit tests: 257, all passing. New ones cover the drummer (every style
+  well-formed, complexity only adds, fills land at the bar end), the loops
+  (every part well-formed, in range, in the scale of the key in three keys,
+  bass and chords of a set agreeing bar by bar, transposition, swing matching
+  the drums), the new effects (hall decay time within a few dB of the knob,
+  filter responses, pump depth on the beat inside the engine at 100 bpm,
+  stereo tool arithmetic, tape saturation and hiss gating, transient shaper),
+  the amps (all eight distinct; old songs keep their amp and cabinet), and
+  fades (gain curve, equal power across a crossfade, heard through the
+  engine with no click).
+- Chrome: 296 checks, all passing (44 new). WebKit: 25, all passing (6 new).
+- Cost on the slow test core: Keyboards 2 to 3 % a voice group, Guitars and
+  Basses under 1 %, Hall Reverb 1.1 %, Tape Machine 2.9 %, the rest under
+  1 %. The 16-track run is unchanged.
+
+### Found and fixed in this round
+
+- Overdrive, fuzz and the amp made one loud click when first switched in: the
+  anti-aliased shaper began from a wrong starting value. It now starts as if
+  silence had been playing. This was there since the rough-list round.
+- Audio fades were straight lines, which dip in the middle of a crossfade.
+  They are now a quarter sine (equal power). Long audio fades in songs made
+  before sound a little fuller half way; short ones are the same to the ear.
+- The Loops panel scrolled its search bar away with the list.
+
+### Rough
+
+- **Nobody has listened to any of this.** The checks measure pitch, decay,
+  spectra, levels and timing. They cannot say that the piano is pleasant, the
+  drummer grooves or a loop is a good tune. Expect some sounds and parts to
+  need changing once heard.
+- The new instruments are models, not recordings. The piano reads as a piano;
+  it will not be mistaken for a sampled concert grand. The guitars are
+  plucked-string models: good for picked and strummed parts, with no slides,
+  bends or fret noise.
+- The drummer has sixteen styles and one bar of groove per pattern. Swing
+  only moves every second sixteenth note, so there is no shuffle, triplet,
+  six-eight or jazz ride feel. In three-four it plays the first twelve steps
+  of a four-four beat, which is not a real three-four beat.
+- Loops are all four bars of four-four and all notes (no audio loops, by
+  design: nothing here is a recording). Parts of one set fit; parts from
+  different sets share the key but not the chords, so some pairs clash.
+  Turning a major set minor works by steps of the scale and can sound odd.
+  There is no dragging a loop onto the timeline: only Add. A loop being
+  auditioned is silent while another track is soloed.
+- The first loop added to an empty song sets the song's tempo to the loop's
+  (it says so; undo puts it back).
+- A fade on a note or beat region shapes the whole track for that stretch,
+  before the effects. So two note regions on one track cannot be crossfaded
+  with each other (use two tracks), and notes played live on that track
+  while the song runs are shaped too. After a fade out the track stays down
+  for two beats, then comes back over one.
+- Fades are set with sliders in a dialog, not by dragging on the region, and
+  the curve cannot be chosen. Crossfade needs the overlap made by hand.
+- Pump and tempo sweeps follow the song only while it plays; stopped, they
+  keep time by themselves.
+- Tape Machine with wobble on delays its track by 6 ms.
+- The amps are voicings of one design (filters, one or two anti-aliased
+  shapers, tone stack, a cabinet as an EQ curve), not circuit models.
+- The passphrase screen keeps out people who only have the link. The app's
+  files stay public and hold a hash of the passphrase; someone who reads the
+  code can get past it. The deploy step was not run here with a real GitHub
+  secret: the hashing is checked by a unit test and a locked build was tried
+  in Chrome.
+
+### Missing
+
+- From "more ways to mix, edit and produce": selecting several regions at
+  once, dragging tracks to reorder them, a compressor keyed from another
+  track, pitch correction, a chord track, groups.
+- Audio loops, a drummer for three-four and six-eight, more drum kits.
+- MIDI keyboards in Safari and on iPad and iPhone (see "first use").
+
+### Not checked
+
+- Real Safari, a real iPad or iPhone, a Windows PC, a real MIDI keyboard or
+  audio interface, and how any of it sounds through speakers.
+- The app as installed from Claude, after this round.
+
 ## After phase 3: running as a Claude artifact
 
 The build also runs inside Claude's artifact viewer, which is a sandboxed

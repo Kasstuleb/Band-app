@@ -173,6 +173,18 @@ same shape, so presets, drum kits and effect chains are plain JSON files.
 - [x] Say why a MIDI keyboard does nothing in Safari and on iPad
 - [x] A check run in WebKit, the engine behind Safari
 
+After phase 3, sounds and blending:
+
+- [x] Keyboards: pianos, electric pianos, clavichord, harpsichord, mallets (modelled)
+- [x] Guitars and Basses: plucked strings (modelled)
+- [x] A drummer: sixteen styles, simple to complex, soft to loud, fills
+- [x] Loop library: sets of parts that follow the song's tempo and key
+- [x] Hall reverb, filter and wah, pump, stereo tool, tape machine, transient shaper
+- [x] Four more amps, three more cabinets
+- [x] Effects can follow the song position (pump, tempo sweeps)
+- [x] A volume, fade in and fade out on every region; crossfades between overlapping regions
+- [x] Optional passphrase screen for a hosted copy
+
 Each phase ends with: tests green, production build run in a real browser,
 fixes, a commit, and a report in `REPORT.md` (what works, what is rough, what
 is missing).
