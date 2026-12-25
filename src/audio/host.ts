@@ -361,7 +361,7 @@ class Host {
     } else {
       const lp = store.project.loop
       this.seek(lp.on && this.beat > lp.start ? lp.start : 0)
-      this.post({ t: 'panic' })
+      this.panic()
     }
   }
 
@@ -633,6 +633,22 @@ class Host {
     const id = this.held.get(note) ?? _trackId
     this.held.delete(note)
     if (id) this.post({ t: 'noteOff', id, note })
+  }
+
+  /** End a note on exactly this track, whatever has been played on other tracks since. */
+  noteOffOn(trackId: ID, note: number) {
+    if (this.held.get(note) === trackId) this.held.delete(note)
+    this.post({ t: 'noteOff', id: trackId, note })
+  }
+
+  /** Called when everything is silenced (Stop while stopped): others that hold notes let go too. */
+  onPanic: (() => void)[] = []
+
+  /** Silence every instrument now and let go of every held note and pedal. */
+  panic() {
+    this.held.clear()
+    this.post({ t: 'panic' })
+    for (const fn of this.onPanic) fn()
   }
 
   /** Play a short audition phrase on a track (used by the preset browser). */

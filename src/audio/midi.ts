@@ -3,13 +3,36 @@ import { fromNorm } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
 import { faderToGain } from '../core/time'
 import { store } from '../state/store'
-import { claudeRuntime } from '../state/claude'
+import { claudeRuntime, local } from '../state/claude'
 import { ui } from '../state/ui'
+import { Pedal } from '../core/pedal'
 import { host } from './host'
 
-let sustain = false
-const sustained = new Set<number>()
+/** The sustain pedal: which notes it holds, and on which track. */
+const pedal = new Pedal((track, note) => host.noteOffOn(track, note))
+pedal.flipped = local.get('band.pedalFlip') === '1'
+if (pedal.flipped) ui.set({ pedalFlip: true })
 let seenAt = 0
+
+const showPedal = () => ui.set({ pedal: pedal.down, pedalSuspect: pedal.suspect && pedal.down, pedalFlip: pedal.flipped })
+
+/**
+ * Let go of the pedal and of every note a MIDI keyboard is holding. The
+ * message that says "pedal up" or "key up" can go missing: the keyboard is
+ * unplugged, a Bluetooth link drops, the tablet goes to sleep. So this runs
+ * whenever that may have happened, and when Stop is pressed.
+ */
+export function releasePedal() {
+  pedal.release()
+  showPedal()
+}
+
+/** For a pedal wired the other way round (it holds when it is up). Remembered on this device. */
+export function flipPedal(flipped: boolean) {
+  pedal.flip(flipped)
+  local.set('band.pedalFlip', flipped ? '1' : '0')
+  showPedal()
+}
 
 /** The track a keyboard plays: the selected instrument, or failing that the first instrument in the song. */
 const target = () => host.playTarget()
@@ -81,20 +104,20 @@ function onMessage(e: MIDIMessageEvent) {
   const d1 = d[1]
   const d2 = d[2] ?? 0
   if (cmd === 0x90 && d2 > 0) {
-    sustained.delete(d1)
-    host.noteOn(target(), d1, d2)
+    const t = target()
+    if (!t) return
+    pedal.noteOn(t, d1)
+    host.noteOn(t, d1, d2)
   } else if (cmd === 0x80 || cmd === 0x90) {
-    if (sustain) sustained.add(d1)
-    else host.noteOff(target(), d1)
+    pedal.noteOff(d1, target())
   } else if (cmd === 0xb0) {
     if (d1 === 64) {
-      sustain = d2 >= 64
-      if (!sustain) {
-        for (const n of sustained) host.noteOff(target(), n)
-        sustained.clear()
-      }
+      pedal.pedal(d2)
+      showPedal()
       return
     }
+    // "all sound off" and "all notes off": what a keyboard's own panic button sends
+    if (d1 === 120 || d1 === 123) return releasePedal()
     const cc = 'cc' + d1
     const learn = ui.state.learn
     if (learn) {
@@ -163,7 +186,21 @@ function hook() {
   } catch {
     /* an input that will not open is left out */
   }
-  if (names.join('|') !== ui.state.midiInputs.join('|')) ui.set({ midiInputs: names })
+  if (names.join('|') !== ui.state.midiInputs.join('|')) {
+    // a keyboard that has gone cannot say "pedal up" or "key up" any more
+    if (ui.state.midiInputs.some((n) => !names.includes(n))) releasePedal()
+    ui.set({ midiInputs: names })
+  }
+}
+
+// Stop lets go of the pedal too, so there is always a way out from inside the app
+host.onPanic.push(releasePedal)
+if (typeof document !== 'undefined') {
+  // while the app is out of sight (another app, a locked or sleeping tablet) messages from the keyboard may never arrive
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) releasePedal()
+  })
+  window.addEventListener('pagehide', releasePedal)
 }
 
 /**

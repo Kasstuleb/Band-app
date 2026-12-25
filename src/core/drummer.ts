@@ -74,13 +74,21 @@ const clampVel = (v: number) => Math.max(1, Math.min(127, Math.round(v)))
 
 /**
  * One bar of a style. `take` picks which of the hits that are on the edge of
- * being played come in, so two takes differ a little, as two bars from a
+ * being played come in, so two bars differ a little, as two bars from a
  * drummer do.
+ *
+ * The seed is "Another take": each one moves a couple of the hits nearest the
+ * edge (one that was just left out comes in, one that was just in drops out),
+ * so that every new take is heard, whatever the style and wherever the pad
+ * is. The backbone of the style is never touched.
  */
 export function drummerBar(style: DrummerStyle, s: DrummerSettings, steps: number, take: number): number[][] {
   const lanes: number[][] = Array.from({ length: 12 }, () => new Array<number>(steps).fill(0))
   const base = 52 + 72 * s.loudness
   const rim = !!style.softRim && s.loudness < 0.35
+  // how much each place in the bar matters (0 = always played, 1 = only at full complexity), and whether it is a ghost note
+  const need: (number | undefined)[][] = Array.from({ length: 12 }, () => new Array<number | undefined>(steps).fill(undefined))
+  const ghosts: boolean[][] = Array.from({ length: 12 }, () => new Array<boolean>(steps).fill(false))
   for (const [key, row] of Object.entries(style.g)) {
     const ghost = key === 'g'
     let lane = LANE[ghost ? 's' : key]
@@ -89,21 +97,56 @@ export function drummerBar(style: DrummerStyle, s: DrummerSettings, steps: numbe
     for (let i = 0; i < steps; i++) {
       const ch = row[i % 16]
       if (ch === '.' || ch === undefined) continue
-      const need = (9 - Number(ch)) / 8 // 9 -> 0 (always) ... 1 -> 1 (only at full complexity)
-      // hits near the edge come and go from take to take
-      const edge = need > 0 ? (rnd(s.seed, take, lane, i) - 0.5) * 0.14 : 0
-      if (s.complexity + edge < need) continue
+      const n = (9 - Number(ch)) / 8 // 9 -> 0 (always) ... 1 -> 1 (only at full complexity)
+      const was = need[lane][i]
+      if (was === undefined || n < was) {
+        need[lane][i] = n
+        ghosts[lane][i] = ghost
+      }
+    }
+  }
+  // which hits are played: the backbone always, the rest as complexity allows
+  const on: boolean[][] = need.map((row, lane) =>
+    row.map((n, i) => {
+      if (n === undefined) return false
+      // hits near the edge come and go from bar to bar
+      const edge = n > 0 ? (rnd(1, take, lane, i) - 0.5) * 0.14 : 0
+      return s.complexity + edge >= n
+    }),
+  )
+  // another take: turn round two of the hits nearest the edge
+  const k = Math.round(s.seed) - 1
+  if (k !== 0) {
+    const near: { lane: number; i: number; d: number }[] = []
+    for (let lane = 0; lane < 12; lane++)
+      for (let i = 0; i < steps; i++) {
+        const n = need[lane][i]
+        if (n === undefined || n === 0) continue
+        // a closed hat under an open one is not heard, so moving it would change nothing
+        if (lane === 4 && need[5][i] !== undefined) continue
+        near.push({ lane, i, d: Math.abs(n - s.complexity) })
+      }
+    near.sort((x, y) => x.d - y.d || x.i - y.i || x.lane - y.lane)
+    const pool = near.slice(0, 6)
+    const pairs: [number, number][] = []
+    for (let x = 0; x < pool.length; x++) for (let y = x + 1; y < pool.length; y++) pairs.push([x, y])
+    const pick = pairs.length ? pairs[(((Math.abs(k) - 1) % pairs.length) + pairs.length) % pairs.length] : pool.length && Math.abs(k) % 2 ? [0] : []
+    for (const x of pick) on[pool[x].lane][pool[x].i] = !on[pool[x].lane][pool[x].i]
+  }
+  for (let lane = 0; lane < 12; lane++)
+    for (let i = 0; i < steps; i++) {
+      if (!on[lane][i]) continue
+      const n = need[lane][i] ?? 0
       const beat = i % 4 === 0
       const eighth = i % 4 === 2
       let vel: number
-      if (ghost) vel = 30 + 24 * s.loudness
+      if (ghosts[lane][i]) vel = 30 + 24 * s.loudness
       else if (lane === 4 || lane === 11) vel = base * (beat ? 0.86 : eighth ? 0.66 : 0.5) // hats and shaker lean on the beat
       else if (lane === 5) vel = base * 0.8
-      else vel = base * (need === 0 ? 1 : 0.84)
+      else vel = base * (n === 0 ? 1 : 0.84)
       vel += (rnd(s.seed + 7, take, lane, i) - 0.5) * 12 // no two hits quite alike
-      if (vel > lanes[lane][i]) lanes[lane][i] = clampVel(vel)
+      lanes[lane][i] = clampVel(vel)
     }
-  }
   // an open hat chokes the closed one on the same step
   for (let i = 0; i < steps; i++) if (lanes[5][i]) lanes[4][i] = 0
   return lanes

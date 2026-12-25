@@ -1,4 +1,4 @@
-import { initMidi, midiReport, midiStatus } from '../audio/midi'
+import { flipPedal, initMidi, midiReport, midiStatus, releasePedal } from '../audio/midi'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { host } from '../audio/host'
 import { zonesOf } from '../core/sampler'
@@ -23,6 +23,9 @@ export function MidiLine() {
     return () => window.clearTimeout(t)
   }, [at])
   const st = midiStatus(state, inputs)
+  const pedal = useUI((s) => s.pedal)
+  const suspect = useUI((s) => s.pedalSuspect)
+  const flipped = useUI((s) => s.pedalFlip)
   // inside the iPhone and iPad app there is a system list of Bluetooth MIDI keyboards to connect
   const bluetooth = (window as Window & { __bandMIDI?: { bluetooth?: () => void } }).__bandMIDI?.bluetooth
   const [details, setDetails] = useState(false)
@@ -47,9 +50,25 @@ export function MidiLine() {
           Bluetooth keyboards…
         </button>
       ) : null}
+      {pedal ? (
+        <button type="button" className="btn small pedal-down" title="The sustain pedal is holding notes. Tap to let them go (Stop does it too)." onClick={() => releasePedal()}>
+          Pedal down · let go
+        </button>
+      ) : null}
+      {suspect ? (
+        <button type="button" className="btn small" title="This pedal holds notes when it is up. Tap to turn it round; it is remembered on this device." onClick={() => flipPedal(!flipped)}>
+          Notes ring on? Turn the pedal round
+        </button>
+      ) : null}
       <button type="button" className="btn small" aria-expanded={details} onClick={() => setDetails(!details)}>
         {details ? 'Hide details' : 'Details'}
       </button>
+      {details ? (
+        <label className="example-tick midi-flip">
+          <input type="checkbox" checked={flipped} onChange={(e) => flipPedal(e.target.checked)} />
+          <span>My sustain pedal works the wrong way round</span>
+        </label>
+      ) : null}
       {details ? <code className="midi-report">{midiReport()}</code> : null}
     </p>
   )

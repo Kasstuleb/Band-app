@@ -5,6 +5,7 @@ import { host } from './audio/host'
 import { initKeyboard } from './audio/keyboard'
 import { feedMidi } from './audio/midi'
 import { loadLibrary } from './state/library'
+import { keepAwake } from './state/awake'
 import { claudeRuntime, local } from './state/claude'
 import { initDesktop } from './state/desktop'
 import { flushSave, initAutosave } from './state/projects'
@@ -16,6 +17,7 @@ import { Lock } from './ui/Lock'
 import './ui/app.css'
 
 initKeyboard()
+keepAwake()
 if (local.get('band.example') === '0') ui.set({ example: false })
 initAutosave()
 void loadLibrary()

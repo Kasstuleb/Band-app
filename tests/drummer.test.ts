@@ -72,6 +72,28 @@ describe('the drummer', () => {
     expect(at(c.patterns[0], 0)[0]).toBe(0)
   })
 
+  it('"Another take" always changes the groove you hear: in every style, at every setting of the pad', () => {
+    const on = (lanes: number[][]) => JSON.stringify(lanes.map((l) => l.map((v) => (v > 0 ? 1 : 0))))
+    for (const st of DRUMMER_STYLES) {
+      for (const complexity of [0, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 0.9, 1]) {
+        for (let seed = 1; seed <= 24; seed++) {
+          const a = drummerPart(S({ style: st.id, complexity, seed }))
+          const b = drummerPart(S({ style: st.id, complexity, seed: seed + 1 }))
+          expect(on(b.patterns[0]), `${st.id} at ${complexity}, take ${seed} to ${seed + 1}`).not.toBe(on(a.patterns[0]))
+          // and it stays the same beat: the backbone is untouched and only a few hits move
+          const main = drummerBar(st, S({ style: st.id, complexity: 0, seed: 1 }), 16, 1)
+          let moved = 0
+          for (let l = 0; l < 12; l++)
+            for (let i = 0; i < 16; i++) {
+              if (!!a.patterns[0][l][i] !== !!b.patterns[0][l][i]) moved++
+              if (main[l][i] && l !== 4) expect(b.patterns[0][l][i] > 0, `${st.id} backbone lane ${l} step ${i}`).toBe(true)
+            }
+          expect(moved, `${st.id} at ${complexity}`).toBeLessThanOrEqual(6)
+        }
+      }
+    }
+  })
+
   it('a fill clears the end of the bar for the snare and toms, and the bar after it lands on a crash', () => {
     const part = drummerPart(S({ style: 'rock', complexity: 0.6, fills: 0.5 }))
     const [main, , fill, land] = part.patterns

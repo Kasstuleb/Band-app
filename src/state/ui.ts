@@ -32,6 +32,12 @@ export interface UIState {
   midi: 'idle' | 'asking' | 'on' | 'blocked' | 'failed' | 'none'
   /** when the last MIDI message came in (0 = never) */
   midiAt: number
+  /** the sustain pedal of a MIDI keyboard is down */
+  pedal: boolean
+  /** the pedal looks wired the other way round: it has been "down" since the first thing it said */
+  pedalSuspect: boolean
+  /** the pedal is treated as wired the other way round */
+  pedalFlip: boolean
   /** play a short example when a sound is picked (never on a track that already has music) */
   example: boolean
   inputOn: boolean
@@ -80,6 +86,9 @@ class UI {
     fxAt: null,
     fxOpen: null,
     midiAt: 0,
+    pedal: false,
+    pedalSuspect: false,
+    pedalFlip: false,
     example: true,
     inputOn: false,
     autoLane: {},

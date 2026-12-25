@@ -3593,3 +3593,13 @@ input[type='range'].range {
     padding: 0 6px;
   }
 }
+
+/* ------------------------------------------------------------ the sustain pedal */
+.btn.pedal-down {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.midi-flip {
+  flex: 1 1 100%;
+}
