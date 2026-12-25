@@ -624,6 +624,17 @@ class Host {
       }, { undo: false })
       p = store.project
     }
+    if (!jam) {
+      // with two players, or a keyboard pinned to its own track, everyone who is playing gets recorded
+      const also = [ui.state.duo ? this.playTarget() : null, ui.state.duo ? this.duoTarget() : null, store.track(ui.state.midiTrack)?.kind === 'inst' ? ui.state.midiTrack : null]
+      const need = also.filter((id): id is ID => !!id && !store.track(id)?.arm)
+      if (need.length) {
+        store.update((d) => {
+          for (const t of d.tracks) if (need.includes(t.id)) t.arm = true
+        }, { undo: false })
+        p = store.project
+      }
+    }
     if (!jam && p.tracks.some((t) => t.kind === 'audio' && t.arm)) {
       const ok = await this.enableInput()
       if (!ok) return
@@ -649,6 +660,23 @@ class Host {
     const sel = store.track(ui.state.selTrack)
     if (sel && sel.kind === 'inst') return sel.id
     return store.project.tracks.find((t) => t.kind === 'inst')?.id ?? null
+  }
+
+  /** The track a MIDI keyboard plays: the one it was pinned to, or else whatever the computer keyboard would play. */
+  midiTarget(): ID | null {
+    const pin = store.track(ui.state.midiTrack)
+    if (pin && pin.kind === 'inst') return pin.id
+    return this.playTarget()
+  }
+
+  /** The second player's track in two-player mode: the one chosen, or else the next instrument after the first player's. */
+  duoTarget(): ID | null {
+    const first = this.playTarget()
+    const pick = store.track(ui.state.duoTrack)
+    if (pick && pick.kind === 'inst' && pick.id !== first) return pick.id
+    const insts = store.project.tracks.filter((t) => t.kind === 'inst')
+    const i = insts.findIndex((t) => t.id === first)
+    return insts.length > 1 ? insts[(i + 1) % insts.length].id : null
   }
 
   noteOn(trackId: ID | null, note: number, vel: number) {

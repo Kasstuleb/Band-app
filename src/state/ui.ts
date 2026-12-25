@@ -55,6 +55,14 @@ export interface UIState {
   autoLane: Record<string, string>
   /** which pads / keys octave the on-screen keyboard shows */
   octave: number
+  /** two players on this device: the Keys tab shows two keyboards or pad sets, each on its own track */
+  duo: boolean
+  /** the second player's track */
+  duoTrack: string | null
+  /** the second player's octave */
+  octave2: number
+  /** a MIDI keyboard pinned to one track, whatever is selected (null = it plays the selected track) */
+  midiTrack: string | null
   /** a question for the user: text entry (value is a string) or yes/no (value is null) */
   prompt: { title: string; value: string | null; ok: string } | null
   /** height of the bottom panel in pixels (0 = collapsed) */
@@ -100,6 +108,10 @@ class UI {
     preview: null,
     audition: null,
     octave: 3,
+    duo: false,
+    duoTrack: null,
+    octave2: 3,
+    midiTrack: null,
     prompt: null,
     panelH: 340,
     install: 'none',

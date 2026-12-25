@@ -35,7 +35,7 @@ export function flipPedal(flipped: boolean) {
 }
 
 /** The track a keyboard plays: the selected instrument, or failing that the first instrument in the song. */
-const target = () => host.playTarget()
+const target = () => host.midiTarget()
 
 /** Apply a normalized 0..1 value to a learn target "trackId|pluginId|paramId". */
 export function applyTarget(tgt: string, norm: number, key: string) {

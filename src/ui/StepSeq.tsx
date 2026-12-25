@@ -289,10 +289,15 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
           Clear
         </button>
         <IconBtn icon="more" label="More for this pattern: copy, paste, delete" onClick={(e) => openMenu(e, patternMenu(), `Pattern ${LETTERS[idx]}`)} />
-        <label className="example-tick tap-tick" title="On: a step plays its hit the moment you tap it. Off: you hear it only when the playhead gets there.">
-          <input type="checkbox" checked={tapSound} onChange={(e) => setTapSound(e.target.checked)} />
-          <span>Hear taps</span>
-        </label>
+        <button
+          type="button"
+          className={`btn small toggle ${tapSound ? 'on' : ''}`}
+          aria-pressed={tapSound}
+          title="On: a step plays its hit the moment you tap it. Off: you hear it only when the playhead gets there."
+          onClick={() => setTapSound(!tapSound)}
+        >
+          Hear taps
+        </button>
         <span className="toolbar-sep" />
         {clip ? (
           <div className="chain" aria-label="Pattern order for the selected region">

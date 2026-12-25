@@ -4,6 +4,7 @@ import { host } from '../audio/host'
 import { zonesOf } from '../core/sampler'
 import { DRUM_NOTES, DRUM_VOICES, noteName } from '../core/time'
 import type { Track } from '../core/types'
+import { useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
 import { IconBtn } from './controls'
 
@@ -74,31 +75,126 @@ export function MidiLine() {
   )
 }
 
-/** On-screen keyboard for instruments, pads for the drum machine. Multi-touch. */
-export function Keys({ track }: { track: Track | undefined }) {
-  const octave = useUI((s) => s.octave)
-  if (!track || track.kind !== 'inst') return <div className="empty">Select an instrument track to play it here.</div>
+/** What one player plays on: pads for a drum machine or a one-sound-per-key sampler, a keyboard for the rest. */
+function surface(track: Track) {
   const kit = track.inst?.type === 'sampler' ? zonesOf(track.inst.data) : []
   // a sampler whose sounds each sit on one key is played from pads, like the drum machine
   const kitPads = kit.length > 1 && kit.every((z) => z.lo === z.hi) ? kit.slice(0, 32).map((z) => ({ note: z.lo, label: /^Slice /.test(z.name) ? z.name.replace('Slice ', '') : z.name })) : null
   const drums = track.inst?.type === 'drums' || !!kitPads
   const pads = kitPads ?? DRUM_VOICES.map((label, i) => ({ note: DRUM_NOTES[i], label }))
+  return { drums, pads }
+}
+
+function OctaveButtons({ octave, set }: { octave: number; set: (o: number) => void }) {
   return (
-    <div className="keys-panel" style={{ '--c': track.color } as CSSProperties}>
-      <MidiLine />
+    <>
+      <IconBtn icon="minus" label="Octave down" onClick={() => set(Math.max(0, octave - 1))} />
+      <span className="readout">C{octave}</span>
+      <IconBtn icon="plus" label="Octave up" onClick={() => set(Math.min(7, octave + 1))} />
+    </>
+  )
+}
+
+/** One of the two players: a choice of track, and its keys or pads. */
+function Player({ who, track, others, octave, setOctave, onPick }: { who: string; track: Track; others: Track[]; octave: number; setOctave: (o: number) => void; onPick: (id: string) => void }) {
+  const { drums, pads } = surface(track)
+  return (
+    <section className="keys-player" style={{ '--c': track.color } as CSSProperties} aria-label={who}>
       <div className="toolbar">
-        <strong className="plugin-name">{track.name}</strong>
-        <span className="hint">{drums ? 'Tap the pads. Higher on a pad is softer.' : 'Slide between keys to glide. Lower on a key is louder.'}</span>
+        <span className="player-tag">{who}</span>
+        <select aria-label={`${who} plays`} value={track.id} onChange={(e) => onPick(e.target.value)}>
+          {others.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
         <span className="grow" />
-        {drums ? null : (
-          <>
-            <IconBtn icon="minus" label="Octave down" onClick={() => ui.set({ octave: Math.max(0, octave - 1) })} />
-            <span className="readout">C{octave}</span>
-            <IconBtn icon="plus" label="Octave up" onClick={() => ui.set({ octave: Math.min(7, octave + 1) })} />
-          </>
-        )}
+        {drums ? null : <OctaveButtons octave={octave} set={setOctave} />}
       </div>
       {drums ? <Pads trackId={track.id} pads={pads} /> : <Piano trackId={track.id} octave={octave} />}
+    </section>
+  )
+}
+
+/** Which track a MIDI keyboard plays: the selected one, or one it stays on whatever is selected. */
+function MidiPin() {
+  const tracks = useProject((p) => p.tracks)
+  const pin = useUI((s) => s.midiTrack)
+  const inputs = useUI((s) => s.midiInputs)
+  const insts = tracks.filter((t) => t.kind === 'inst')
+  if (!inputs.length && !pin) return null
+  return (
+    <label className="field midi-pin" title="Keep the MIDI keyboard on one track while the screen plays another">
+      <span>MIDI keyboard plays</span>
+      <select value={pin && insts.some((t) => t.id === pin) ? pin : ''} onChange={(e) => ui.set({ midiTrack: e.target.value || null })}>
+        <option value="">The selected track</option>
+        {insts.map((t) => (
+          <option key={t.id} value={t.id}>
+            Always {t.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+/** On-screen keyboard for instruments, pads for the drum machine. Multi-touch. With two players, one of each side by side. */
+export function Keys({ track }: { track: Track | undefined }) {
+  const octave = useUI((s) => s.octave)
+  const octave2 = useUI((s) => s.octave2)
+  const duo = useUI((s) => s.duo)
+  useUI((s) => s.duoTrack)
+  const tracks = useProject((p) => p.tracks)
+  const insts = tracks.filter((t) => t.kind === 'inst')
+  // the first player is on the selected track, or the first instrument when something else is selected
+  const first = track && track.kind === 'inst' ? track : duo ? insts[0] : undefined
+  if (!first) return <div className="empty">Select an instrument track to play it here.</div>
+  const second = duo ? insts.find((t) => t.id === host.duoTarget()) : undefined
+  const duoBtn = (
+    <button
+      type="button"
+      className={`btn small toggle ${duo ? 'on' : ''}`}
+      aria-pressed={duo}
+      title="Two keyboards or pad sets side by side, each on its own track. Record takes down both."
+      onClick={() => {
+        if (!duo && insts.length < 2) return ui.toast('Add a second instrument track, and each of you gets one to play')
+        ui.set({ duo: !duo })
+      }}
+    >
+      Two players
+    </button>
+  )
+  if (duo && second) {
+    return (
+      <div className="keys-panel">
+        <MidiLine />
+        <div className="toolbar duo-bar">
+          {duoBtn}
+          <span className="hint">Each side plays its own track. Press Record and both are taken down.</span>
+          <span className="grow" />
+          <MidiPin />
+        </div>
+        <div className="keys-duo">
+          <Player who="Player 1" track={first} others={insts.filter((t) => t.id !== second.id)} octave={octave} setOctave={(o) => ui.set({ octave: o })} onPick={(id) => ui.set({ selTrack: id, selClip: null })} />
+          <Player who="Player 2" track={second} others={insts.filter((t) => t.id !== first.id)} octave={octave2} setOctave={(o) => ui.set({ octave2: o })} onPick={(id) => ui.set({ duoTrack: id })} />
+        </div>
+      </div>
+    )
+  }
+  const { drums, pads } = surface(first)
+  return (
+    <div className="keys-panel" style={{ '--c': first.color } as CSSProperties}>
+      <MidiLine />
+      <div className="toolbar">
+        <strong className="plugin-name">{first.name}</strong>
+        <span className="hint">{drums ? 'Tap the pads. Higher on a pad is softer.' : 'Slide between keys to glide. Lower on a key is louder.'}</span>
+        <span className="grow" />
+        <MidiPin />
+        {duoBtn}
+        {drums ? null : <OctaveButtons octave={octave} set={(o) => ui.set({ octave: o })} />}
+      </div>
+      {drums ? <Pads trackId={first.id} pads={pads} /> : <Piano trackId={first.id} octave={octave} />}
     </div>
   )
 }
@@ -123,7 +219,7 @@ function Piano({ trackId, octave }: { trackId: string; octave: number }) {
   }, [])
   useEffect(
     () => () => {
-      for (const a of active.current.values()) host.noteOff(trackId, a.note)
+      for (const a of active.current.values()) host.noteOffOn(trackId, a.note)
       active.current.clear()
     },
     [trackId, octave],
@@ -136,7 +232,7 @@ function Piano({ trackId, octave }: { trackId: string; octave: number }) {
     const cur = active.current.get(id)
     if (cur && cur.el === el) return
     if (cur) {
-      host.noteOff(trackId, cur.note)
+      host.noteOffOn(trackId, cur.note)
       cur.el.classList.remove('down')
       active.current.delete(id)
     }
@@ -194,7 +290,7 @@ function Pads({ trackId, pads }: { trackId: string; pads: { note: number; label:
             e.currentTarget.classList.add('down')
           }}
           onPointerUp={(e) => {
-            host.noteOff(trackId, p.note)
+            host.noteOffOn(trackId, p.note)
             e.currentTarget.classList.remove('down')
           }}
           onPointerLeave={(e) => e.currentTarget.classList.remove('down')}
