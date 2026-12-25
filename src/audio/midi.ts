@@ -55,9 +55,22 @@ function apply(trackId: string, pluginId: string, paramId: string, norm: number,
   )
 }
 
+/** Events already handled: a keyboard may be listened to in two ways at once, and must still play each note once. */
+const handled = new WeakSet<object>()
+/** What has come in, for the readout in Settings: how many messages, and the last one. */
+export const midiSeen = { count: 0, last: '' }
+
 function onMessage(e: MIDIMessageEvent) {
-  const d = e.data
+  if (e && typeof e === 'object') {
+    if (handled.has(e)) return
+    handled.add(e)
+  }
+  // add-on implementations differ in where they put the bytes
+  const loose = e as unknown as { data?: ArrayLike<number>; detail?: { data?: ArrayLike<number> }; receivedData?: ArrayLike<number> }
+  const d = loose.data ?? loose.detail?.data ?? loose.receivedData
   if (!d || d.length < 2) return
+  midiSeen.count++
+  midiSeen.last = Array.from(d as ArrayLike<number>).slice(0, 3).map((b) => (b & 0xff).toString(16).padStart(2, '0')).join(' ')
   // let the interface show that something is arriving (a few times a second at most)
   const now = Date.now()
   if (now - seenAt > 300) {
@@ -119,6 +132,7 @@ export function targetName(tgt: string): string {
 type Access = MIDIAccess & { addEventListener?: MIDIAccess['addEventListener'] }
 let access: Access | null = null
 let asking = false
+let poll = 0
 
 /** Listen on every input there is now. Called again whenever a keyboard is plugged in or taken out. */
 function hook() {
@@ -126,6 +140,16 @@ function hook() {
   const names: string[] = []
   const take = (inp: MIDIInput) => {
     inp.onmidimessage = onMessage
+    // some implementations only send events to listeners, others only call the property: do both (a note is still played once)
+    const el = inp as MIDIInput & { __band?: boolean }
+    if (!el.__band && typeof inp.addEventListener === 'function') {
+      try {
+        inp.addEventListener('midimessage', onMessage as EventListener)
+        el.__band = true
+      } catch {
+        /* the property alone will have to do */
+      }
+    }
     // some add-on implementations only deliver once the port has been opened
     void (inp as MIDIInput & { open?: () => Promise<unknown> }).open?.()?.catch?.(() => {})
     names.push(inp.name || 'MIDI keyboard')
@@ -139,7 +163,7 @@ function hook() {
   } catch {
     /* an input that will not open is left out */
   }
-  ui.set({ midiInputs: names })
+  if (names.join('|') !== ui.state.midiInputs.join('|')) ui.set({ midiInputs: names })
 }
 
 /**
@@ -160,6 +184,13 @@ export async function initMidi(): Promise<void> {
     access = (await navigator.requestMIDIAccess()) as Access
     hook()
     access.onstatechange = hook
+    try {
+      access.addEventListener?.('statechange', hook)
+    } catch {
+      /* the property alone will have to do */
+    }
+    // not every implementation says when a keyboard appears: look again every couple of seconds
+    if (!poll) poll = window.setInterval(hook, 2000)
     ui.set({ midi: 'on' })
   } catch (e) {
     const name = (e as { name?: string } | null)?.name
@@ -205,4 +236,26 @@ export function midiStatus(state: string, inputs: string[]): { text: string; act
   if (state !== 'on') return { text: 'A MIDI keyboard can play the selected instrument.', action: 'Connect a MIDI keyboard' }
   if (!inputs.length) return { text: 'No MIDI keyboard found. Plug it in and switch it on; a Bluetooth one has to be connected in the system’s own MIDI settings first.', action: 'Look again' }
   return { text: `MIDI keyboard: ${inputs.join(', ')}. It plays the selected instrument.`, action: '' }
+}
+
+/** Everything known about MIDI in this browser, in one line a person can read out or copy. */
+export function midiReport(): string {
+  const has = 'requestMIDIAccess' in navigator
+  const raw = access ? (access.inputs as unknown) : null
+  let n = -1
+  try {
+    const m = (typeof raw === 'function' ? (raw as () => unknown)() : raw) as { size?: number; length?: number } | null
+    n = m ? (m.size ?? m.length ?? -1) : -1
+  } catch {
+    n = -1
+  }
+  return [
+    `Web MIDI in this browser: ${has ? 'yes' : 'no'}`,
+    `allowed for this page: ${midiSupported() ? 'yes' : 'no'}`,
+    `state: ${ui.state.midi}`,
+    `keyboards: ${ui.state.midiInputs.length ? ui.state.midiInputs.join(', ') : n >= 0 ? `none listed (${n})` : 'none'}`,
+    `messages received: ${midiSeen.count}${midiSeen.last ? `, last ${midiSeen.last}` : ''}`,
+    `plays: ${store.track(host.playTarget())?.name ?? 'no instrument track'}`,
+    `sound: ${host.ctx?.state ?? 'not started'}`,
+  ].join(' · ')
 }

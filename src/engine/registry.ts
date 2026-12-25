@@ -2,6 +2,7 @@ import { tapedelay } from './effects/delay'
 import { amp, bitcrusher, fuzz, overdrive } from './effects/drive'
 import { compressor, deesser, eq, gate, limiter } from './effects/dynamics'
 import { chorus, doubler, flanger, phaser, tremolo } from './effects/modulation'
+import { delay, distortion, octaver } from './effects/guitar'
 import { filter, hall, pump, punch, stereo, tape } from './effects/more'
 import { plate, spring } from './effects/reverb'
 import { drums } from './instruments/drums'
@@ -39,11 +40,14 @@ export const PLUGINS: PluginDef[] = [
   tremolo,
   doubler,
   tapedelay,
+  delay,
   plate,
   spring,
   hall,
   overdrive,
+  distortion,
   fuzz,
+  octaver,
   bitcrusher,
   tape,
   amp,

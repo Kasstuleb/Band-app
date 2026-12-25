@@ -233,10 +233,10 @@ export const bitcrusher: PluginDef = {
 // ---------------------------------------------------------------- amp and cabinet
 
 // new amps and cabinets go on the end: songs store the place in the list
-const MODELS = ['Clean sparkle', 'Crunch', 'Lead stack', 'Bass tube', 'Small tweed combo', 'Chiming top boost', 'Modern high gain', 'Clean bass, solid state']
-const CABS = ['1x12 open', '2x12', '4x12 closed', 'Bass 1x15', 'Direct (no cabinet)', '1x8 practice amp', '4x10 bass', '2x12 bright']
+const MODELS = ['Clean sparkle', 'Crunch', 'Lead stack', 'Bass tube', 'Small tweed combo', 'Chiming top boost', 'Modern high gain', 'Clean bass, solid state', 'Jazz combo', 'Seventies stack', 'Bass, driven tube stack', 'Bass, modern and bright']
+const CABS = ['1x12 open', '2x12', '4x12 closed', 'Bass 1x15', 'Direct (no cabinet)', '1x8 practice amp', '4x10 bass', '2x12 bright', '1x15 jazz', '8x10 bass']
 /** Which filter curve each cabinet uses; -1 is no cabinet. */
-const CAB_OF = [0, 1, 2, 3, -1, 4, 5, 6]
+const CAB_OF = [0, 1, 2, 3, -1, 4, 5, 6, 7, 8]
 const ampParams: ParamDef[] = [
   E('model', 'Amp', MODELS, 1, { group: 'Amp', macro: 'Amp' }),
   P('gain', 'Gain', 0, 1, 0.5, { ...PCT, group: 'Amp', macro: 'Gain' }),
@@ -260,6 +260,10 @@ const CAB_CURVES: [Parameters<Biquad['set']>[0], number, number, number][][] = [
   [['hp', 45, 0.8, 0], ['peak', 100, 1.2, 3], ['peak', 350, 0.9, -3], ['peak', 2600, 1.1, 5], ['lp', 5000, 0.8, 0], ['lp', 6000, 0.7, 0]],
   // two twelves with a bright cone
   [['hp', 80, 0.7, 0], ['peak', 115, 1.5, 3], ['peak', 600, 1, -2], ['peak', 3800, 1.2, 6], ['lp', 6200, 0.9, 0], ['lp', 7500, 0.7, 0]],
+  // one fifteen in a closed box: round and dark, for jazz
+  [['hp', 65, 0.7, 0], ['peak', 140, 1.2, 4], ['peak', 800, 0.8, -2], ['peak', 2000, 1.2, 2], ['lp', 3600, 0.8, 0], ['lp', 4800, 0.7, 0]],
+  // eight tens for bass: huge and tight
+  [['hp', 38, 0.9, 0], ['peak', 70, 1.4, 5], ['peak', 250, 0.9, -3], ['peak', 2200, 1, 4], ['lp', 4200, 0.8, 0], ['lp', 5200, 0.7, 0]],
 ]
 
 /**
@@ -295,7 +299,7 @@ class Amp extends Base implements PluginDSP {
     this.dirty = false
     const model = Math.round(p.model)
     const g = p.gain
-    this.hp.set('hp', [70, 100, 130, 35, 90, 85, 150, 30][model] ?? 80, 0.707, 0, sr)
+    this.hp.set('hp', [70, 100, 130, 35, 90, 85, 150, 30, 60, 110, 40, 32][model] ?? 80, 0.707, 0, sr)
     // what each amp does to the guitar before it is overdriven: this is most of its character
     if (model === 0) this.voice.set('hs', 3000, 0.7, 3, sr)
     else if (model === 1) this.voice.set('peak', 800, 0.7, 5, sr)
@@ -304,21 +308,25 @@ class Amp extends Base implements PluginDSP {
     else if (model === 4) this.voice.set('peak', 500, 0.6, 6, sr) // tweed: thick low mids, breaks up early
     else if (model === 5) this.voice.set('hs', 2200, 0.7, 7, sr) // top boost: bright and glassy
     else if (model === 6) this.voice.set('peak', 1100, 0.9, 10, sr) // modern: a tight, hard upper middle
-    else this.voice.set('peak', 250, 0.7, -2, sr) // solid-state bass: flat and clean
-    const bassAmp = model === 3 || model === 7
-    c[0] = [1 + g * 6, 2 + g * g * 40, 4 + g * g * 150, 1 + g * g * 14, 1.5 + g * g * 26, 1.5 + g * g * 22, 6 + g * g * 260, 1 + g * 3][model] ?? 1
-    c[1] = [0.05, 0.12, 0.1, 0.08, 0.2, 0.06, 0.05, 0][model] ?? 0
-    c[2] = [1, 1.5 + g * 3, 3 + g * 8, 1, 1, 1.2 + g * 1.5, 4 + g * 14, 1][model] ?? 1
-    c[3] = [0, -0.1, -0.2, 0, 0, -0.05, -0.15, 0][model] ?? 0
-    this.two = model === 1 || model === 2 || model === 5 || model === 6
-    const comp = [1.6 / (1 + g * 1.5), 0.9 / (1 + g), 0.7 / (1 + g * 0.6), 1.5 / (1 + g * 1.5), 1.2 / (1 + g * 1.4), 1.0 / (1 + g), 0.6 / (1 + g * 0.5), 1.7 / (1 + g)][model] ?? 1
+    else if (model === 7) this.voice.set('peak', 250, 0.7, -2, sr) // solid-state bass: flat and clean
+    else if (model === 8) this.voice.set('hs', 2500, 0.7, -4, sr) // jazz combo: the top taken off, nothing added
+    else if (model === 9) this.voice.set('peak', 1500, 0.6, 6, sr) // seventies stack: an open, shouting upper middle
+    else if (model === 10) this.voice.set('peak', 700, 0.8, 6, sr) // driven bass stack: grind in the middle
+    else this.voice.set('hs', 2800, 0.7, 5, sr) // modern bass: bright and clear
+    const bassAmp = model === 3 || model === 7 || model === 10 || model === 11
+    c[0] = [1 + g * 6, 2 + g * g * 40, 4 + g * g * 150, 1 + g * g * 14, 1.5 + g * g * 26, 1.5 + g * g * 22, 6 + g * g * 260, 1 + g * 3, 1 + g * 3, 2 + g * g * 70, 2 + g * g * 45, 1 + g * 4][model] ?? 1
+    c[1] = [0.05, 0.12, 0.1, 0.08, 0.2, 0.06, 0.05, 0, 0.03, 0.15, 0.12, 0][model] ?? 0
+    c[2] = [1, 1.5 + g * 3, 3 + g * 8, 1, 1, 1.2 + g * 1.5, 4 + g * 14, 1, 1, 1.5 + g * 4, 1.2 + g * 2, 1][model] ?? 1
+    c[3] = [0, -0.1, -0.2, 0, 0, -0.05, -0.15, 0, 0, -0.12, -0.08, 0][model] ?? 0
+    this.two = model === 1 || model === 2 || model === 5 || model === 6 || model === 9 || model === 10
+    const comp = [1.6 / (1 + g * 1.5), 0.9 / (1 + g), 0.7 / (1 + g * 0.6), 1.5 / (1 + g * 1.5), 1.2 / (1 + g * 1.4), 1.0 / (1 + g), 0.6 / (1 + g * 0.5), 1.7 / (1 + g), 1.9 / (1 + g), 0.75 / (1 + g * 0.7), 0.9 / (1 + g), 1.7 / (1 + g)][model] ?? 1
     c[4] = p.master * p.master * 1.6 * comp
     this.tone[0].set('ls', bassAmp ? 90 : model === 6 ? 110 : 130, 0.7, (p.bass - 0.5) * 24, sr)
     // the modern amp's middle control sits lower and cuts deeper: the scooped sound
     this.tone[1].set('peak', bassAmp ? 500 : model === 6 ? 550 : 650, model === 6 ? 1 : 0.7, (p.mid - 0.5) * (model === 6 ? 28 : 20), sr)
     this.tone[2].set('hs', 3200, 0.7, (p.treble - 0.5) * 24, sr)
     this.tone[3].set('peak', 4200, 0.9, p.presence * 8, sr)
-    this.top.setFreq(model === 2 || model === 6 ? 6500 : model === 4 ? 7000 : 9000, sr)
+    this.top.setFreq(model === 2 || model === 6 ? 6500 : model === 4 ? 7000 : model === 8 ? 5000 : 9000, sr)
     const cab = CAB_OF[Math.round(p.cab)] ?? -1
     this.cabOn = cab >= 0
     if (this.cabOn) CAB_CURVES[cab].forEach((b, i) => this.cab[i].set(b[0], b[1], b[2], b[3], sr))
@@ -364,7 +372,7 @@ export const amp: PluginDef = {
   name: 'Guitar and Bass Amp',
   kind: 'fx',
   cat: 'Drive',
-  desc: 'Eight amps, from clean to modern high gain and two for bass, with a tone stack and seven speaker cabinets.',
+  desc: 'Twelve amps, from jazz clean to modern high gain and four for bass, with a tone stack and nine speaker cabinets.',
   params: ampParams,
   presets: [
     pr('Clean chime', { model: 0, gain: 0.35, mid: 0.45, treble: 0.6, presence: 0.5, cab: 0 }),
@@ -389,6 +397,14 @@ export const amp: PluginDef = {
     pr('Bass, bright slap', { model: 7, gain: 0.5, bass: 0.6, mid: 0.35, treble: 0.75, presence: 0.6, cab: 6 }),
     pr('Bass, old and woolly', { model: 3, gain: 0.5, bass: 0.7, mid: 0.45, treble: 0.3, cab: 3 }),
     pr('Practice amp in a bedroom', { model: 1, gain: 0.6, cab: 5 }),
+    pr('Jazz, warm and round', { model: 8, gain: 0.35, bass: 0.55, mid: 0.55, treble: 0.35, presence: 0.15, cab: 8 }),
+    pr('Jazz, a touch of bite', { model: 8, gain: 0.8, bass: 0.5, mid: 0.6, treble: 0.5, cab: 8 }),
+    pr('Seventies rock rhythm', { model: 9, gain: 0.5, bass: 0.5, mid: 0.65, treble: 0.6, cab: 2 }),
+    pr('Seventies stack, everything up', { model: 9, gain: 0.9, bass: 0.55, mid: 0.7, treble: 0.6, presence: 0.5, cab: 2, master: 0.5 }),
+    pr('Bass, rock grind', { model: 10, gain: 0.55, bass: 0.6, mid: 0.6, treble: 0.5, cab: 9 }),
+    pr('Bass, fuzzy and huge', { model: 10, gain: 0.9, bass: 0.65, mid: 0.5, treble: 0.45, cab: 9, master: 0.5 }),
+    pr('Bass, modern and clear', { model: 11, gain: 0.4, bass: 0.6, mid: 0.4, treble: 0.65, presence: 0.5, cab: 6 }),
+    pr('Bass, straight to the desk', { model: 7, gain: 0.3, cab: 4 }),
   ],
   create: (sr) => new Amp(sr),
 }

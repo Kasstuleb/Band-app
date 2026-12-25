@@ -239,15 +239,15 @@ describe('the new effects', () => {
   })
 })
 
-describe('the amp, with eight amps and seven cabinets', () => {
+describe('the amp, with twelve amps and nine cabinets', () => {
   const def = getPlugin('amp')!
   const models = def.params.find((p) => p.id === 'model')!.opts!
   const cabs = def.params.find((p) => p.id === 'cab')!.opts!
   it('keeps the old amps and cabinets where songs saved them', () => {
     expect(models.slice(0, 4)).toEqual(['Clean sparkle', 'Crunch', 'Lead stack', 'Bass tube'])
     expect(cabs.slice(0, 5)).toEqual(['1x12 open', '2x12', '4x12 closed', 'Bass 1x15', 'Direct (no cabinet)'])
-    expect(models.length).toBe(8)
-    expect(cabs.length).toBe(8)
+    expect(models.length).toBe(12)
+    expect(cabs.length).toBe(10)
     expect(def.presets.length).toBeGreaterThanOrEqual(20)
   })
   it('every amp sounds, and no two sound alike', () => {
@@ -282,9 +282,90 @@ describe('the amp, with eight amps and seven cabinets', () => {
       const { L } = run(def, { model: 0, gain: 0.3, cab }, 0.6, sine(9000, 0.2))
       return rms(L, sec(0.3))
     }
-    for (const cab of [0, 1, 2, 3, 5, 6, 7]) expect(top(4), cabs[cab]).toBeGreaterThan(top(cab) * 3)
+    for (const cab of [0, 1, 2, 3, 5, 6, 7, 8, 9]) expect(top(4), cabs[cab]).toBeGreaterThan(top(cab) * 3)
     // the small practice speaker has no bottom end; the four-by-ten for bass has
     const low = (cab: number) => rms(run(def, { model: 7, gain: 0.3, cab }, 0.6, sine(70, 0.2)).L, sec(0.3))
     expect(low(6)).toBeGreaterThan(low(5) * 3)
+  })
+})
+
+
+describe('pedals for guitar and bass', () => {
+  it('distortion: clips much harder than it is driven, keeps a bass\'s lows clean, and Level sets the loudness', () => {
+    const def = the('distortion')
+    const odd = (params: Record<string, number>, hz = 220) => {
+      const { L } = run(def, params, 0.7, sine(hz, 0.2))
+      return tone(L, hz * 3, sec(0.3), sec(0.7)) / tone(L, hz, sec(0.3), sec(0.7))
+    }
+    expect(odd({ drive: 0.8 })).toBeGreaterThan(0.2)
+    expect(odd({ drive: 0.8 })).toBeGreaterThan(odd({ drive: 0.05 }) * 1.5)
+    // the bass kind: a low note comes through almost clean while a high one is distorted
+    const low = run(def, { voice: 3, drive: 0.7 }, 0.7, sine(60, 0.3))
+    expect(tone(low.L, 60, sec(0.3), sec(0.7))).toBeGreaterThan(0.25)
+    expect(tone(low.L, 180, sec(0.3), sec(0.7)) / tone(low.L, 60, sec(0.3), sec(0.7))).toBeLessThan(0.12)
+    expect(odd({ voice: 3, drive: 0.7 }, 800)).toBeGreaterThan(0.15)
+    const quiet = run(def, { level: 0.2 }, 0.5, sine(220, 0.2))
+    const loud = run(def, { level: 0.8 }, 0.5, sine(220, 0.2))
+    expect(rms(loud.L, sec(0.3))).toBeGreaterThan(rms(quiet.L, sec(0.3)) * 8)
+    // the kinds are different sounds
+    const mid = (v: number) => {
+      const { L } = run(def, { voice: v, drive: 0.7 }, 0.7, (i) => sine(110, 0.15)(i) + sine(165, 0.1)(i))
+      return tone(L, 660, sec(0.3), sec(0.7)) / rms(L, sec(0.3))
+    }
+    expect(Math.abs(mid(0) - mid(1))).toBeGreaterThan(0.02)
+  })
+
+  it('octaver: a played note comes back an octave lower, two lower, and an octave higher', () => {
+    const def = the('octaver')
+    const at = (params: Record<string, number>, hz: number) => tone(run(def, { sub: 0, sub2: 0, up: 0, dry: 0, ...params }, 1, sine(220, 0.3)).L, hz, sec(0.4), sec(1))
+    expect(at({ sub: 1 }, 110)).toBeGreaterThan(0.1)
+    expect(at({ sub: 1 }, 110)).toBeGreaterThan(at({ sub: 1 }, 220) * 2)
+    expect(at({ sub2: 1 }, 55)).toBeGreaterThan(0.05)
+    expect(at({ up: 1 }, 440)).toBeGreaterThan(0.05)
+    expect(at({ up: 1 }, 440)).toBeGreaterThan(at({ up: 1 }, 220) * 2)
+    // with everything down but "your sound", the note passes as it is
+    const plain = run(def, { sub: 0, sub2: 0, up: 0, dry: 1 }, 0.5, sine(220, 0.3))
+    for (let i = sec(0.2); i < sec(0.5); i += 67) expect(plain.L[i]).toBeCloseTo(sine(220, 0.3)(i), 4)
+    // a bass note too: low E an octave down is about 20 Hz of fundamental, so check the A string
+    expect(tone(run(def, { sub: 1, dry: 0 }, 1.2, sine(55, 0.3)).L, 27.5, sec(0.5), sec(1.2))).toBeGreaterThan(0.05)
+  })
+
+  it('delay: repeats arrive on time, follow the tempo, bounce from side to side, and duck while you play', () => {
+    const def = the('delay')
+    const click = (i: number) => (i < 32 ? 1 : 0)
+    const first = (b: Float32Array, from = sec(0.02)) => {
+      let best = 0
+      let at = 0
+      for (let i = from; i < b.length; i++) if (Math.abs(b[i]) > best) (best = Math.abs(b[i])), (at = i)
+      return at / SR
+    }
+    const free = run(def, { time: 300, feedback: 0, mix: 1, dark: 0 }, 1, click)
+    expect(first(free.L)).toBeGreaterThan(0.295)
+    expect(first(free.L)).toBeLessThan(0.305)
+    const synced = run(def, { sync: 5, feedback: 0, mix: 1, dark: 0 }, 1, click, { bpm: 100 }) // an eighth at 100 bpm is 0.3 s
+    expect(first(synced.L)).toBeGreaterThan(0.295)
+    expect(first(synced.L)).toBeLessThan(0.305)
+    // ping-pong: the first repeat on the left, the second on the right, the third on the left
+    const pp = run(def, { time: 200, mode: 1, feedback: 0.7, mix: 1, dark: 0 }, 1, click)
+    const side = (t: number) => [peak(pp.L, sec(t - 0.01), sec(t + 0.02)), peak(pp.R, sec(t - 0.01), sec(t + 0.02))]
+    expect(side(0.2)[0]).toBeGreaterThan(side(0.2)[1] * 5)
+    expect(side(0.4)[1]).toBeGreaterThan(side(0.4)[0] * 5)
+    expect(side(0.6)[0]).toBeGreaterThan(side(0.6)[1] * 5)
+    // each repeat is quieter than the last, and darker when asked
+    expect(side(0.6)[0]).toBeLessThan(side(0.2)[0])
+    // ducking: while the note sounds the repeats are held down, and come up when it stops
+    const note = (i: number) => (i < sec(1) ? Math.sin((2 * Math.PI * 300 * i) / SR) * 0.4 : 0)
+    const ducked = run(def, { time: 250, feedback: 0.5, mix: 0.5, duck: 1 }, 2, note)
+    const open = run(def, { time: 250, feedback: 0.5, mix: 0.5, duck: 0 }, 2, note)
+    const wet = (b: Float32Array, from: number, to: number) => {
+      const d = new Float32Array(to - from)
+      for (let i = from; i < to; i++) d[i - from] = b[i] - note(i)
+      return rms(d, 0, d.length)
+    }
+    expect(wet(ducked.L, sec(0.6), sec(0.9))).toBeLessThan(wet(open.L, sec(0.6), sec(0.9)) * 0.3)
+    expect(rms(ducked.L, sec(1.15), sec(1.3))).toBeGreaterThan(0.01)
+    // at no mix the sound is untouched
+    const dry = run(def, { mix: 0 }, 0.3, sine(440))
+    for (let i = 0; i < dry.L.length; i += 89) expect(dry.L[i]).toBeCloseTo(sine(440)(i), 6)
   })
 })

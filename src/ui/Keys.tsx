@@ -1,4 +1,4 @@
-import { initMidi, midiStatus } from '../audio/midi'
+import { initMidi, midiReport, midiStatus } from '../audio/midi'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { host } from '../audio/host'
 import { zonesOf } from '../core/sampler'
@@ -23,6 +23,14 @@ export function MidiLine() {
     return () => window.clearTimeout(t)
   }, [at])
   const st = midiStatus(state, inputs)
+  const [details, setDetails] = useState(false)
+  const [, tick] = useState(0)
+  // while the details are open they follow what happens, so a key pressed shows up at once
+  useEffect(() => {
+    if (!details) return
+    const iv = window.setInterval(() => tick((n) => n + 1), 500)
+    return () => window.clearInterval(iv)
+  }, [details])
   return (
     <p className="midi-note" role="status">
       {state === 'on' && inputs.length ? <span className={`midi-dot ${live ? 'live' : ''}`} aria-hidden="true" /> : null}
@@ -32,6 +40,10 @@ export function MidiLine() {
           {st.action}
         </button>
       ) : null}
+      <button type="button" className="btn small" aria-expanded={details} onClick={() => setDetails(!details)}>
+        {details ? 'Hide details' : 'Details'}
+      </button>
+      {details ? <code className="midi-report">{midiReport()}</code> : null}
     </p>
   )
 }

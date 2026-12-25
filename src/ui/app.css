@@ -3250,3 +3250,15 @@ input[type='range'].range {
   padding: 0;
   accent-color: var(--text);
 }
+
+.midi-report {
+  flex: 1 1 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--text);
+  font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  -webkit-user-select: text;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
