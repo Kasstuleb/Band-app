@@ -1,19 +1,27 @@
-"""Rasterize public/icon.svg into the PNG icons the manifest needs (dev utility)."""
-import re, sys, pathlib
+"""Rasterize public/icon.svg into every PNG icon: the web app's, the iPhone and iPad app's, the desktop app's (dev utility)."""
+import pathlib
 from playwright.sync_api import sync_playwright
 
-root = pathlib.Path(__file__).resolve().parent.parent / 'public'
-svg = (root / 'icon.svg').read_text()
-inner = re.search(r'<g>(.*)</g>', svg, re.S).group(1)
-maskable = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#1b1a20"/><g transform="translate(64 64) scale(0.75)">{inner}</g></svg>'
-apple = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#1b1a20"/><g transform="translate(26 26) scale(0.9)">{inner}</g></svg>'
+root = pathlib.Path(__file__).resolve().parent.parent
+svg = (root / 'public' / 'icon.svg').read_text()
+# phones round the corners themselves: they get the picture right to the edge
+square = svg.replace('rx="112"', 'rx="0"')
+
+JOBS = [
+    ('public/icon-192.png', 192, svg, True),
+    ('public/icon-512.png', 512, svg, True),
+    ('public/icon-maskable-512.png', 512, square, False),
+    ('public/icon-180.png', 180, square, False),
+    ('ios/Band/Assets.xcassets/AppIcon.appiconset/AppIcon.png', 1024, square, False),
+    ('desktop/build/icon.png', 1024, svg, True),
+]
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome')
-    for name, size, src in [('icon-192.png', 192, svg), ('icon-512.png', 512, svg), ('icon-maskable-512.png', 512, maskable), ('icon-180.png', 180, apple)]:
+    for name, size, src, clear in JOBS:
         pg = b.new_page(viewport={'width': size, 'height': size})
-        pg.set_content(f'<body style="margin:0;background:transparent">{src.replace("<svg ", f"<svg width={size} height={size} ")}</body>')
-        pg.screenshot(path=str(root / name), omit_background=True)
+        pg.set_content(f'<body style="margin:0;background:{"transparent" if clear else "#0c0b0e"}">{src.replace("<svg ", f"<svg width={size} height={size} ")}</body>')
+        pg.screenshot(path=str(root / name), omit_background=clear)
         pg.close()
     b.close()
 print('icons written')

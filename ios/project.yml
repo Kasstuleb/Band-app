@@ -14,11 +14,11 @@ targets:
     info:
       path: Band/Info.plist
       properties:
-        CFBundleDisplayName: Band
+        CFBundleDisplayName: MUSI
         UILaunchScreen: {}
         ITSAppUsesNonExemptEncryption: false
-        NSMicrophoneUsageDescription: Band records from the microphone or an audio interface, and plays a guitar or bass through its amps.
-        NSBluetoothAlwaysUsageDescription: Band can be played from a Bluetooth MIDI keyboard.
+        NSMicrophoneUsageDescription: MUSI records from the microphone or an audio interface, and plays a guitar or bass through its amps.
+        NSBluetoothAlwaysUsageDescription: MUSI can be played from a Bluetooth MIDI keyboard.
         # lets the web app keep itself for offline use inside this app
         WKAppBoundDomains:
           - kasstuleb.github.io

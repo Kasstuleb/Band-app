@@ -161,8 +161,8 @@ export function TopBar() {
 
   // the window (or the tab) is named after the song, as a desktop app would be
   useEffect(() => {
-    document.title = name.trim() ? `${name.trim()} - Band` : 'Band'
-    return () => void (document.title = 'Band')
+    document.title = name.trim() ? `${name.trim()} - MUSI` : 'MUSI'
+    return () => void (document.title = 'MUSI')
   }, [name])
 
   return (

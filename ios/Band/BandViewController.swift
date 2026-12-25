@@ -17,7 +17,7 @@ final class BandViewController: UIViewController, WKUIDelegate, WKNavigationDele
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 27 / 255, green: 26 / 255, blue: 32 / 255, alpha: 1)
+        view.backgroundColor = UIColor(red: 12 / 255, green: 11 / 255, blue: 14 / 255, alpha: 1)
 
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
@@ -58,11 +58,11 @@ final class BandViewController: UIViewController, WKUIDelegate, WKNavigationDele
 
     private func buildNotice() {
         let title = UILabel()
-        title.text = "Band"
+        title.text = "MUSI"
         title.font = .systemFont(ofSize: 34, weight: .bold)
         title.textColor = .white
         let text = UILabel()
-        text.text = "Band needs the internet the first time it is opened, to fetch itself. After that it works offline. Connect, then try again."
+        text.text = "MUSI needs the internet the first time it is opened, to fetch itself. After that it works offline. Connect, then try again."
         text.numberOfLines = 0
         text.textColor = UIColor(white: 0.75, alpha: 1)
         text.font = .systemFont(ofSize: 17)
@@ -143,7 +143,7 @@ final class BandViewController: UIViewController, WKUIDelegate, WKNavigationDele
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let file = folder.appendingPathComponent(suggestedFilename.isEmpty ? "Band export" : suggestedFilename)
+        let file = folder.appendingPathComponent(suggestedFilename.isEmpty ? "MUSI export" : suggestedFilename)
         downloads[ObjectIdentifier(download)] = file
         completionHandler(file)
     }

@@ -8,7 +8,7 @@ import { saveItem } from '../state/library'
 import { exportProject, flushSave, importProject, openProject } from '../state/projects'
 import { store } from '../state/store'
 import { askText, ui, type Panel } from '../state/ui'
-import { addRegion, AUDIO_TYPES, importAudioFile, zoomBy, goHome } from './actions'
+import { addRegion, AUDIO_TYPES, importAudioFile, zoomBy, goHome, setSkin } from './actions'
 import { key, MAC, type CtxItem } from './ContextMenu'
 import { clipMenu, trackMenu } from './menus'
 
@@ -176,6 +176,8 @@ export function viewMenu(): CtxItem[] {
     { label: 'Effects', checked: panel === 'fx', onClick: show('fx') },
     { label: 'Keys', checked: panel === 'keys', onClick: show('keys') },
     { label: 'Loops', checked: panel === 'loops', onClick: show('loops') },
+    { label: 'Dark skin', checked: ui.state.skin === 'dark', sep: true, onClick: () => setSkin('dark') },
+    { label: 'Light skin', checked: ui.state.skin === 'light', onClick: () => setSkin('light') },
     { label: 'Zoom in', icon: 'plus', sep: true, onClick: () => zoomBy(1.4) },
     { label: 'Zoom out', icon: 'minus', onClick: () => zoomBy(1 / 1.4) },
   ]

@@ -61,11 +61,11 @@ final class MIDIBridge {
     /// Start listening, or look again for keyboards. Safe to call many times.
     func start() {
         if client == 0 {
-            MIDIClientCreateWithBlock("Band" as CFString, &client) { [weak self] _ in
+            MIDIClientCreateWithBlock("MUSI" as CFString, &client) { [weak self] _ in
                 // something was plugged in or taken out
                 DispatchQueue.main.async { self?.connect() }
             }
-            MIDIInputPortCreateWithBlock(client, "Band in" as CFString, &port) { [weak self] list, refCon in
+            MIDIInputPortCreateWithBlock(client, "MUSI in" as CFString, &port) { [weak self] list, refCon in
                 let uid = Int32(truncatingIfNeeded: Int(bitPattern: refCon))
                 self?.read(list, id: String(uid))
             }

@@ -39,6 +39,8 @@ export interface UIState {
   /** the pedal is treated as wired the other way round */
   pedalFlip: boolean
   /** play a short example when a sound is picked (never on a track that already has music) */
+  /** the look: near-black with colour glows, or warm paper with ink */
+  skin: 'dark' | 'light'
   example: boolean
   /** tapping a drum step plays its hit at once; off, a step is only heard when the playhead reaches it */
   tapSound: boolean
@@ -99,6 +101,7 @@ class UI {
     pedal: false,
     pedalSuspect: false,
     pedalFlip: false,
+    skin: 'dark',
     example: true,
     tapSound: true,
     inputOn: false,

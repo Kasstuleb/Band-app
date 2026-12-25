@@ -37,7 +37,7 @@ function folderTrouble(err: unknown) {
   console.warn('Could not write to the songs folder', err)
   if (warned) return
   warned = true
-  ui.toast('Band could not write to its folder just now. Your song is still saved inside the app.', 6000)
+  ui.toast('MUSI could not write to its folder just now. Your song is still saved inside the app.', 6000)
 }
 
 export async function listProjects(): Promise<ProjectMeta[]> {
@@ -196,7 +196,7 @@ export async function exportProject(p: Project) {
 export async function importProject(file: Blob): Promise<Project> {
   const files = unzipSync(new Uint8Array(await file.arrayBuffer()))
   const json = files['project.json']
-  if (!json) throw new Error('This is not a Band project file')
+  if (!json) throw new Error('This is not a MUSI project file')
   const p = migrate(JSON.parse(strFromU8(json)) as Project)
   p.id = uid()
   for (const [name, data] of Object.entries(files)) {

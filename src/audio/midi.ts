@@ -258,17 +258,17 @@ export function midiHelp(): string {
   if (midiSupported()) return ''
   const ua = navigator.userAgent
   const touchApple = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
-  if (claudeRuntime()) return 'Inside Claude this app is not allowed to see MIDI keyboards. For a MIDI keyboard, open the web version of Band in Chrome or Edge. The computer keyboard and the keys on screen work here.'
+  if (claudeRuntime()) return 'Inside Claude this app is not allowed to see MIDI keyboards. For a MIDI keyboard, open the web version of MUSI in Chrome or Edge. The computer keyboard and the keys on screen work here.'
   if (touchApple) return 'Safari on iPad and iPhone gives web pages no way to see a MIDI keyboard, so one that is connected will not play here. A typing keyboard does: A S D F G H J K are the white keys. Or play the keys on screen, or use Chrome on a computer for the MIDI keyboard.'
-  if (/Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua)) return 'Safari cannot see MIDI keyboards. Open Band in Chrome or Edge to play with one. Your computer keyboard and the keys on screen work here.'
+  if (/Safari/.test(ua) && !/Chrome|Chromium|Edg|Firefox/.test(ua)) return 'Safari cannot see MIDI keyboards. Open MUSI in Chrome or Edge to play with one. Your computer keyboard and the keys on screen work here.'
   return 'This browser cannot see MIDI keyboards here. Chrome and Edge can. Your computer keyboard and the keys on screen work everywhere.'
 }
 
 /** What to tell someone about MIDI right now, and whether a button to try (again) makes sense. */
 export function midiStatus(state: string, inputs: string[]): { text: string; action: string } {
   if (!midiSupported()) return { text: midiHelp(), action: '' }
-  if (state === 'blocked') return { text: 'This browser has been told not to let Band use MIDI keyboards. Click the icon at the left end of the address bar, allow MIDI devices for this site, then try again.', action: 'Try again' }
-  if (state === 'asking') return { text: 'Waiting for the browser: it is asking whether Band may use MIDI devices. Choose Allow.', action: '' }
+  if (state === 'blocked') return { text: 'This browser has been told not to let MUSI use MIDI keyboards. Click the icon at the left end of the address bar, allow MIDI devices for this site, then try again.', action: 'Try again' }
+  if (state === 'asking') return { text: 'Waiting for the browser: it is asking whether MUSI may use MIDI devices. Choose Allow.', action: '' }
   if (state === 'failed') return { text: 'The browser could not start MIDI. Close other apps that use the keyboard, then try again.', action: 'Try again' }
   if (state !== 'on') return { text: 'A MIDI keyboard can play the selected instrument.', action: 'Connect a MIDI keyboard' }
   if (!inputs.length) return { text: 'No MIDI keyboard found. Plug it in and switch it on; a Bluetooth one has to be connected in the system’s own MIDI settings first.', action: 'Look again' }

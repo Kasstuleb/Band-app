@@ -1,4 +1,7 @@
-import '@fontsource-variable/bricolage-grotesque/wght.css'
+import '@fontsource-variable/instrument-sans/standard.css'
+import '@fontsource-variable/unbounded/wght.css'
+import '@fontsource/dm-mono/latin-400.css'
+import '@fontsource/dm-mono/latin-500.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { host } from './audio/host'
@@ -15,9 +18,17 @@ import { ui } from './state/ui'
 import { App } from './ui/App'
 import { Lock } from './ui/Lock'
 import './ui/app.css'
+import './ui/skin.css'
 
 initKeyboard()
 keepAwake()
+// the skin goes on before anything is drawn
+{
+  const skin = local.get('musi.skin') === 'light' ? 'light' : 'dark'
+  document.documentElement.dataset.skin = skin
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', skin === 'light' ? '#e9e5db' : '#0c0b0e')
+  ui.set({ skin })
+}
 if (local.get('band.example') === '0') ui.set({ example: false })
 if (local.get('band.tapSound') === '0') ui.set({ tapSound: false })
 initAutosave()

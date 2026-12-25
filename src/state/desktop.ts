@@ -84,13 +84,13 @@ export async function installApp() {
   try {
     if (ui.state.install === 'installed') {
       if (inst.open) await inst.open()
-      else ui.toast('Band is already installed. Open it from your Dock or Launchpad.', 5000)
+      else ui.toast('MUSI is already installed. Open it from your Dock or Launchpad.', 5000)
       return
     }
     const r = await inst.request()
     if (r === 'installed') {
       ui.set({ install: 'installed' })
-      ui.toast('Band is being installed as an app. It will appear in your Dock.', 6000)
+      ui.toast('MUSI is being installed as an app. It will appear in your Dock.', 6000)
     } else if (r !== 'cancelled') ui.toast(failed, 6000)
   } catch (err) {
     console.warn(err)
@@ -130,7 +130,7 @@ export async function useFolder(ask: boolean): Promise<boolean> {
     console.warn('Could not use the songs folder', err)
     setFolder(null)
     ui.set({ folder: 'error' })
-    if (ask) ui.toast('Band could not use its folder. Your songs stay inside the app.', 6000)
+    if (ask) ui.toast('MUSI could not use its folder. Your songs stay inside the app.', 6000)
     return false
   }
 }

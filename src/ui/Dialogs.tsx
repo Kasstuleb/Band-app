@@ -17,8 +17,8 @@ import { deleteProject, importProject, lastProjectId, listProjects, loadProject,
 import { store, useProject } from '../state/store'
 import { applyUpdate, checkForUpdate } from '../state/update'
 import { answerPrompt, askConfirm, ui, useUI } from '../state/ui'
-import { addInstrumentTrack, addPlainTrack, changeTrackInstrument, addAmpTrack } from './actions'
-import { Icon, IconBtn } from './controls'
+import { addInstrumentTrack, addPlainTrack, changeTrackInstrument, addAmpTrack, setSkin } from './actions'
+import { Icon, IconBtn, Seg } from './controls'
 
 export function Dialog({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
   const close = onClose ?? (() => ui.set({ dialog: null }))
@@ -149,7 +149,7 @@ export function Start() {
     <div className="start">
       <div className="start-inner">
         <div className="start-hero">
-          <h1>Band</h1>
+          <h1>MUSI</h1>
           <p>Make a song with synths, drum machines and your own recordings. {inClaude ? 'Everything stays on this device.' : 'Everything stays on this device, and it works without a connection.'}</p>
           <div className="start-pads" aria-hidden="true">
             {pads.map((row, r) => (
@@ -179,7 +179,7 @@ export function Start() {
             </button>
             {install === 'available' || install === 'installed' ? (
               <button type="button" className="btn" onClick={() => void installApp()}>
-                <Icon n="export" /> {install === 'installed' ? 'Open the Band app' : 'Install Band as an app'}
+                <Icon n="export" /> {install === 'installed' ? 'Open the MUSI app' : 'Install MUSI as an app'}
               </button>
             ) : null}
             <FolderNote state={folderState} inClaude={inClaude} />
@@ -208,7 +208,7 @@ function FolderNote({ state, inClaude }: { state: 'none' | 'ask' | 'denied' | 'o
         <button type="button" className="btn" onClick={() => void useFolder(true)}>
           <Icon n="folder" /> Keep my songs in a folder on this Mac
         </button>
-        <p className="hint">Claude will ask whether Band may use files on this computer. Band only reads and writes inside {FOLDER_LABEL}. Until then, songs are kept inside the app and may not last for ever.</p>
+        <p className="hint">Claude will ask whether MUSI may use files on this computer. MUSI only reads and writes inside {FOLDER_LABEL}. Until then, songs are kept inside the app and may not last for ever.</p>
       </>
     )
   }
@@ -223,7 +223,7 @@ function FolderNote({ state, inClaude }: { state: 'none' | 'ask' | 'denied' | 'o
     )
   }
   if (!inClaude) return null
-  return <p className="hint">{state === 'error' ? `Band could not use ${FOLDER_LABEL}. ` : ''}Songs made here are kept by Claude on this device and may not last for ever. Use the menu’s “Save a copy as file” for anything you want to keep.</p>
+  return <p className="hint">{state === 'error' ? `MUSI could not use ${FOLDER_LABEL}. ` : ''}Songs made here are kept by Claude on this device and may not last for ever. Use the menu’s “Save a copy as file” for anything you want to keep.</p>
 }
 
 function Settings() {
@@ -239,6 +239,7 @@ function Settings() {
     const iv = window.setInterval(() => setLoad(host.load), 1000)
     return () => window.clearInterval(iv)
   }, [])
+  const skin = useUI((s) => s.skin)
   const install = useUI((s) => s.install)
   const folderState = useUI((s) => s.folder)
   const inClaude = !!claudeRuntime()
@@ -247,6 +248,18 @@ function Settings() {
   return (
     <Dialog title="Settings">
       <dl className="info">
+        <dt>Look</dt>
+        <dd>
+          <Seg
+            label="Skin"
+            value={skin}
+            onChange={(v) => setSkin(v)}
+            options={[
+              { v: 'dark', label: 'Dark', title: 'Near-black, with glows of colour' },
+              { v: 'light', label: 'Light', title: 'Warm paper and ink' },
+            ]}
+          />
+        </dd>
         <dt>Audio</dt>
         <dd>{ctx ? `${ctx.sampleRate} Hz, about ${Math.round(((ctx as AudioContext & { outputLatency?: number }).outputLatency || ctx.baseLatency || 0) * 1000)} ms output delay` : 'Not started'}</dd>
         <dt>Audio load</dt>
@@ -312,10 +325,10 @@ function Settings() {
               'Running as an app installed from Claude.'
             ) : install === 'available' || install === 'installed' ? (
               <button type="button" className="btn small" onClick={() => void installApp()}>
-                {install === 'installed' ? 'Open the Band app' : 'Install Band as an app'}
+                {install === 'installed' ? 'Open the MUSI app' : 'Install MUSI as an app'}
               </button>
             ) : (
-              'Running inside Claude. To get Band as an app with its own window, open this page in the Claude desktop app and choose “Install as app”.'
+              'Running inside Claude. To get MUSI as an app with its own window, open this page in the Claude desktop app and choose “Install as app”.'
             )
           ) : standalone ? (
             'Running as an installed app.'
@@ -402,7 +415,7 @@ function Help() {
         <dt>Tempo</dt>
         <dd>Recordings follow the song’s tempo. For a file you brought in, open it in the editor, switch on “Follow tempo” and say its tempo or how many bars it is.</dd>
         <dt>Ctrl or ⌘ + S</dt>
-        <dd>Save now. Band also saves by itself as you work.</dd>
+        <dd>Save now. MUSI also saves by itself as you work.</dd>
         <dt>Knobs</dt>
         <dd>Drag up or down. Hold Shift for fine steps. Double-click to reset. Right-click (or press and hold) to automate it or link a MIDI controller.</dd>
       </dl>
@@ -541,11 +554,11 @@ function UpdateRow() {
   const ready = useUI((s) => s.update)
   const [said, setSaid] = useState('')
   const [busy, setBusy] = useState(false)
-  if (claudeRuntime()) return <>Band {__APP_VERSION__}. This copy changes when it is updated in Claude: close it and open it again to get the newest.</>
+  if (claudeRuntime()) return <>MUSI {__APP_VERSION__}. This copy changes when it is updated in Claude: close it and open it again to get the newest.</>
   if (ready) {
     return (
       <>
-        Band {__APP_VERSION__}. A newer one has arrived.{' '}
+        MUSI {__APP_VERSION__}. A newer one has arrived.{' '}
         <button type="button" className="btn small primary" onClick={() => void applyUpdate()}>
           Reload now
         </button>
@@ -554,7 +567,7 @@ function UpdateRow() {
   }
   return (
     <>
-      Band {__APP_VERSION__}.{' '}
+      MUSI {__APP_VERSION__}.{' '}
       <button
         type="button"
         className="btn small"
@@ -566,7 +579,7 @@ function UpdateRow() {
           setBusy(false)
           setSaid(
             a === 'latest'
-              ? `Band ${__APP_VERSION__} is the newest version.`
+              ? `MUSI ${__APP_VERSION__} is the newest version.`
               : a === 'offline'
                 ? 'Could not look: this device seems to be offline.'
                 : a === 'none'
@@ -577,7 +590,7 @@ function UpdateRow() {
       >
         Check for a new version
       </button>{' '}
-      <span role="status">{said || 'Band also looks by itself every time it is opened online.'}</span>
+      <span role="status">{said || 'MUSI also looks by itself every time it is opened online.'}</span>
     </>
   )
 }
@@ -589,7 +602,7 @@ function UpdateBar() {
   if (!ready || later) return null
   return (
     <div className="update-bar" role="status">
-      <span>A new version of Band is ready.</span>
+      <span>A new version of MUSI is ready.</span>
       <button type="button" className="btn primary" onClick={() => void applyUpdate()}>
         Reload now
       </button>
