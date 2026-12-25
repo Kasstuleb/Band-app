@@ -143,7 +143,7 @@ export const TEMPLATES: Template[] = [
     desc: 'One synth and one drum machine, nothing recorded.',
     build() {
       const p = newProject()
-      const synth = instTrack('polysynth', 'Soft Analog Keys', 'Keys', 0)
+      const synth = instTrack('keys', 'Concert Grand', 'Piano', 0)
       const dr = instTrack('drums', 'Deep Analog Kit', 'Drums', 1)
       p.tracks = [synth, dr]
       return p

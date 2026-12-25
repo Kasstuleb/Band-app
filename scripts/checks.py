@@ -1389,7 +1389,7 @@ def basics(browser, BASE, SHOTS, check, band):
     cur = page.locator('.tile.current').inner_text()
     page.locator('.dialog .tile', has_text='Drawbar Organ').click()
     t0 = band(page, '({type: store.project.tracks[0].inst.type, clips: store.project.tracks[0].clips.map(c => [c.kind, c.notes.length]), name: store.project.tracks[0].name, panel: ui.state.panel, toast: ui.state.toast})')
-    check('instrument: a track can be given another instrument and keeps its notes', 'Analog Polysynth' in cur and t0['type'] == 'organ' and t0['clips'] == [['midi', 1]] and t0['name'] == 'Keys' and 'Drawbar Organ' in (t0['toast'] or ''), json_s(t0))
+    check('instrument: a track can be given another instrument and keeps its notes', 'Keyboards' in cur and t0['type'] == 'organ' and t0['clips'] == [['midi', 1]] and t0['name'] == 'Piano' and 'Drawbar Organ' in (t0['toast'] or ''), json_s(t0))
     time.sleep(0.9)
     check('instrument: the new one is heard at once', peak_over(page, 2, 0.6) > 0.01)
     # a drum machine becomes a synth: its beat is kept as notes

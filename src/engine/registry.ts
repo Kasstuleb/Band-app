@@ -5,7 +5,9 @@ import { chorus, doubler, flanger, phaser, tremolo } from './effects/modulation'
 import { plate, spring } from './effects/reverb'
 import { drums } from './instruments/drums'
 import { fm } from './instruments/fm'
+import { keys } from './instruments/keys'
 import { organ } from './instruments/organ'
+import { pluck } from './instruments/pluck'
 import { sampler } from './instruments/sampler'
 import { strings } from './instruments/strings'
 import { polysynth } from './instruments/polysynth'
@@ -13,6 +15,8 @@ import type { PluginDef } from './plugin'
 
 /** Every instrument and effect. Add a module here and it appears in the app. */
 export const PLUGINS: PluginDef[] = [
+  keys,
+  pluck,
   polysynth,
   drums,
   fm,
