@@ -5,22 +5,23 @@ import { barBeats, DRUM_VOICES, uid } from './time'
 import { PROJECT_VERSION, type AudioClip, type MidiClip, type Note, type Pattern, type PatternClip, type PluginState, type Project, type Track } from './types'
 
 /** Track colours: eight inks taken from Siri's palettes. In the same order as the sets they replace, so old songs map across. */
-export const COLORS = ['#f2a391', '#ecd58a', '#b7d6bf', '#d9b6cd', '#a9b6f0', '#c9a0dc', '#f0a9bf', '#f4bd8b']
+export const COLORS = ['#d8503c', '#c9ae4a', '#b9cfb8', '#cfa9c0', '#3f55c9', '#8f2f63', '#d56a8c', '#dd7440']
 /** Where a track is a mix of others (a bus) its colour opens into the whole run of the palette it comes from. */
 const MIX: Record<string, string> = {
-  '#f2a391': '#f4bd8b, #f2a391, #f0a9bf',
-  '#ecd58a': '#f4bd8b, #ecd58a, #b7d6bf',
-  '#b7d6bf': '#ecd58a, #b7d6bf, #a9b6f0',
-  '#d9b6cd': '#f0a9bf, #d9b6cd, #a9b6f0',
-  '#a9b6f0': '#b7d6bf, #a9b6f0, #c9a0dc',
-  '#c9a0dc': '#a9b6f0, #c9a0dc, #f0a9bf',
-  '#f0a9bf': '#f2a391, #f0a9bf, #c9a0dc',
-  '#f4bd8b': '#ecd58a, #f4bd8b, #f2a391',
+  '#d8503c': '#4a1522, #b8382f, #d8503c, #d6c6ab, #b9cfb8',
+  '#c9ae4a': '#4a1522, #23405a, #d8503c, #d9763f, #c9ae4a',
+  '#b9cfb8': '#22332f, #a8572f, #dd7440, #e592a8, #e3a5dc, #b9cfb8',
+  '#cfa9c0': '#544847, #c45b82, #dd7440, #dd8a62, #cfa9c0',
+  '#3f55c9': '#1d2466, #3f55c9, #8589bd, #ddcda8, #f5eddc',
+  '#8f2f63': '#d8503c, #a52a4d, #8f2f63, #5e2a22, #22332f',
+  '#d56a8c': '#dd7440, #d56a8c, #d3a1ba, #eadf9c',
+  '#dd7440': '#6a2a20, #dd7440, #e88c95, #e59cc6, #c7b49c',
 }
 /** The colour stops of a mix track, for a CSS gradient. */
 export const mixColors = (c: string) => MIX[c.toLowerCase()] ?? `${c}, ${c}`
 const OLD_COLORS = [
   ...['#f82524', '#ccb02b', '#c3dbc3', '#d7afc7', '#0f2cec', '#9d015d', '#e44b81', '#f05807'],
+  ...['#f2a391', '#ecd58a', '#b7d6bf', '#d9b6cd', '#a9b6f0', '#c9a0dc', '#f0a9bf', '#f4bd8b'],
   // the first MUSI drafts
   ...['#e2391c', '#eb9a0a', '#0c7a58', '#0e6c8a', '#1c3fd6', '#5a3bd2', '#cf3f8c', '#7d1f2c'],
   ...['#ff5831', '#ffd93b', '#31db92', '#96deea', '#1569ff', '#9292ff', '#ff7bdd', '#ff8b0d'],

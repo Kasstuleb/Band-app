@@ -54,4 +54,14 @@ describe('sound packs', () => {
     expect(plan[0]).toMatchObject({ name: 'Grand', kind: 'keys' })
     expect(plan[0].zones).toHaveLength(2)
   })
+
+  it('turns one sound alone in a folder into a keyboard, and lays out the MUSI pack as meant', () => {
+    const lone = planPack(['Pack/Keys - Glass/glass.wav', 'Pack/Keys - Moog/Moog bass C2.wav'])
+    expect(lone[0]).toMatchObject({ name: 'glass', kind: 'keys', zones: [{ root: 60, lo: 0, hi: 127 }] })
+    expect(lone[1]).toMatchObject({ kind: 'keys', zones: [{ root: 36 }] })
+    // chord names (A6, Eb7, Cmaj7) are not notes of one instrument: they stay pads
+    const chords = planPack(['P/Vocal chords/A6.mp3', 'P/Vocal chords/Abm7.mp3', 'P/Vocal chords/Am11.mp3', 'P/Vocal chords/Cmaj7.mp3', 'P/Vocal chords/Eb7.mp3', 'P/Vocal chords/F7b9.mp3'])
+    expect(chords[0]).toMatchObject({ name: 'Vocal chords', kind: 'pads' })
+    expect(chords[0].zones).toHaveLength(6)
+  })
 })

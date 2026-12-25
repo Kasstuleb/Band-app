@@ -27,9 +27,9 @@ initKeyboard()
 keepAwake()
 // the skin goes on before anything is drawn
 {
-  const skin = local.get('musi.skin') === 'dark' ? 'dark' : 'light'
+  const skin = local.get('musi.skin') === 'light' ? 'light' : 'dark'
   document.documentElement.dataset.skin = skin
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', skin === 'light' ? '#f4f0ea' : '#1b1a1f')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', skin === 'light' ? '#e9e5db' : '#0c0b0e')
   ui.set({ skin })
 }
 if (local.get('band.example') === '0') ui.set({ example: false })
