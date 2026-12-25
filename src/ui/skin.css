@@ -5,27 +5,28 @@
 
 :root {
   /* dark skin (the default) */
-  --ink: #0c0b0e;
-  --panel: #141317;
-  --panel-2: #1c1a20;
-  --panel-3: #28252d;
-  --line-soft: #1d1b21;
-  --line: #2b2831;
-  --line-strong: #47424f;
-  --text: #f3eee5;
-  --muted: #9a93a2;
-  --play: #7be07f;
-  --rec: #ff4b3e;
-  --amber: #ffc233;
-  --focus: #9ad7ff;
+  --ink: #150f08;
+  --panel: #23190e;
+  --panel-2: #2e2216;
+  --panel-3: #3d2f20;
+  --line-soft: #2c2014;
+  --line: #40311f;
+  --line-strong: #6b5942;
+  --text: #f8f3e0;
+  --muted: #a89a82;
+  --play: #31db92;
+  --rec: #ff5831;
+  --amber: #ffd93b;
+  --accent: #ffd93b;
+  --focus: #96deea;
   /* text on a block of track colour, whatever the skin */
-  --on-c: #121014;
-  --lane-alt: #111014;
+  --on-c: #23190e;
+  --lane-alt: #1c140b;
   --sel-in: #fff;
   --sel-out: #000;
-  --knob-cap: #26232b;
-  --knob-hot: #37333e;
-  --knob-track: #050506;
+  --knob-cap: #f8f3e0;
+  --knob-hot: #ffffff;
+  --knob-track: #0e0a05;
   --glow: 0.55;
   --grain: 0.42;
   --grain-blend: soft-light;
@@ -39,25 +40,26 @@
 }
 
 :root[data-skin='light'] {
-  --ink: #dcd7cc;
-  --panel: #e9e5db;
-  --panel-2: #f1eee6;
-  --panel-3: #faf8f3;
-  --line-soft: #d6d1c5;
-  --line: #c6c0b2;
-  --line-strong: #948d7e;
-  --text: #151317;
-  --muted: #655f55;
-  --play: #159a3c;
-  --rec: #e3311f;
-  --amber: #ffb81f;
-  --focus: #1260ff;
-  --lane-alt: #d5d0c4;
-  --sel-in: #151317;
-  --sel-out: #faf8f3;
-  --knob-cap: #1d1b20;
-  --knob-hot: #34303a;
-  --knob-track: #c9c3b6;
+  --ink: #e9e2c8;
+  --panel: #f8f3e0;
+  --panel-2: #efe8d0;
+  --panel-3: #fffdf3;
+  --line-soft: #e0d8bd;
+  --line: #23190e;
+  --line-strong: #23190e;
+  --text: #23190e;
+  --muted: #6b5d48;
+  --play: #12a86a;
+  --rec: #ff5831;
+  --amber: #ffd93b;
+  --accent: #1569ff;
+  --focus: #1569ff;
+  --lane-alt: #efe8d0;
+  --sel-in: #23190e;
+  --sel-out: #f8f3e0;
+  --knob-cap: #23190e;
+  --knob-hot: #3d2f20;
+  --knob-track: #ded5b8;
   --glow: 0.42;
   --grain: 0.2;
   --grain-blend: multiply;
@@ -547,44 +549,72 @@ input[type='search'],
 .hint.small { font-size: 12px; opacity: 0.75; }
 .track-head.jam-here { box-shadow: inset 3px 0 0 var(--accent); }
 
-/* ---------------------------------------------------------------- track colours as gradients
-   Each track colour runs into a deeper neighbour of itself (vermilion into magenta, gold into orange, cobalt into
-   ink blue), the way the colour fields do in a risograph print. Browsers without relative colours keep the flat ink. */
-@supports (color: oklch(from red l c h)) {
-  .clip,
-  .clip.audio,
-  .track-strip,
-  .strip,
-  .fader-fill,
-  .slot.playing,
-  .player-tag,
-  .chain .chip {
-    --c2: oklch(from var(--c) calc(l * 0.62) calc(c * 1.05) calc(h - 48));
-    --c3: oklch(from var(--c) calc(l * 1.08 + 0.04) c calc(h + 18));
-  }
-  .clip {
-    background: linear-gradient(105deg, var(--c3) 0%, var(--c) 34%, var(--c2) 100%);
-    /* ink or paper for the name, whichever reads on this colour */
-    color: oklch(from var(--c) clamp(0.1, (0.7 - l) * 1000, 0.98) 0.01 h);
-  }
-  .clip.audio {
-    background: linear-gradient(105deg, color-mix(in oklab, var(--c3) 80%, #fff) 0%, var(--c) 45%, var(--c2) 100%);
-  }
-  .track-strip {
-    background: linear-gradient(180deg, var(--c3), var(--c) 45%, var(--c2));
-    opacity: 0.9;
-  }
-  .strip {
-    border-top-color: transparent;
-    background:
-      linear-gradient(180deg, color-mix(in oklab, var(--c) 24%, var(--panel)), var(--panel) 96px) padding-box,
-      linear-gradient(90deg, var(--c3), var(--c) 40%, var(--c2)) border-box;
-  }
-  .fader-fill {
-    background: linear-gradient(0deg, var(--c2), var(--c) 55%, var(--c3));
-  }
-  .slot.playing,
-  .player-tag {
-    background: linear-gradient(105deg, var(--c3), var(--c) 40%, var(--c2));
-  }
+/* ---------------------------------------------------------------- colour: flat for one instrument, a run of two for a mix
+   A track that is one instrument is one flat ink. A bus, where several tracks meet, and the master run from one
+   ink into its neighbour (red into pink, yellow into orange, blue into periwinkle), soft and grainy as in print. */
+.clip,
+.clip.audio {
+  background: var(--c);
+  color: var(--on-c);
+}
+.arr-row.bus .clip,
+.arr-row.bus .track-strip {
+  background: linear-gradient(100deg, var(--c) 8%, var(--c2) 92%);
+}
+.track-strip {
+  opacity: 1;
+  border-radius: 0;
+}
+.strip {
+  border-top: 10px solid var(--c);
+}
+.strip.bus {
+  border-top-color: transparent;
+  background:
+    linear-gradient(180deg, color-mix(in oklab, var(--c2) 30%, var(--panel)), var(--panel) 150px) padding-box,
+    linear-gradient(90deg, var(--c), var(--c2)) border-box;
+}
+.strip.bus .fader-fill {
+  background: linear-gradient(0deg, var(--c), var(--c2));
+}
+.strip.master {
+  --c: #ff5831;
+  border-top-color: transparent;
+  background:
+    radial-gradient(120% 220px at 50% 0%, color-mix(in oklab, #ff7bdd 34%, var(--panel)), var(--panel) 100%) padding-box,
+    linear-gradient(90deg, #ffd93b, #ff5831 40%, #ff7bdd 70%, #1569ff) border-box;
+}
+.strip.master .fader-fill {
+  background: linear-gradient(0deg, #1569ff, #ff7bdd 45%, #ff5831 75%, #ffd93b);
+}
+
+/* ---------------------------------------------------------------- edge
+   Square blocks for everything that holds things; full pills for everything you press. Nothing in between. */
+.strip, .dialog, .clip, .pad, .step, .tile, .fx-slot, .param-group, .amp-knobs, .slot, .keys-player, .menu, .ctx, .toast,
+.wkey, .bkey, .seq, .arr-row, .lane, .track-head, .loop-band, .fx-chip, .start-row, .panel, .bottom, input, textarea {
+  border-radius: 0 !important;
+}
+.btn, .tbtn, .seg, .seg button, select, .icon-btn, .transport, .song-name, .jam-btn, .strip-fx {
+  border-radius: 999px !important;
+}
+.clip::after {
+  display: none;
+}
+.clip {
+  box-shadow: inset 0 0 0 1.5px var(--on-c);
+}
+.clip.sel {
+  box-shadow: inset 0 0 0 3px var(--sel-in), 0 0 0 2px var(--sel-out);
+}
+:root[data-skin='light'] :is(.btn, .tbtn, .seg, select, .strip, .dialog, .pad, .step, .tile, .fx-slot, .param-group, .keys-player, .song-name) {
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+:root[data-skin='light'] .topbar,
+:root[data-skin='light'] .bottom {
+  border-color: var(--text);
+}
+h1, h2, .dialog h2, .strip-name, .start h1 {
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }

@@ -1,3 +1,4 @@
+import { pairColor } from '../core/factory'
 import { clipFades, clipGain, gainText } from '../core/fades'
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { host, PEAK_BUCKET } from '../audio/host'
@@ -340,7 +341,7 @@ const TrackRow = memo(function TrackRow({ track, index, zoom, bpm, selected, sel
   const sub = track.kind === 'audio' ? 'Audio' : track.kind === 'bus' ? 'Bus' : (track.inst?.preset || def?.name || '')
   const autoLane = lane ? track.auto.find((a) => a.id === lane) : undefined
   return (
-    <div className={`arr-row ${selected ? 'sel' : ''}`} style={{ '--c': track.color, height: ROW_H + (autoLane ? AUTO_H : 0) } as CSSProperties}>
+    <div className={`arr-row ${selected ? 'sel' : ''} ${track.kind}`} style={{ '--c': track.color, '--c2': pairColor(track.color), height: ROW_H + (autoLane ? AUTO_H : 0) } as CSSProperties}>
       <div
         className={`track-head ${partner ? 'jam-here' : ''}`}
         title={partner ? 'The other person in the jam is on this track' : undefined}
