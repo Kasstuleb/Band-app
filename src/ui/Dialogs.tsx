@@ -151,35 +151,26 @@ export function Start() {
   return (
     <div className="start poster">
       <div className="start-inner">
-        <div className="poster-top" aria-hidden="true">
-          <span>N° 01</span>
-          <span>A studio for songs</span>
-          <span>Synths / drums / tape</span>
-          <span className="poster-star">✱</span>
-        </div>
         <div className="start-hero">
-          <div className="poster-art" aria-hidden="true">
-            <img className="p-carpet" src={carpetArt} alt="" />
-            <svg className="p-marks" aria-hidden="true" focusable="false" viewBox="0 0 600 520" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 40c60-9 150 3 232-6 40-4 77 2 118-3" strokeWidth="1.6" />
-              <path d="M24 86l44 46M70 84l-48 50M46 78l2 62M16 110l62-2" strokeWidth="2.2" />
-              <path d="M566 96c5 70-6 150 3 224 4 40-3 92 2 150" strokeWidth="1.4" />
-              <path d="M300 492c50-6 96 4 150-2 30-3 64 3 96-1" strokeWidth="1.6" />
-              <path d="M246 150l28 0-9-8m9 8l-9 8" strokeWidth="1.8" />
-              <path d="M110 470c14-18 22-2 34-14s20 4 34-10 22 6 36-8" strokeWidth="1.6" />
-              <circle cx="92" cy="300" r="5" strokeWidth="1.6" />
-              <path d="M84 322h20M94 316v48" strokeWidth="1.6" />
-            </svg>
+          <div className="hero-words">
+            <span className="hero-kicker">A studio for songs</span>
+            <h1>musi</h1>
+            <p>Make a song with synths, drum machines and your own recordings. {inClaude ? 'Everything stays on this device.' : 'Everything stays on this device, and it works without a connection.'}</p>
           </div>
-          <h1>musi</h1>
-          <div className="poster-art poster-figs" aria-hidden="true">
-            <img className="p-hat" src={hatArt} alt="" />
-            <img className="p-dancer" src={dancerArt} alt="" />
-            <span className="p-inset">
+          <div className="hero-art" aria-hidden="true">
+            <span className="art-card art-a">
               <img src={thumbArt} alt="" />
             </span>
+            <span className="art-card art-b">
+              <img src={carpetArt} alt="" />
+            </span>
+            <span className="art-card art-c">
+              <img src={hatArt} alt="" />
+            </span>
+            <span className="art-card art-d">
+              <img src={dancerArt} alt="" />
+            </span>
           </div>
-          <p>Make a song with synths, drum machines and your own recordings. {inClaude ? 'Everything stays on this device.' : 'Everything stays on this device, and it works without a connection.'}</p>
         </div>
         <div className="start-cols">
           <section>

@@ -4,66 +4,67 @@
    This file only restyles; where things are and how big they are is in app.css. */
 
 :root {
-  /* dark skin (the default) */
-  --ink: #050505;
-  --panel: #0d0d0d;
-  --panel-2: #171717;
-  --panel-3: #242424;
-  --line-soft: #181818;
-  --line: #2a2a2a;
-  --line-strong: #555;
-  --text: #f2f2ef;
-  --muted: #8d8d88;
-  --play: #8fc79b;
-  --rec: #f82524;
-  --amber: #ccb02b;
-  --accent: #e0261f;
-  --focus: #8e9bff;
-  /* text on a block of track colour, whatever the skin */
-  --on-c: #f2f2ef;
-  --lane-alt: #0a0a0a;
+  /* dark skin: a soft charcoal, never pure black */
+  --ink: #151418;
+  --panel: #1b1a1f;
+  --panel-2: #232228;
+  --panel-3: #2e2c34;
+  --line-soft: #232228;
+  --line: #34323b;
+  --line-strong: #5a5763;
+  --text: #ece9e4;
+  --muted: #9a96a0;
+  --play: #9fd3b0;
+  --rec: #ee7b72;
+  --amber: #e6cf8f;
+  --accent: #a9a4f0;
+  --focus: #a9a4f0;
+  /* text on a block of track colour, whatever the skin: the colours are pastels, so it is ink */
+  --on-c: #26222a;
+  --lane-alt: #18171b;
   --sel-in: #fff;
-  --sel-out: #000;
-  --knob-cap: #f2f2ef;
+  --sel-out: #151418;
+  --knob-cap: #ece9e4;
   --knob-hot: #ffffff;
-  --knob-track: #000;
-  --glow: 0.55;
-  --grain: 0.62;
+  --knob-track: #111014;
+  --glow: 0.32;
+  --grain: 0.05;
   --grain-blend: soft-light;
-  --shadow: rgba(0, 0, 0, 0.5);
+  --shadow: rgba(0, 0, 0, 0.35);
   --display: 'Helvetica Neue', Helvetica, 'Inter Variable', Arial, sans-serif;
   --mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --r: 7px;
+  --r: 12px;
   color-scheme: dark;
   font-family: 'Helvetica Neue', Helvetica, 'Inter Variable', Arial, sans-serif;
   font-size: 15px;
 }
 
 :root[data-skin='light'] {
-  --ink: #d6c7b2;
-  --panel: #e7dccb;
-  --panel-2: #efe6d8;
-  --panel-3: #f9f3e8;
-  --line-soft: #d9cbb6;
-  --line: #c2b09a;
-  --line-strong: #8f7a64;
-  --text: #2b1714;
-  --muted: #7d6856;
-  --play: #4c8a63;
-  --rec: #e0301f;
-  --amber: #d9b93a;
-  --accent: #b5151b;
-  --focus: #0f2cec;
-  --lane-alt: #e0d4c1;
-  --sel-in: #2b1714;
-  --sel-out: #f9f3e8;
-  --knob-cap: #3b0016;
-  --knob-hot: #5e0618;
-  --knob-track: #cdbda6;
-  --glow: 0.42;
-  --grain: 0.36;
+  /* light skin (the default): warm off-white, soft ink */
+  --ink: #ebe6de;
+  --panel: #f4f0ea;
+  --panel-2: #faf7f2;
+  --panel-3: #ffffff;
+  --line-soft: #ebe5db;
+  --line: #e0d9cd;
+  --line-strong: #b5ac9e;
+  --text: #26222a;
+  --muted: #7b7580;
+  --play: #7fb797;
+  --rec: #e2605a;
+  --amber: #ecd58a;
+  --accent: #7f7bd6;
+  --focus: #7f7bd6;
+  --lane-alt: #efeae2;
+  --sel-in: #26222a;
+  --sel-out: #ffffff;
+  --knob-cap: #3a3540;
+  --knob-hot: #26222a;
+  --knob-track: #e1dacf;
+  --glow: 0.3;
+  --grain: 0.04;
   --grain-blend: multiply;
-  --shadow: rgba(40, 30, 10, 0.22);
+  --shadow: rgba(60, 45, 70, 0.14);
   color-scheme: light;
 }
 
@@ -667,21 +668,72 @@ h1, h2, .dialog h2, .strip-name, .start h1, .song-name {
 .steps strong { font-weight: 700; }
 
 
-/* ------------------------------------------------------------ the poster carried into the app */
+/* ------------------------------------------------------------ calm
+   Soft pastel blocks on quiet surfaces. Everything that holds things has rounded corners, everything you press is a
+   pill. No hard outlines, no heavy grain: depth comes from a shade of surface and a faint, tinted shadow. */
 
-/* dialog titles are set in the same serif as the name on the front page */
+.strip, .tile, .fx-slot, .param-group, .amp-knobs, .keys-player, .slot { border-radius: 16px !important; }
+.dialog { border-radius: 24px !important; box-shadow: 0 30px 80px -30px var(--shadow), 0 0 0 1px var(--line) !important; }
+.menu, .ctx, .toast { border-radius: 14px !important; }
+.pad { border-radius: 16px !important; }
+.step { border-radius: 8px !important; }
+.clip { border-radius: 9px !important; box-shadow: none; }
+.clip.sel { box-shadow: 0 0 0 2px var(--sel-out), 0 0 0 4px var(--text); }
+.loop-band { border-radius: 8px !important; }
+.fx-chip { border-radius: 999px !important; }
+input, textarea { border-radius: 12px !important; }
+.wkey { border-radius: 0 0 9px 9px !important; }
+.bkey { border-radius: 0 0 6px 6px !important; }
+.track-strip { border-radius: 0 6px 6px 0; }
+
+/* surfaces: no rules drawn round things, a shade of difference instead */
+.btn { box-shadow: none; background: var(--panel-3); }
+:root[data-skin='light'] :is(.btn, .tbtn, .seg, select, .strip, .dialog, .pad, .step, .tile, .fx-slot, .param-group, .keys-player, .song-name) {
+  box-shadow: none;
+}
+:root[data-skin='light'] :is(.btn, select, .tile, .strip, .pad) { box-shadow: 0 1px 2px var(--shadow); }
+:root[data-skin='light'] .topbar,
+:root[data-skin='light'] .bottom { border-color: var(--line); }
+.topbar, .toolbar, .bottom, .track-head, .arr-row, .lane { border-color: var(--line-soft); }
+
+/* a switch that is on, the open view and the open tab are a soft fill, not an outline or a red rule */
+.btn.toggle.on { background: var(--text); color: var(--panel-3); }
+.seg button.on { background: var(--panel-3); box-shadow: 0 1px 3px var(--shadow); }
+.btn.on, .btn.icon-btn.on { background: var(--amber); color: var(--on-c); }
+
+/* record: a gentle coral with a soft halo, no hard glow */
+.transport .rec.on, .btn.rec.on { box-shadow: 0 0 0 6px color-mix(in srgb, var(--rec) 22%, transparent); }
+
+/* the name on a mix track sits on a small frosted chip */
+.arr-row.bus .clip-name {
+  background: rgba(255, 255, 255, 0.7);
+  color: #26222a;
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
+/* mix tracks and the master: one pastel running quietly into its neighbours */
+.strip.master {
+  --c: #c9a0dc;
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    linear-gradient(90deg, #f4bd8b, #f0a9bf, #c9a0dc, #a9b6f0, #b7d6bf) border-box;
+}
+.strip.master .fader-fill { background: linear-gradient(0deg, #b7d6bf, #a9b6f0, #c9a0dc, #f0a9bf, #f4bd8b); }
+.strip { border-top-width: 8px; }
+
+/* dialog titles keep the serif of the name, a little smaller */
 .dialog h2 {
   font-family: 'Gloock', Georgia, serif;
   font-weight: 400;
-  font-size: 30px;
-  letter-spacing: -0.02em;
-  line-height: 1;
+  font-size: 26px;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
   text-transform: none;
 }
 
-/* the open tab of the bottom panel and the chosen view are marked in red */
-.tabs button.on, .tab.on { box-shadow: inset 0 2px 0 var(--accent); }
-.seg button.on { box-shadow: inset 0 -2px 0 var(--accent); }
-
-/* a rougher, more photocopied grain */
-body::after { filter: contrast(1.5); }
+/* type: lighter weights and looser tracking read calmer than tight heavy capitals */
+h1, h2, .strip-name, .song-name { font-weight: 600; letter-spacing: -0.01em; }
+.strip-name, .song-name, .plugin-name { font-weight: 600; }
+.steps { margin: 4px 0 18px; padding-left: 22px; display: grid; gap: 10px; line-height: 1.45; color: var(--text); }
+.steps strong { font-weight: 600; }

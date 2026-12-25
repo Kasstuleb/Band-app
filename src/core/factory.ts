@@ -5,21 +5,22 @@ import { barBeats, DRUM_VOICES, uid } from './time'
 import { PROJECT_VERSION, type AudioClip, type MidiClip, type Note, type Pattern, type PatternClip, type PluginState, type Project, type Track } from './types'
 
 /** Track colours: eight inks taken from Siri's palettes. In the same order as the sets they replace, so old songs map across. */
-export const COLORS = ['#f82524', '#ccb02b', '#c3dbc3', '#d7afc7', '#0f2cec', '#9d015d', '#e44b81', '#f05807']
+export const COLORS = ['#f2a391', '#ecd58a', '#b7d6bf', '#d9b6cd', '#a9b6f0', '#c9a0dc', '#f0a9bf', '#f4bd8b']
 /** Where a track is a mix of others (a bus) its colour opens into the whole run of the palette it comes from. */
 const MIX: Record<string, string> = {
-  '#f82524': '#3b0016, #c71b20, #f0433d, #d1c0a6, #c3dbc3',
-  '#ccb02b': '#3b0016, #11344f, #f82524, #e46227, #ccb02b',
-  '#c3dbc3': '#172a28, #a94b21, #f25c1e, #fb83a3, #fa97ec, #c3dbc3',
-  '#d7afc7': '#4a3e3e, #d04978, #ef5710, #e87241, #d7afc7',
-  '#0f2cec': '#00045b, #0d26d6, #7476b8, #e0cda4, #fff5e1',
-  '#9d015d': '#fe3000, #b50d46, #950650, #601f17, #172a28',
-  '#e44b81': '#f05807, #e44b81, #da98b7, #f7e68e',
-  '#f05807': '#6d1d14, #ed571c, #fc7d8b, #fb8eca, #c7b299',
+  '#f2a391': '#f4bd8b, #f2a391, #f0a9bf',
+  '#ecd58a': '#f4bd8b, #ecd58a, #b7d6bf',
+  '#b7d6bf': '#ecd58a, #b7d6bf, #a9b6f0',
+  '#d9b6cd': '#f0a9bf, #d9b6cd, #a9b6f0',
+  '#a9b6f0': '#b7d6bf, #a9b6f0, #c9a0dc',
+  '#c9a0dc': '#a9b6f0, #c9a0dc, #f0a9bf',
+  '#f0a9bf': '#f2a391, #f0a9bf, #c9a0dc',
+  '#f4bd8b': '#ecd58a, #f4bd8b, #f2a391',
 }
 /** The colour stops of a mix track, for a CSS gradient. */
 export const mixColors = (c: string) => MIX[c.toLowerCase()] ?? `${c}, ${c}`
 const OLD_COLORS = [
+  ...['#f82524', '#ccb02b', '#c3dbc3', '#d7afc7', '#0f2cec', '#9d015d', '#e44b81', '#f05807'],
   // the first MUSI drafts
   ...['#e2391c', '#eb9a0a', '#0c7a58', '#0e6c8a', '#1c3fd6', '#5a3bd2', '#cf3f8c', '#7d1f2c'],
   ...['#ff5831', '#ffd93b', '#31db92', '#96deea', '#1569ff', '#9292ff', '#ff7bdd', '#ff8b0d'],

@@ -78,7 +78,7 @@ export function playExample(trackId: ID, kind: 'drums' | 'bass' | 'chord' | 'not
 export function setSkin(skin: 'dark' | 'light') {
   document.documentElement.dataset.skin = skin
   // the browser's own bars (the address bar, the iPad's status bar) take the colour of the page
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', skin === 'light' ? '#e7dccb' : '#050505')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', skin === 'light' ? '#f4f0ea' : '#1b1a1f')
   local.set('musi.skin', skin)
   ui.set({ skin })
 }

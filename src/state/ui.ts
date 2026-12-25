@@ -105,7 +105,7 @@ class UI {
     pedal: false,
     pedalSuspect: false,
     pedalFlip: false,
-    skin: 'dark',
+    skin: 'light',
     example: true,
     tapSound: true,
     inputOn: false,
