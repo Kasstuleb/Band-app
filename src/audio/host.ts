@@ -16,6 +16,7 @@ import { AUDITION_ID, clipsMsg, songMsg, trackMsg, type FromEngine, type ToEngin
 import type { StretchDone, StretchJob } from '../engine/stretch.worker'
 import workletUrl from '../engine/worklet.ts?worker&url'
 import { getAudio, putAudio } from '../state/audiostore'
+import { builtinAudio } from '../core/drumkit'
 import { anyClip } from '../core/ops'
 import { store } from '../state/store'
 import { local } from '../state/claude'
@@ -286,8 +287,15 @@ class Host {
     if (!this.ctx) return
     this.loading.add(id)
     try {
-      const blob = await getAudio(id)
-      if (!blob) return
+      let blob = await getAudio(id)
+      if (!blob) {
+        // a sound that ships with the app (a recorded drum kit) is fetched once and then kept like any other audio
+        const url = builtinAudio(id)
+        const res = url ? await fetch(url) : null
+        if (!res || !res.ok) return
+        blob = await res.blob()
+        void putAudio(id, blob).catch(() => {})
+      }
       const buf = await this.ctx.decodeAudioData(await blob.arrayBuffer())
       this.addBuffer(id, buf)
     } catch (err) {

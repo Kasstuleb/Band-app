@@ -1,0 +1,11 @@
+The drum recordings in this folder are in the public domain (Creative Commons Zero).
+
+They were cut from the Stargate sample pack (https://github.com/stargatedaw/stargate-sample-pack),
+which gathers CC0 sounds from:
+
+- Karoryfer Samples: Big Rusty Drums, Unruly Drums and Swirly Drums (kicks, snares, hi-hats, toms, cymbals, jingles)
+- Versilian Studios: VSCO 2 Community Edition (cowbell)
+- freesound.org CC0 uploads: handclap01 by bastianpusch, claps by synthnisse, timbales rimshot by sassaby
+
+No credit is required. Thank you all the same.
+scripts/make_kits.py says which file became which.

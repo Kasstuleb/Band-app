@@ -217,7 +217,7 @@ describe('putting loops into the song', () => {
 
   it('a drum loop becomes patterns on a drum track with no beat, and notes on one that has a beat of its own', () => {
     const p = newProject()
-    const drums = instTrack('drums', 'Deep Analog Kit', 'Drums', 0)
+    const drums = instTrack('drums', the('sunday-soul-drums').preset, 'Drums', 0)
     p.tracks = [drums]
     const r = addLoop(p, the('sunday-soul-drums'), 0)!
     expect([r.track, r.newTrack]).toEqual([drums.id, false])

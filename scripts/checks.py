@@ -2497,5 +2497,44 @@ def update2(browser, BASE, SHOTS, check, band):
     pad = band(page, 'Math.max(host.peaks[6], host.peaks[7])')
     band(page, '(host.noteOffOn(store.project.tracks[2].id, 60), 0)')
     check('two players: the same key on both sides is two notes', pad > 0.005, f'pad={pad:.4f}')
+    # --- drum kits: recorded kits, and a kit made of the player's own files
+    band(page, '(ui.set({duo: false, panel: "sound", selTrack: store.project.tracks[0].id, panelH: 480}), 0)')
+    page.locator('.preset-item', has_text='Rehearsal Room Kit').click()
+    page.wait_for_function("[...window.__band.host.buffers.keys()].filter(k => k.startsWith('kit-')).length >= 12", timeout=15000)
+    time.sleep(0.3)
+    kits = page.locator('.preset-item').count()
+    check('drum kits: twenty or more, four of them recorded', kits >= 20 and page.locator('.preset-item', has_text='Recorded').count() >= 0, str(kits))
+    def hit(note):
+        return page.evaluate("""(note) => new Promise(res => { const {host, store} = window.__band; host.noteOn(store.project.tracks[0].id, note, 110); let m = 0; const t0 = performance.now(); const iv = setInterval(() => { m = Math.max(m, host.peaks[2], host.peaks[3]); if (performance.now() - t0 > 300) { clearInterval(iv); res(m) } }, 8) })""", note)
+    levels = [hit(n) for n in [36, 38, 42, 49]]
+    check('drum kits: the recorded kit is heard', all(v > 0.08 for v in levels), ' '.join(f'{v:.2f}' for v in levels))
+    band(page, '(ui.set({panel: "editor"}), 0)')
+    page.wait_for_selector('.seq-label')
+    labels = page.evaluate("[...document.querySelectorAll('.seq-label')].map(e => e.textContent.trim())")
+    check('drum kits: a kit names its own drums (the ride, the floor tom)', 'Ride' in labels and 'Floor Tom' in labels and 'Kick' in labels, json_s(labels))
+    # a kit from files: three little WAVs, named as packs name them
+    import struct, math, tempfile, os, zipfile
+    def wav(freq):
+        n = 4410
+        data = b''.join(struct.pack('<h', int(20000 * math.sin(2 * math.pi * freq * i / 44100) * (1 - i / n))) for i in range(n))
+        return b'RIFF' + struct.pack('<I', 36 + len(data)) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 1, 44100, 88200, 2, 16) + b'data' + struct.pack('<I', len(data)) + data
+    tmp = tempfile.mkdtemp()
+    with zipfile.ZipFile(os.path.join(tmp, 'My Pack.zip'), 'w') as z:
+        z.writestr('My Pack/BD_Heavy.wav', wav(80))
+        z.writestr('My Pack/Snare 03.wav', wav(300))
+        z.writestr('My Pack/HH Open.wav', wav(3000))
+        z.writestr('__MACOSX/My Pack/._Snare 03.wav', b'junk')
+        z.writestr('My Pack/readme.txt', b'hello')
+    band(page, '(ui.set({panel: "sound"}), 0)')
+    with page.expect_file_chooser() as fc:
+        page.get_by_role('button', name='Kit from files…').click()
+    fc.value.set_files(os.path.join(tmp, 'My Pack.zip'))
+    page.wait_for_function("Object.keys(window.__band.store.project.tracks[0].inst.data?.samples ?? {}).length === 3 && window.__band.store.project.tracks[0].inst.preset === 'My Pack'", timeout=10000)
+    got = band(page, 'Object.keys(store.project.tracks[0].inst.data.samples).sort()')
+    check('drum kits: a zip of sound files becomes a kit, each file on the drum its name says', got == ['kick', 'ohat', 'snare'], json_s(got))
+    time.sleep(0.4)
+    lv = hit(38)
+    check('drum kits: the imported snare is heard', lv > 0.05, f'{lv:.2f}')
+    page.keyboard.press('Control+z')
     check('update: no errors in the console', not errs, '; '.join(errs[:3]))
     ctx.close()

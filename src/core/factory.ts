@@ -285,7 +285,7 @@ export const TEMPLATES: Template[] = [
       const vocal = newTrack('audio', 'Vocal', 6)
       vocal.fx = chain('Vocal: clear and present')
       vocal.sends = [{ bus: reverb.id, level: 0.2 }]
-      const dr = instTrack('drums', 'Club Punch Kit', 'Drums', 3)
+      const dr = instTrack('drums', 'Rehearsal Room Kit', 'Drums', 3)
       dr.patterns = [
         drawPattern('A', { kick: 'X.....x.x.x.....', snare: '....X.......X...', chat: 'x.x.x.x.x.x.x.x.' }),
         drawPattern('B', { kick: 'X.....x.x.x.....', snare: '....X.......X.xx', chat: 'x.x.x.x.x.x.x...', cym: '................' }),

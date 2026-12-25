@@ -111,7 +111,7 @@ const SETS: LoopSet[] = [
     bpm: 120,
     minor: false,
     prog: '1 5 6 4',
-    drums: { style: 'rock', kit: 'Club Punch Kit', complexity: 0.5, loudness: 0.7 },
+    drums: { style: 'rock', kit: 'Rehearsal Room Kit', complexity: 0.5, loudness: 0.7 },
     parts: [
       bass('Picked Bass', 'Picked Bass', 'Driving eighth notes on the root.', 'r_r_r_r_r_r_r_r_ r_r_r_r_r_r_5_a_', { gate: 0.82 }),
       chords('Piano', 'keys', 'Bright Pop Piano', 'Piano', 'Steady eighth-note chords.', 'x_c_c_c_C_c_c_c_', { gate: 0.8, vel: 84 }),
@@ -126,7 +126,7 @@ const SETS: LoopSet[] = [
     minor: false,
     prog: '1 6 2 5',
     sevenths: true,
-    drums: { style: 'motown', kit: 'Deep Analog Kit', complexity: 0.4, loudness: 0.55 },
+    drums: { style: 'motown', kit: 'Dead Seventies Kit', complexity: 0.4, loudness: 0.55 },
     parts: [
       bass('Old Flatwound Bass', 'Soul Bass', 'Round and melodic, walking up into each chord.', 'r__r__5_r___3_a_', { gate: 0.9 }),
       chords('Electric Piano', 'keys', 'Classic Tine Electric Piano', 'Electric Piano', 'Warm seventh chords on every beat.', 'x___c___c___c_c_', { gate: 0.85, vel: 80 }),
@@ -241,7 +241,7 @@ const SETS: LoopSet[] = [
     bpm: 70,
     minor: false,
     prog: '6 4 1 5',
-    drums: { style: 'ballad', kit: 'Deep Analog Kit', complexity: 0.35, loudness: 0.45, fills: 0.3 },
+    drums: { style: 'ballad', kit: 'Rehearsal Room Kit', complexity: 0.35, loudness: 0.45, fills: 0.3 },
     parts: [
       bass('Fingered Bass', 'Bass', 'One long note a bar, with a step up at the end.', 'r___________r_a_', { gate: 0.97, vel: 88 }),
       chords('Piano', 'keys', 'Ballad Piano, Long Ring', 'Piano', 'A rolling broken chord.', 'l___2_3_4___3_2_', { gate: 1.6, vel: 78 }),
@@ -281,11 +281,11 @@ const SETS: LoopSet[] = [
 
 /** Drum loops that are not part of a set: one for each style the drummer knows that no set uses, and a few plainer or busier takes. */
 const DRUM_EXTRAS: { name: string; genre: string; style: string; kit: string; complexity: number; loudness: number; fills: number }[] = [
-  { name: 'Half-Time Stomp', genre: 'Rock', style: 'halftime', kit: 'Club Punch Kit', complexity: 0.5, loudness: 0.8, fills: 0.5 },
+  { name: 'Half-Time Stomp', genre: 'Rock', style: 'halftime', kit: 'Big Room Rock Kit', complexity: 0.5, loudness: 0.8, fills: 0.5 },
   { name: 'Boom Bap Break', genre: 'Hip-hop', style: 'boombap', kit: 'Dusty Lo-Fi Kit', complexity: 0.5, loudness: 0.65, fills: 0.2 },
   { name: 'Machine Room', genre: 'Techno', style: 'techno', kit: 'Tight Dance Kit', complexity: 0.6, loudness: 0.75, fills: 0.1 },
   { name: 'Two-Step Shuffle', genre: 'Garage', style: 'garage', kit: 'Tight Dance Kit', complexity: 0.55, loudness: 0.65, fills: 0.2 },
-  { name: 'Simple Rock Beat', genre: 'Pop rock', style: 'rock', kit: 'Deep Analog Kit', complexity: 0.1, loudness: 0.55, fills: 0 },
+  { name: 'Simple Rock Beat', genre: 'Pop rock', style: 'rock', kit: 'Garage Kit', complexity: 0.1, loudness: 0.55, fills: 0 },
   { name: 'Busy Rock Beat', genre: 'Pop rock', style: 'rock', kit: 'Club Punch Kit', complexity: 0.9, loudness: 0.85, fills: 0.8 },
   { name: 'Soft Pop Beat', genre: 'Pop', style: 'pop', kit: 'Deep Analog Kit', complexity: 0.3, loudness: 0.4, fills: 0.2 },
   { name: 'Big Pop Beat', genre: 'Pop', style: 'pop', kit: 'Club Punch Kit', complexity: 0.8, loudness: 0.8, fills: 0.6 },

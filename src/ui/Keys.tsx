@@ -2,7 +2,8 @@ import { flipPedal, initMidi, midiReport, midiStatus, releasePedal } from '../au
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { host } from '../audio/host'
 import { zonesOf } from '../core/sampler'
-import { DRUM_NOTES, DRUM_VOICES, noteName } from '../core/time'
+import { drumNames } from '../core/drumkit'
+import { DRUM_NOTES, noteName } from '../core/time'
 import type { Track } from '../core/types'
 import { useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
@@ -81,7 +82,7 @@ function surface(track: Track) {
   // a sampler whose sounds each sit on one key is played from pads, like the drum machine
   const kitPads = kit.length > 1 && kit.every((z) => z.lo === z.hi) ? kit.slice(0, 32).map((z) => ({ note: z.lo, label: /^Slice /.test(z.name) ? z.name.replace('Slice ', '') : z.name })) : null
   const drums = track.inst?.type === 'drums' || !!kitPads
-  const pads = kitPads ?? DRUM_VOICES.map((label, i) => ({ note: DRUM_NOTES[i], label }))
+  const pads = kitPads ?? drumNames(track.inst?.data).map((label, i) => ({ note: DRUM_NOTES[i], label }))
   return { drums, pads }
 }
 

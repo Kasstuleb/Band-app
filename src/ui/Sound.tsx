@@ -13,7 +13,7 @@ import { pickFile } from '../state/files'
 import { deleteItem, exportItem, importItems, saveItem, useLibrary, type LibItem } from '../state/library'
 import { store, useProject } from '../state/store'
 import { askConfirm, askText, ui, useUI } from '../state/ui'
-import { applyPreset, auditionKind, importAudioFile, playExample, setExample, setParam, setTrackChain } from './actions'
+import { applyPreset, AUDIO_TYPES, auditionKind, importAudioFile, importDrumKit, playExample, setExample, setParam, setTrackChain } from './actions'
 import { CHAIN_PRESETS } from '../core/chains'
 import { Choice, Icon, IconBtn, Knob, Seg, useFrame } from './controls'
 import { SamplerEditor } from './SamplerEditor'
@@ -231,6 +231,19 @@ function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState
         <button type="button" className="btn small" onClick={() => savePreset(plugin, def)}>
           Save as…
         </button>
+        {def.id === 'drums' ? (
+          <button
+            type="button"
+            className="btn small"
+            title="Make a kit from your own sound files, or a zip of them. Files are matched to drums by name: kick, snare, hat, tom, crash…"
+            onClick={async () => {
+              const files = await pickFile(AUDIO_TYPES + ',.zip,application/zip', true)
+              if (files.length) await importDrumKit(trackId, files)
+            }}
+          >
+            Kit from files…
+          </button>
+        ) : null}
         <button
           type="button"
           className="btn small"

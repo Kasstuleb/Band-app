@@ -8,7 +8,9 @@ import type { Pattern, Track } from '../core/types'
 import { P } from '../engine/plugin'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
-import { addRegion, clipboard, setTapSound } from './actions'
+import { drumNames, kitOf, DRUM_IDS } from '../core/drumkit'
+import { pickFile } from '../state/files'
+import { addRegion, AUDIO_TYPES, clipboard, setDrumSample, setTapSound } from './actions'
 import { IconBtn, Knob, useFrame } from './controls'
 import { DrummerPanel } from './Drummer'
 import { key, openMenu, type CtxItem } from './ContextMenu'
@@ -41,6 +43,7 @@ function playingStep(track: Track, beat: number): { pattern: number; step: numbe
 export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | null }) {
   const sel = useUI((s) => s.pattern)
   const tapSound = useUI((s) => s.tapSound)
+  const names = drumNames(track.inst?.data)
   const idx = Math.min(sel, Math.max(0, track.patterns.length - 1))
   const pat: Pattern | undefined = track.patterns[idx]
   const clip = useProject((p) => {
@@ -180,8 +183,8 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
     { label: 'Medium', checked: vel > 75 && vel < 115, onClick: () => setVel(v, s, 100) },
     { label: 'Soft', checked: vel > 0 && vel <= 75, onClick: () => setVel(v, s, 60) },
     { label: 'Off', checked: vel === 0, onClick: () => setVel(v, s, 0) },
-    { label: `Fill the ${DRUM_VOICES[v]} row`, sep: true, onClick: () => fillRow(v, 1) },
-    { label: `Clear the ${DRUM_VOICES[v]} row`, onClick: () => fillRow(v, 0) },
+    { label: `Fill the ${names[v]} row`, sep: true, onClick: () => fillRow(v, 1) },
+    { label: `Clear the ${names[v]} row`, onClick: () => fillRow(v, 0) },
     ...patternMenu().map((it, i) => (i === 0 ? { ...it, sep: true } : it)),
   ]
 
@@ -213,6 +216,19 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
           if (p && p.lanes[v]) p.lanes[v] = [...p.lanes[v].slice(1, p.steps), p.lanes[v][0], ...p.lanes[v].slice(p.steps)]
         }),
     },
+    ...(track.inst?.type === 'drums'
+      ? [
+          {
+            label: `Use a sound file for ${names[v]}…`,
+            sep: true,
+            onClick: async () => {
+              const [f] = await pickFile(AUDIO_TYPES)
+              if (f) await setDrumSample(track.id, v, f)
+            },
+          },
+          ...(kitOf(track.inst.data).samples?.[DRUM_IDS[v]] ? [{ label: `Back to the built-in ${DRUM_VOICES[v]}`, onClick: () => void setDrumSample(track.id, v, null) }] : []),
+        ]
+      : []),
     { label: 'Clear this row', icon: 'trash', danger: true, sep: true, onClick: () => fillRow(v, 0) },
   ]
 
@@ -344,8 +360,8 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
       <div className="seq-scroll" hidden={mode === 'drummer'}>
         <div className="seq-grid" ref={grid} style={{ '--steps': pat.steps } as CSSProperties}>
           <div className="seq-cursor" ref={cursor} />
-          {DRUM_VOICES.map((name, v) => (
-            <div className="seq-row" key={name}>
+          {names.map((name, v) => (
+            <div className="seq-row" key={v}>
               <button
                 type="button"
                 className="seq-label"
