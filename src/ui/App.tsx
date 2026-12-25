@@ -10,6 +10,7 @@ import { flushSave } from '../state/projects'
 import { addRegion, AUDIO_TYPES, copySelectedClip, cutSelectedClip, deleteSelectedClip, duplicateSelectedClip, importAudioFile, nudgeSelectedClip, pasteCopiedClip, rippleDeleteSelectedClip, splitAtPlayhead, stepPlayhead, trimSelectedClip, zoomBy } from './actions'
 import { ContextMenuHost } from './ContextMenu'
 import { Arrange } from './Arrange'
+import { VibratoBloom } from './Bloom'
 import { AudioEditor } from './AudioEditor'
 import { Icon, IconBtn } from './controls'
 import { Dialogs, Start } from './Dialogs'
@@ -133,6 +134,7 @@ export function App() {
         {view === 'mixer' ? <Mixer /> : view === 'launcher' ? <Launcher /> : <Arrange />}
       </main>
       <Bottom key={'bottom-' + skin} />
+      <VibratoBloom />
       <Dialogs extra={<ExtraDialogs />} />
       <ContextMenuHost />
       <TooltipHost />

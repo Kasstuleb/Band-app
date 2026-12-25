@@ -737,11 +737,15 @@ class Host {
     return insts.length > 1 ? insts[(i + 1) % insts.length].id : null
   }
 
+  /** Told of every note played here as it starts and ends, on whatever it is played (screen, MIDI, typing keyboard). */
+  onNote = new Set<(track: ID, note: number, on: boolean) => void>()
+
   noteOn(trackId: ID | null, note: number, vel: number) {
     if (!trackId || note < 0 || note > 127) return
     this.held.set(note, trackId)
     this.post({ t: 'noteOn', id: trackId, note, vel })
     this.jam?.note(trackId, note, vel, true)
+    for (const fn of this.onNote) fn(trackId, note, true)
   }
 
   noteOff(_trackId: ID | null, note: number) {
@@ -750,6 +754,7 @@ class Host {
     if (id) {
       this.post({ t: 'noteOff', id, note })
       this.jam?.note(id, note, 0, false)
+      for (const fn of this.onNote) fn(id, note, false)
     }
   }
 
@@ -758,6 +763,7 @@ class Host {
     if (this.held.get(note) === trackId) this.held.delete(note)
     this.post({ t: 'noteOff', id: trackId, note })
     this.jam?.note(trackId, note, 0, false)
+    for (const fn of this.onNote) fn(trackId, note, false)
   }
 
   /** Called when everything is silenced (Stop while stopped): others that hold notes let go too. */

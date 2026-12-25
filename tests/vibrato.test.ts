@@ -69,4 +69,11 @@ describe('vibrato', () => {
     expect(peak).toBeGreaterThan(0.45)
     expect(peak).toBeLessThan(0.55)
   })
+
+  it('goes on for as long as the note is held', () => {
+    const out = run({ depth: 25, rate: 5.5, onset: 0.25 }, 12, sine(440))
+    const s = swing(out, 440, 11, 12)
+    expect(s.hi).toBeGreaterThan(20)
+    expect(s.lo).toBeLessThan(-20)
+  })
 })
