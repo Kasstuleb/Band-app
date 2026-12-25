@@ -193,7 +193,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
       setSel(new Set((clipRef.current?.notes ?? []).map((n) => n.id)))
       return true
     }
-    shortcuts.onNudge = (dx, dy, big) => nudge(dx * gridRef.current, dy * (big ? 12 : 1))
+    shortcuts.onNudge = (dx, dy, big) => nudge(dx * gridRef.current, dy * (big ? 12 : 1)) || (prev.onNudge?.(dx, dy, big) ?? false)
     return () => {
       Object.assign(shortcuts, prev)
     }
@@ -601,7 +601,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     if (e.ctrlKey || e.metaKey) {
       const r = cv.current!.getBoundingClientRect()
       const at = beatAt(e.clientX - r.left)
-      v.ppb = Math.min(400, Math.max(12, v.ppb * (e.deltaY < 0 ? 1.12 : 0.89)))
+      v.ppb = Math.min(400, Math.max(12, v.ppb * Math.exp(-Math.max(-30, Math.min(30, e.deltaY)) * 0.01)))
       v.sx = at - (e.clientX - r.left - KEY_W) / v.ppb
     } else {
       v.sx += (e.shiftKey ? e.deltaY : e.deltaX) / v.ppb

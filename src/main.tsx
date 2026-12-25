@@ -24,6 +24,8 @@ import './ui/poster.css'
 import '@fontsource/gloock/400.css'
 
 initKeyboard()
+// A pinch on a trackpad (a wheel with Ctrl held) zooms the timeline or the piano roll under it, never the whole page.
+window.addEventListener('wheel', (e) => void (e.ctrlKey && e.preventDefault()), { passive: false })
 keepAwake()
 // the skin goes on before anything is drawn
 {

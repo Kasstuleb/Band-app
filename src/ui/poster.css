@@ -307,3 +307,24 @@
 .p-marks { opacity: 0.55; }
 .start.poster .tile, .start.poster .btn, .start.poster .btn.primary, .start.poster .project-open { border-radius: 6px !important; }
 .start.poster .start-hero p { border-radius: 4px; }
+
+/* a phone held upright: the line of text sits under the poster, so the name is not covered */
+@media (max-width: 560px) {
+  .start.poster .start-hero {
+    height: clamp(380px, 56vh, 520px);
+    margin-bottom: 104px;
+  }
+  .start.poster .start-hero p {
+    top: calc(100% + 14px);
+    bottom: auto;
+    max-width: none;
+    padding: 0;
+    background: none;
+    color: var(--pen);
+    font-size: 15px;
+  }
+  .start.poster .start-hero h1 {
+    bottom: 0.36em;
+    font-size: clamp(96px, 31vw, 250px);
+  }
+}

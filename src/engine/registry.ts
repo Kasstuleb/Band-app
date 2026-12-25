@@ -3,6 +3,7 @@ import { amp, bitcrusher, fuzz, overdrive } from './effects/drive'
 import { compressor, deesser, eq, gate, limiter } from './effects/dynamics'
 import { chorus, doubler, flanger, phaser, tremolo, vibrato } from './effects/modulation'
 import { delay, distortion, octaver } from './effects/guitar'
+import { harmony } from './effects/harmony'
 import { filter, hall, pump, punch, stereo, tape } from './effects/more'
 import { plate, spring } from './effects/reverb'
 import { drums } from './instruments/drums'
@@ -49,6 +50,7 @@ export const PLUGINS: PluginDef[] = [
   distortion,
   fuzz,
   octaver,
+  harmony,
   bitcrusher,
   tape,
   amp,

@@ -15,7 +15,7 @@ import { deleteItem, exportItem, importItems, saveItem, useLibrary, type LibItem
 import { store, useProject } from '../state/store'
 import { askConfirm, askText, ui, useUI } from '../state/ui'
 import { applyPreset, AUDIO_TYPES, auditionKind, importAudioFile, importDrumKit, playExample, setExample, setParam, setTrackChain } from './actions'
-import { CHAIN_PRESETS } from '../core/chains'
+import { CHAIN_PRESETS, tuneToSong } from '../core/chains'
 import { Choice, Icon, IconBtn, Knob, Seg, useFrame } from './controls'
 import { SamplerEditor } from './SamplerEditor'
 import { showLane } from './Automation'
@@ -510,7 +510,7 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
       if (l) fn(l)
     })
   const add = (type: string) => {
-    const pl = newPlugin(type)
+    const [pl] = tuneToSong([newPlugin(type)], store.project.key)
     edit((fx) => void fx.push(pl))
     setOpen(pl.id)
   }
@@ -567,7 +567,7 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
               if (!v) return
               const preset = CHAIN_PRESETS.find((c) => c.name === v)
               const mine = chains.find((c) => c.id === v)
-              if (preset) loadChain(preset.build())
+              if (preset) loadChain(tuneToSong(preset.build(), store.project.key))
               else if (mine?.chain) loadChain(mine.chain)
             }}
           >
@@ -762,7 +762,7 @@ export function FxPicker() {
   const all = effects()
   if (!at) return null
   const add = (type: string) => {
-    const pl = newPlugin(type)
+    const [pl] = tuneToSong([newPlugin(type)], store.project.key)
     store.update((p) => {
       const l = fxList(p, at.track)
       if (l) l.splice(Math.max(0, Math.min(l.length, at.at)), 0, pl)

@@ -1,13 +1,23 @@
 import { defaults } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
 import { uid } from './time'
-import type { PluginState } from './types'
+import type { PluginState, Project } from './types'
 
 const fx = (type: string, preset?: string, over?: Record<string, number>): PluginState => {
   const def = getPlugin(type)
   if (!def) throw new Error('Unknown plugin: ' + type)
   const pre = (preset ? def.presets.find((p) => p.name === preset) : undefined) ?? def.presets[0]
   return { id: uid(), type, params: { ...defaults(def), ...(pre?.params ?? {}), ...(over ?? {}) }, bypass: false, preset: pre?.name ?? '', adv: false }
+}
+
+/** Effects that follow a key (Harmony) are set to the song's key as they are added. A song with no key set counts as C major. */
+export function tuneToSong<T extends PluginState[]>(fx: T, key: Project['key']): T {
+  for (const f of fx) {
+    if (f.type !== 'harmony' || !key) continue
+    f.params.key = key.root
+    if (key.scale !== 'own') f.params.scale = key.scale === 'minor' ? 1 : 0
+  }
+  return fx
 }
 
 /** Build a ready-made chain by name. */
@@ -57,6 +67,56 @@ export const CHAIN_PRESETS: { name: string; desc: string; build(): PluginState[]
     name: 'Vocal: old radio',
     desc: 'Narrow band, some grit, spring reverb.',
     build: () => [fx('eq', 'Small radio'), fx('deesser', 'Gentle'), fx('compressor', 'Hard catch', { makeup: 4 }), fx('overdrive', 'Warm push'), fx('spring', 'Short and dark')],
+  },
+  {
+    name: 'Vocal: airy pop',
+    desc: 'Tight and bright with air on top, a slap of echo and a short plate. Sits on top of a busy beat.',
+    build: () => [
+      fx('eq', 'Low cut 90 Hz', { hp: 100 }),
+      fx('deesser', 'Normal'),
+      fx('compressor', 'Vocal leveler', { thresh: -24, ratio: 4, makeup: 6 }),
+      fx('eq', 'Bright air'),
+      fx('delay', 'Slap', { mix: 0.1 }),
+      fx('plate', 'Vocal plate', { mix: 0.14 }),
+    ],
+  },
+  {
+    name: 'Vocal: harmonies added',
+    desc: 'The lead, cleaned up, with a third above and a fifth above sung along in the song’s key.',
+    build: () => [
+      fx('eq', 'Low cut 90 Hz'),
+      fx('deesser', 'Normal'),
+      fx('compressor', 'Vocal leveler'),
+      fx('harmony', 'Third and fifth above', { level: 0.4 }),
+      fx('plate', 'Vocal plate', { mix: 0.18 }),
+    ],
+  },
+  {
+    name: 'Vocal: backing, tucked behind',
+    desc: 'For doubles and backing takes: thinner, softer on top, wide and further back, so they blend under the lead.',
+    build: () => [
+      fx('eq', 'Low cut 90 Hz', { hp: 160 }),
+      fx('deesser', 'Strong'),
+      fx('compressor', 'Vocal leveler', { thresh: -28, ratio: 5, makeup: 5 }),
+      fx('eq', 'Flat', { m2F: 3000, m2G: -3, hsG: -2 }),
+      fx('doubler', 'Wide stack', { mix: 0.45 }),
+      fx('hall', 'Vocal hall', { mix: 0.3 }),
+    ],
+  },
+  {
+    name: 'Blend: glue for a group',
+    desc: 'For a bus that several tracks play into (all the vocals, the whole beat): gentle compression and tape so they move as one.',
+    build: () => [fx('eq', 'Flat', { hp: 30 }), fx('compressor', 'Gentle glue'), fx('tape', 'Warm glue')],
+  },
+  {
+    name: 'Blend: room for the voice',
+    desc: 'For the beat or the instruments under a singer: a dip where the voice lives and a little less top, so the voice comes through without turning it up.',
+    build: () => [fx('eq', 'Flat', { m2F: 2800, m2G: -3.5, hsG: -1 }), fx('compressor', 'Gentle glue')],
+  },
+  {
+    name: 'Blend: beat, punch and glue',
+    desc: 'Drums and bass together: snap on the hits, glue, the low end in the middle.',
+    build: () => [fx('punch', 'Snap'), fx('compressor', 'Gentle glue'), fx('stereo', 'Bass in the middle'), fx('limiter', 'Safety')],
   },
   { name: 'Guitar: clean chime', desc: 'Clean amp, chorus and plate.', build: () => [fx('compressor', 'Gentle glue'), fx('amp', 'Clean chime'), fx('chorus', 'Classic', { mix: 0.3 }), fx('plate', 'Small room')] },
   { name: 'Guitar: crunch rhythm', desc: 'Gate, crunch amp, spring.', build: () => [fx('gate', 'Guitar hum'), fx('amp', 'Crunch rhythm'), fx('spring', 'Amp spring', { mix: 0.18 })] },

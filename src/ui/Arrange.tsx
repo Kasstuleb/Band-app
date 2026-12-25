@@ -1,6 +1,6 @@
 import { mixColors } from '../core/factory'
 import { clipFades, clipGain, gainText } from '../core/fades'
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { host, PEAK_BUCKET } from '../audio/host'
 import { compatible, findClip, setClipBeats, timelineBeats } from '../core/ops'
 import { barBeats, beatsToSec, clipBeats, clipTempo, gainToFader, secToBeats, snapTo } from '../core/time'
@@ -8,7 +8,7 @@ import type { AudioClip, Clip, Track } from '../core/types'
 import { getPlugin } from '../engine/registry'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
-import { addRegion, deleteSelectedClip, duplicateSelectedClip, selectClip, selectTrack, sendSelectedToLauncher, setTrackVol, splitSelectedClip } from './actions'
+import { addRegion, cutClipAt, deleteSelectedClip, duplicateSelectedClip, rippleDeleteSelectedClip, selectClip, selectTrack, sendSelectedToLauncher, setTool, setTrackVol, splitAtPlayhead, trimSelectedClip } from './actions'
 import { toggleAutoWrite } from './autowrite'
 import { AutoHead, AutoLaneView, toggleAutomation } from './Automation'
 import { openMenu, useLongPress } from './ContextMenu'
@@ -29,6 +29,8 @@ function useHeadW(): number {
   return w
 }
 const ROW_H = 78
+/** Two fingers are on the timeline: regions are not to be dragged by either of them. */
+const pinching = { on: false }
 const AUTO_H = 92
 
 const SNAPS: [string, number][] = [
@@ -76,10 +78,97 @@ export function Arrange() {
     }
   })
 
-  const onWheel = (e: React.WheelEvent) => {
-    if (!e.ctrlKey && !e.metaKey) return
-    ui.set({ zoom: Math.min(160, Math.max(6, zoom * (e.deltaY < 0 ? 1.12 : 0.89))) })
-  }
+  // Zooming keeps what is under the fingers (or the pointer) where it is: the scroll position follows the zoom.
+  const anchor = useRef<{ beat: number; x: number } | null>(null)
+  const headRef = useRef(HEAD_W)
+  headRef.current = HEAD_W
+  useLayoutEffect(() => {
+    const a = anchor.current
+    const sc = scroll.current
+    if (!a || !sc) return
+    anchor.current = null
+    sc.scrollLeft = Math.max(0, a.beat * zoom - a.x)
+  }, [zoom])
+  useEffect(() => {
+    const sc = scroll.current
+    if (!sc) return
+    /** Zoom by a factor around a point on the screen. */
+    const zoomAt = (clientX: number, f: number) => {
+      const z = ui.state.zoom
+      const nz = Math.min(160, Math.max(6, z * f))
+      if (nz === z) return
+      const x = Math.max(0, clientX - sc.getBoundingClientRect().left - headRef.current)
+      // a second step before the screen has caught up keeps the first one's anchor beat
+      const beat = anchor.current ? anchor.current.beat : (sc.scrollLeft + x) / z
+      anchor.current = { beat, x }
+      ui.set({ zoom: nz })
+    }
+    // A pinch on a trackpad reaches the page as a wheel with Ctrl held; Ctrl or ⌘ with a mouse wheel does the same.
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return
+      e.preventDefault()
+      const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+      zoomAt(e.clientX, Math.exp(-Math.max(-30, Math.min(30, d)) * 0.01))
+    }
+    // Two fingers on a touch screen: spreading them zooms, moving them together scrolls.
+    let pinch: { d: number; mx: number; my: number } | null = null
+    const two = (e: TouchEvent) => {
+      const [a, b] = [e.touches[0], e.touches[1]]
+      return { d: Math.max(20, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), mx: (a.clientX + b.clientX) / 2, my: (a.clientY + b.clientY) / 2 }
+    }
+    const tstart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return void (pinch = null)
+      pinch = two(e)
+      pinching.on = true
+    }
+    const tmove = (e: TouchEvent) => {
+      if (!pinch || e.touches.length !== 2) return
+      e.preventDefault()
+      const now = two(e)
+      sc.scrollLeft -= now.mx - pinch.mx
+      sc.scrollTop -= now.my - pinch.my
+      if (Math.abs(now.d / pinch.d - 1) > 0.01) {
+        zoomAt(now.mx, now.d / pinch.d)
+        pinch.d = now.d
+      }
+      pinch.mx = now.mx
+      pinch.my = now.my
+    }
+    const tend = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinch = null
+      if (e.touches.length === 0) pinching.on = false
+    }
+    // Safari on a Mac reports a trackpad pinch as a gesture of its own
+    let scale = 1
+    type Gesture = Event & { scale: number; clientX: number }
+    const gstart = (e: Event) => {
+      e.preventDefault()
+      scale = 1
+    }
+    const gchange = (e: Event) => {
+      e.preventDefault()
+      if (pinch) return
+      const g = e as Gesture
+      if (g.scale > 0) zoomAt(g.clientX, g.scale / scale)
+      scale = g.scale || 1
+    }
+    sc.addEventListener('wheel', wheel, { passive: false })
+    sc.addEventListener('touchstart', tstart, { passive: true })
+    sc.addEventListener('touchmove', tmove, { passive: false })
+    sc.addEventListener('touchend', tend)
+    sc.addEventListener('touchcancel', tend)
+    sc.addEventListener('gesturestart', gstart)
+    sc.addEventListener('gesturechange', gchange)
+    return () => {
+      sc.removeEventListener('wheel', wheel)
+      sc.removeEventListener('touchstart', tstart)
+      sc.removeEventListener('touchmove', tmove)
+      sc.removeEventListener('touchend', tend)
+      sc.removeEventListener('touchcancel', tend)
+      sc.removeEventListener('gesturestart', gstart)
+      sc.removeEventListener('gesturechange', gchange)
+    }
+  }, [])
 
   const bg: CSSProperties = {
     backgroundImage: `linear-gradient(90deg, var(--line-strong) 1px, transparent 1px), linear-gradient(90deg, var(--line-soft) 1px, transparent 1px)`,
@@ -92,7 +181,6 @@ export function Arrange() {
       <div
         className="arr-scroll"
         ref={scroll}
-        onWheel={onWheel}
         onContextMenu={(e) => {
           // the empty space under the tracks and beside the ruler: add a track, bring in audio, paste
           const el = e.target as HTMLElement
@@ -135,6 +223,7 @@ function ArrToolbar() {
   const zoom = useUI((s) => s.zoom)
   const autoLane = useUI((s) => s.autoLane)
   const autoWrite = useUI((s) => s.autoWrite)
+  const tool = useUI((s) => s.tool)
   const clip = useProject((p) => findClip(p, selClip)?.clip ?? null)
   const track = useProject((p) => p.tracks.find((t) => t.id === selTrack))
   return (
@@ -142,6 +231,12 @@ function ArrToolbar() {
       <button type="button" className="btn small" disabled={!track || track.kind !== 'inst'} onClick={() => track && addRegion(track.id)} title="Add an empty region at the playhead">
         + Region
       </button>
+      <span className="toolbar-sep" />
+      <div className="tools" role="group" aria-label="Tool">
+        <IconBtn icon="pointer" label="Pointer: select, drag and resize regions (Esc)" on={tool === 'select'} onClick={() => setTool('select')} />
+        <IconBtn icon="scissors" label="Scissors: tap a region to cut it there (B)" on={tool === 'cut'} onClick={() => setTool('cut')} />
+      </div>
+      <IconBtn icon="split" label="Split at the playhead (Ctrl or ⌘ + E). Add Shift to split every track." onClick={() => splitAtPlayhead()} />
       <span className="toolbar-sep" />
       {clip ? (
         <>
@@ -159,8 +254,9 @@ function ArrToolbar() {
               )
             }
           />
-          <IconBtn icon="split" label="Split at playhead" onClick={splitSelectedClip} />
-          <IconBtn icon="copy" label="Duplicate" onClick={duplicateSelectedClip} />
+          <IconBtn icon="trimL" label="Trim the start to the playhead ( [ )" onClick={() => trimSelectedClip('start')} />
+          <IconBtn icon="trimR" label="Trim the end to the playhead ( ] )" onClick={() => trimSelectedClip('end')} />
+          <IconBtn icon="copy" label="Duplicate (Ctrl or ⌘ + D)" onClick={duplicateSelectedClip} />
           {clip.kind !== 'pattern' ? (
             <IconBtn
               icon="loop"
@@ -177,11 +273,16 @@ function ArrToolbar() {
           <button type="button" className="btn small" title="This region's own volume, its fade in and fade out, and crossfades" onClick={() => ui.set({ dialog: 'fades' })}>
             Fades
           </button>
-          <IconBtn icon="grid" label="Copy to a clip slot, to play it live in Clips" onClick={sendSelectedToLauncher} />
-          <IconBtn icon="trash" label="Delete region" onClick={deleteSelectedClip} />
+          <span className="wide-only">
+            <IconBtn icon="grid" label="Copy to a clip slot, to play it live in Clips" onClick={sendSelectedToLauncher} />
+          </span>
+          <IconBtn icon="trash" label="Delete region (Delete)" onClick={deleteSelectedClip} />
+          <span className="wide-only">
+            <IconBtn icon="ripple" label="Delete and close the gap (Shift + Delete)" onClick={rippleDeleteSelectedClip} />
+          </span>
         </>
       ) : (
-        <span className="hint">Double-tap an empty spot on a track to make a region. Drag in the ruler to loop; drag the loop bar to move it.</span>
+        <span className="hint">{tool === 'cut' ? 'Tap a region where you want it cut. Press Esc or the pointer when done.' : 'Double-tap an empty spot on a track to make a region. Drag in the ruler to loop; drag the loop bar to move it.'}</span>
       )}
       <span className="grow" />
       <IconBtn icon="auto" text label="Automation" on={!!(selTrack && autoLane[selTrack])} disabled={!track} onClick={() => track && toggleAutomation(track.id)} />
@@ -189,11 +290,12 @@ function ArrToolbar() {
         type="button"
         className={`btn small write ${autoWrite ? 'on' : ''}`}
         aria-pressed={autoWrite}
+        aria-label="Record moves"
         title="While the song plays, moving a knob or a fader writes the move into its automation lane"
         onClick={() => toggleAutoWrite()}
       >
         <span className="write-dot" />
-        Record moves
+        Record<span className="write-long"> moves</span>
       </button>
       <span className="toolbar-sep" />
       <label className="field">
@@ -524,7 +626,10 @@ const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { 
   const len = clipBeats(clip, bpm)
   const drag = useRef<{ x0: number; y0: number; start: number; len: number; offset: number; mode: 'move' | 'r' | 'l'; moved: boolean } | null>(null)
   const dbl = useDoubleTap(() => ui.set({ panel: 'editor' }))
+  const cutting = useUI((s) => s.tool === 'cut')
   const width = Math.max(8, len * zoom)
+  /** Where the scissors would cut for a pointer at clientX: on the grid, inside the region. */
+  const cutBeat = (el: HTMLElement, clientX: number) => clip.start + Math.min(len, Math.max(0, snapTo((clientX - el.getBoundingClientRect().left) / zoom + clip.start, snapBeats()) - clip.start))
   const press = useLongPress((at) => {
     // a long press on a touch screen opens the menu and drops the drag that had begun
     drag.current = null
@@ -532,7 +637,7 @@ const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { 
   })
   return (
     <div
-      className={`clip ${clip.kind} ${selected ? 'sel' : ''}`}
+      className={`clip ${clip.kind} ${selected ? 'sel' : ''} ${cutting ? 'cutting' : ''}`}
       role="button"
       aria-pressed={selected}
       aria-label={`${clip.name}: ${clip.kind === 'audio' ? 'audio' : clip.kind === 'pattern' ? 'beat' : 'notes'} region on ${track.name}, from bar ${Math.floor(clip.start / barBeats(store.project)) + 1}`}
@@ -546,6 +651,11 @@ const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { 
       onPointerDown={(e) => {
         e.stopPropagation()
         if (e.button === 2) return
+        if (cutting) {
+          selectClip(clip.id, track.id)
+          if (!cutClipAt(clip.id, cutBeat(e.currentTarget, e.clientX))) ui.toast('Tap inside the region, away from its ends')
+          return
+        }
         press.down(e)
         selectClip(clip.id, track.id)
         e.currentTarget.setPointerCapture(e.pointerId)
@@ -553,7 +663,13 @@ const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { 
         drag.current = { x0: e.clientX, y0: e.clientY, start: clip.start, len, offset: clip.kind === 'audio' ? clip.offset : 0, mode: h === 'r' ? 'r' : h === 'l' ? 'l' : 'move', moved: false }
       }}
       onPointerMove={(e) => {
+        if (cutting) {
+          // the line shows where the cut will fall
+          e.currentTarget.style.setProperty('--cut', (cutBeat(e.currentTarget, e.clientX) - clip.start) * zoom + 'px')
+          return
+        }
         press.move(e)
+        if (pinching.on) drag.current = null
         const d = drag.current
         if (!d) return
         if (!d.moved && Math.abs(e.clientX - d.x0) < 5 && Math.abs(e.clientY - d.y0) < 12) return

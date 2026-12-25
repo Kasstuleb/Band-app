@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TEMPLATES, drawPattern, newPlugin, newTrack } from '../src/core/factory'
-import { changeInstrument, compatible, duplicateClip, duplicateTrack, findClip, moveTrack, pasteClip, quantizeNotes, splitClip } from '../src/core/ops'
+import { changeInstrument, compatible, duplicateClip, duplicateTrack, findClip, moveTrack, nudgeClip, pasteClip, quantizeNotes, rippleDelete, shiftClipTrack, splitAt, splitClip, trimClip } from '../src/core/ops'
 import { barBeats, faderToGain, formatPos, gainToFader, stepBeat } from '../src/core/time'
 import { encodeWav } from '../src/core/wav'
 import { instTrack, midiClip, newProject, note, patternClip } from './helpers'
@@ -244,5 +244,56 @@ describe('changing a track\'s instrument', () => {
     expect(t.clips[0].kind).toBe('midi')
     // audio tracks and buses have no instrument to change
     expect(changeInstrument(newTrack('audio', 'Voice', 1), 'organ')).toBe(false)
+  })
+})
+
+describe('cutting and moving regions', () => {
+  const song = () => {
+    const p = newProject()
+    const a = instTrack('polysynth', undefined, 'A', 0)
+    const b = instTrack('polysynth', undefined, 'B', 1)
+    a.clips = [midiClip(0, 8, [note(0, 1, 60), note(5, 1, 62)]), midiClip(8, 4, [note(0, 1, 64)]), midiClip(16, 4, [])]
+    b.clips = [midiClip(2, 8, [note(1, 1, 48)])]
+    p.tracks = [a, b]
+    return { p, a, b }
+  }
+  it('cuts everything the playhead crosses, on one track or on all', () => {
+    const one = song()
+    expect(splitAt(one.p, 4, [one.a.id])).toHaveLength(1)
+    expect(one.a.clips).toHaveLength(4)
+    expect(one.b.clips).toHaveLength(1)
+    const all = song()
+    expect(splitAt(all.p, 4)).toHaveLength(2)
+    expect(all.b.clips.map((c) => [c.start, c.len]).sort((x, y) => x[0] - y[0])).toEqual([[2, 2], [4, 6]])
+    expect(splitAt(all.p, 14)).toHaveLength(0)
+  })
+  it('trims a region to the playhead from either side', () => {
+    const { p, a } = song()
+    const id = a.clips[0].id
+    const kept = trimClip(p, id, 4, 'start')!
+    const c = findClip(p, kept)!.clip
+    expect([c.start, c.len]).toEqual([4, 4])
+    expect(c.kind === 'midi' && c.notes.map((n) => n.start)).toEqual([1])
+    expect(trimClip(p, kept, 6, 'end')).toBe(kept)
+    expect(findClip(p, kept)!.clip.len).toBe(2)
+    expect(trimClip(p, kept, 20, 'end')).toBeNull()
+    expect(a.clips).toHaveLength(3)
+  })
+  it('deletes a region and closes the gap on its track only', () => {
+    const { p, a, b } = song()
+    expect(rippleDelete(p, a.clips[1].id)).toBe(true)
+    expect(a.clips.map((c) => c.start)).toEqual([0, 12])
+    expect(b.clips[0].start).toBe(2)
+  })
+  it('nudges a region along its track and to the next track that can hold it', () => {
+    const { p, a, b } = song()
+    const id = a.clips[0].id
+    nudgeClip(p, id, 0.5)
+    expect(findClip(p, id)!.clip.start).toBe(0.5)
+    nudgeClip(p, id, -3)
+    expect(findClip(p, id)!.clip.start).toBe(0)
+    expect(shiftClipTrack(p, id, 1)).toBe(b.id)
+    expect(findClip(p, id)!.track.id).toBe(b.id)
+    expect(shiftClipTrack(p, id, 1)).toBeNull()
   })
 })
