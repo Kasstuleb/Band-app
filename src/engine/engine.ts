@@ -541,7 +541,8 @@ export class Engine {
         this.renderInst(tr, off, seg)
         if (tr.shaped || tr.rg !== 1) this.regionShape(tr, off, end, playing && !tr.launch ? regionGain(tr.clips, b1, this.bpm) : 1)
       } else this.renderAudio(tr, off, seg, inL, inR)
-      this.strip(tr, off, end, !tr.mute && (!this.anySolo || tr.solo))
+      // a loop being tried out is heard even while another track is soloed: it is not part of the song
+      this.strip(tr, off, end, !tr.mute && (!this.anySolo || tr.solo || tr.id === AUDITION_ID))
     }
     for (const b of this.buses) {
       if (playing && b.auto.length) this.applyAuto(b)
@@ -1088,6 +1089,8 @@ export class Engine {
 }
 
 const HALF_PI = Math.PI / 2
+/** The track a loop from the library is heard on before it is used (the host makes it; it is not in the song). */
+export const AUDITION_ID = '__audition'
 
 /**
  * The volume the regions of an instrument track give it at a beat: the

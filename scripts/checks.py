@@ -2053,6 +2053,20 @@ FAKE_MIDI = """
 })()
 """
 
+# Another shape of Web MIDI, as add-on browsers have it: the keyboard only sends events to listeners (it never calls the
+# property), turns up a moment after MIDI was allowed, and nothing announces it.
+FAKE_MIDI_LATE = """
+(() => {
+  class Inp extends EventTarget { constructor() { super(); this.name = 'Late Keys'; this.id = '2' } }
+  const inp = new Inp()
+  const inputs = new Map()
+  const m = window.__midi = { inputs }
+  m.plug = () => inputs.set('2', inp)
+  m.send = (bytes) => inp.dispatchEvent(Object.assign(new Event('midimessage'), { data: new Uint8Array(bytes) }))
+  Object.defineProperty(navigator, 'requestMIDIAccess', { value: () => Promise.resolve({ inputs }), configurable: true })
+})()
+"""
+
 def keyboards(browser, BASE, SHOTS, check, band):
     """Playing from a MIDI keyboard and from the typing keyboard: connecting, being refused, and always getting a sound."""
     for mode in ('grant', 'refuse'):
@@ -2127,6 +2141,31 @@ def keyboards(browser, BASE, SHOTS, check, band):
         check('typing keys: on a drum track A, S, D and J are kick, snare, hat and tom', all(heard), json_s(heard))
         page.screenshot(path=str(SHOTS / '99-midi.png'))
         ctx.close()
+    # the other shape of Web MIDI
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 820})
+    ctx.add_init_script(FAKE_MIDI_LATE)
+    page = ctx.new_page()
+    page.goto(BASE)
+    page.wait_for_selector('.start h1')
+    page.get_by_role('button', name='Empty song').click()
+    page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+    band(page, 'ui.set({panel: "keys"})')
+    page.wait_for_selector('.midi-note')
+    time.sleep(0.3)
+    note = page.locator('.midi-note').first.inner_text()
+    check('midi: with MIDI allowed and no keyboard yet, it says so and offers to look again', band(page, 'ui.state.midi') == 'on' and 'No MIDI keyboard found' in note and page.locator('.midi-note button', has_text='Look again').count() == 1, note[:60])
+    page.evaluate('window.__midi.plug()')
+    page.wait_for_function('window.__band.ui.state.midiInputs.length === 1', timeout=6000)
+    check('midi: a keyboard that turns up later, unannounced, is found within a few seconds', band(page, 'ui.state.midiInputs') == ['Late Keys'])
+    page.evaluate('window.__midi.send([0x90, 60, 100])')
+    time.sleep(0.35)
+    pk = band(page, 'Math.max(host.peaks[2], host.peaks[3])')
+    page.evaluate('window.__midi.send([0x80, 60, 0])')
+    check('midi: a keyboard that only sends events to listeners plays', pk > 0.01, f'peak={pk:.3f}')
+    page.locator('.midi-note button', has_text='Details').first.click()
+    rep = page.locator('.midi-report').first.inner_text()
+    check('midi: Details says what the browser has, which keyboard, and counts each message once', 'Web MIDI in this browser: yes' in rep and 'Late Keys' in rep and 'messages received: 2' in rep and 'plays: Piano' in rep, rep[:200])
+    ctx.close()
 
 
 def guitar(browser, BASE, SHOTS, check, band):
@@ -2177,7 +2216,49 @@ def guitar(browser, BASE, SHOTS, check, band):
     time.sleep(0.2)
     fx = band(page, f'store.project.tracks[{ti}].fx.map(f => [f.type, f.preset])')
     check('guitar: the amp can be changed from the same panel', fx == [['amp', 'Tweed blues'], ['spring', 'Amp spring']], json_s(fx))
+    # the tuner
+    page.get_by_role('button', name='Tuner').click()
+    page.wait_for_selector('.tuner-scale')
+    heard = ''
+    t0 = time.time()
+    while time.time() - t0 < 3 and heard in ('', '–'):
+        heard = page.locator('.tuner-note').inner_text().strip()
+        time.sleep(0.1)
+    check('guitar: the tuner opens and waits for a note', page.locator('.tuner-scale').count() == 1, f'shows "{heard}" for the stand-in input')
+    page.get_by_role('button', name='Tuner').click()
     page.screenshot(path=str(SHOTS / '99-guitar.png'))
+    # the effects panel: the path the sound takes, adding where you want, the amp's own front
+    page.locator('.tab', has_text='Effects').click()
+    page.wait_for_selector('.fx-path')
+    chips = page.evaluate("[...document.querySelectorAll('.fx-path .fx-chip')].map(e => e.textContent.trim())")
+    check('effects: the path shows the chain in order, from the track to the mixer', chips == ['Amp', 'Spring Reverb'] and page.locator('.fx-path .fx-end').first.inner_text() == 'Guitar', json_s(chips))
+    check('effects: the amp is open without being asked, with every amp described', page.locator('.amp-model').count() == 12 and page.locator('.amp-model.on strong').inner_text() == 'Small tweed combo' and page.locator('.amp-knobs .knob').count() == 6)
+    page.locator('.amp-model', has_text='Jazz combo').click()
+    page.locator('.amp-cabs .chip', has_text='1x15 jazz').click()
+    amp = band(page, f'(() => {{ const a = store.project.tracks[{ti}].fx[0]; return [a.params.model, a.params.cab] }})()')
+    check('effects: an amp and a speaker are chosen by tapping them', amp == [8, 8], json_s(amp))
+    page.keyboard.press('Control+z')
+    page.keyboard.press('Control+z')
+    back = band(page, f'store.project.tracks[{ti}].fx[0].params.model')
+    check('effects: choosing an amp can be undone', back == 4, str(back))
+    page.get_by_role('button', name='Add an effect before Guitar and Bass Amp').click()
+    page.wait_for_selector('.fx-pick')
+    groups = page.evaluate("[...document.querySelectorAll('.fx-pick h3')].map(e => e.textContent)")
+    first = page.locator('.fx-pick .tile strong').first.inner_text()
+    check('effects: "+" opens a picker that says what each effect does, the amp first', len(groups) == 5 and first == 'Guitar and Bass Amp' and page.locator('.fx-pick .tile span').first.inner_text() != '', json_s(groups))
+    page.get_by_role('button', name='Distortion Harder and tighter').click()
+    time.sleep(0.3)
+    order = band(page, f'store.project.tracks[{ti}].fx.map(f => f.type)')
+    opened = page.locator('.fx-slot', has_text='Distortion').locator('.knob').count()
+    check('effects: the new effect goes where the "+" was, and opens', order == ['distortion', 'amp', 'spring'] and opened >= 4, json_s(order))
+    page.locator('.fx-path .fx-add').click()
+    page.locator('.fx-pick .tile', has_text='Octaver').click()
+    time.sleep(0.3)
+    check('effects: "Add effect" puts one at the end', band(page, f'store.project.tracks[{ti}].fx.map(f => f.type)') == ['distortion', 'amp', 'spring', 'octaver'])
+    page.locator('.fx-path .fx-chip', has_text='Spring Reverb').click()
+    time.sleep(0.4)
+    check('effects: tapping a box in the path opens that effect', page.locator('.fx-slot', has_text='Spring Reverb').locator('.knob').count() >= 2)
+    page.screenshot(path=str(SHOTS / '99-effects.png'))
     page.get_by_role('button', name='Add track').first.click()
     page.locator('.dialog .tile', has_text='Bass, through an amp').click()
     time.sleep(0.5)

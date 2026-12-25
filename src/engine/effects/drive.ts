@@ -235,6 +235,25 @@ export const bitcrusher: PluginDef = {
 // new amps and cabinets go on the end: songs store the place in the list
 const MODELS = ['Clean sparkle', 'Crunch', 'Lead stack', 'Bass tube', 'Small tweed combo', 'Chiming top boost', 'Modern high gain', 'Clean bass, solid state', 'Jazz combo', 'Seventies stack', 'Bass, driven tube stack', 'Bass, modern and bright']
 const CABS = ['1x12 open', '2x12', '4x12 closed', 'Bass 1x15', 'Direct (no cabinet)', '1x8 practice amp', '4x10 bass', '2x12 bright', '1x15 jazz', '8x10 bass']
+/** What each amp is like, in a few words, for choosing one by ear before hearing it. Same order as the amps. */
+export const AMP_NOTES = [
+  'Bright and clean. Stays clean until Gain is high.',
+  'Rhythm crunch that cleans up when you play softly.',
+  'Thick, singing lead with long sustain.',
+  'Round, warm bass with a soft edge.',
+  'Small and thick. Breaks up early, great for blues.',
+  'Chiming and glassy, with bite when pushed.',
+  'Tight, heavy and scooped, for modern riffs.',
+  'Clean, punchy bass that stays clear.',
+  'Warm and dark, with the top taken off. For jazz chords.',
+  'Loud and open, the big rock stack.',
+  'Bass that grinds in the middle. For rock.',
+  'Bright, hi-fi bass for slap and modern styles.',
+]
+/** Which amps are meant for a bass. */
+export const AMP_BASS = [false, false, false, true, false, false, false, true, false, false, true, true]
+export const AMP_MODELS = MODELS
+export const AMP_CABS = CABS
 /** Which filter curve each cabinet uses; -1 is no cabinet. */
 const CAB_OF = [0, 1, 2, 3, -1, 4, 5, 6, 7, 8]
 const ampParams: ParamDef[] = [

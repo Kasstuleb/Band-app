@@ -33,12 +33,15 @@ songs and recordings stay on your device.
   compensation, trim, split, fades, loop and gain. Record with the loop on
   and every pass is kept as a take. Recordings follow the song's tempo
   without changing pitch, and so can any audio file once you say its tempo.
-- **Effects:** EQ, compressor, gate, limiter, de-esser, transient shaper,
-  pump (ducks on the beat, in time with the song), stereo tool, filter and
-  wah, chorus, phaser, flanger, tremolo, doubler, tape delay, plate, spring
-  and hall reverb, overdrive, fuzz, bitcrusher, tape machine, a guitar and
-  bass amp with eight amps and seven cabinets, and one-click chains for
-  vocals, guitar, bass, drums, keys and the whole mix.
+- **Effects:** a guitar and bass amp with twelve amps and nine cabinets,
+  overdrive, distortion, fuzz, octaver, filter and wah, compressor, gate,
+  limiter, de-esser, transient shaper, pump (ducks on the beat, in time with
+  the song), stereo tool, EQ, chorus, phaser, flanger, tremolo, doubler,
+  clean delay, tape delay, plate, spring and hall reverb, bitcrusher, tape
+  machine, and one-click chains for vocals, guitar, bass, drums, keys and the
+  whole mix. The Effects tab shows the path the sound takes as a row of
+  boxes; "+" adds an effect at that point from a picker that says what each
+  one does. There is a tuner for whatever is plugged in.
 - **Mixing a region:** every region has its own volume, a fade in and a fade
   out (the Fades button, or right-click a region). Overlap two regions and
   Crossfade blends one into the other with the loudness kept even. For

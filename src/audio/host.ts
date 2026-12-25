@@ -8,10 +8,11 @@ import { follows, isStretched, playProject, playTrack, stretchesNeeded } from '.
 import { pickTake, setTake, splitTakes } from '../core/takes'
 import { audioClip, instTrack, midiClip, note } from '../core/factory'
 import { KEY_DEFAULT, loopBeats, loopNotes, type Loop, type LoopNote } from '../core/loops'
+import { detectPitch } from '../core/pitch'
 import { barBeats, beatsToSec, DRUM_NOTES, floorTo, secToBeats, STEP, stepBeat, uid } from '../core/time'
 import type { ID, Note, Project, Track } from '../core/types'
 import { encodeWav } from '../core/wav'
-import { clipsMsg, songMsg, trackMsg, type FromEngine, type ToEngine } from '../engine/engine'
+import { AUDITION_ID, clipsMsg, songMsg, trackMsg, type FromEngine, type ToEngine } from '../engine/engine'
 import type { StretchDone, StretchJob } from '../engine/stretch.worker'
 import workletUrl from '../engine/worklet.ts?worker&url'
 import { getAudio, putAudio } from '../state/audiostore'
@@ -35,7 +36,7 @@ export const PEAK_BUCKET = 512
 type AudioSessionNav = Navigator & { audioSession?: { type: string } }
 
 /** The engine track a loop from the library is heard on before it is used. It is not part of the song. */
-const AUDITION = '__audition'
+const AUDITION = AUDITION_ID
 
 class Host {
   ctx: AudioContext | null = null
@@ -76,6 +77,7 @@ class Host {
   private src: MediaStreamAudioSourceNode | null = null
   private meter: AnalyserNode | null = null
   private meterBuf: Float32Array<ArrayBuffer> | null = null
+  private tuneBuf: Float32Array<ArrayBuffer> | null = null
   private held = new Map<number, ID>()
   private starting: Promise<void> | null = null
   private subscribed = false
@@ -689,8 +691,10 @@ class Host {
       this.src.connect(this.node!)
       // a tap for the level light: it goes nowhere, so it is never heard
       this.meter = this.ctx!.createAnalyser()
-      this.meter.fftSize = 1024
-      this.meterBuf = new Float32Array(this.meter.fftSize)
+      // long enough for the tuner to see several cycles of a bass's lowest string
+      this.meter.fftSize = 8192
+      this.meterBuf = new Float32Array(1024)
+      this.tuneBuf = new Float32Array(8192)
       this.src.connect(this.meter)
       if (deviceId) local.set('band.input', deviceId)
       ui.set({ inputOn: true })
@@ -714,6 +718,15 @@ class Host {
       if (a > pk) pk = a
     }
     return pk
+  }
+
+  /** The pitch in Hz of the note coming in at the input, or 0 when there is no clear note. For the tuner. */
+  inputPitch(): number {
+    const m = this.meter
+    const buf = this.tuneBuf
+    if (!m || !buf || !this.ctx) return 0
+    m.getFloatTimeDomainData(buf)
+    return detectPitch(buf, this.ctx.sampleRate)
   }
 
   /** The name of the input in use, as the system gives it. */

@@ -13,7 +13,11 @@ export interface UIState {
   zoom: number
   /** snap grid in beats (0 = off) */
   snap: number
-  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades'
+  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades' | 'fxpick'
+  /** where the effect being picked will go: the track (or 'master') and the place in its chain */
+  fxAt: { track: string; at: number } | null
+  /** the effect whose controls should be shown and scrolled to */
+  fxOpen: string | null
   toast: string
   playing: boolean
   recording: boolean
@@ -70,6 +74,8 @@ class UI {
     pattern: 0,
     midiInputs: [],
     midi: 'idle',
+    fxAt: null,
+    fxOpen: null,
     midiAt: 0,
     example: true,
     inputOn: false,

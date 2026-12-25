@@ -630,6 +630,71 @@ choice is remembered on the device. Three Chrome checks.
 - The copy inside Claude is not allowed MIDI either.
 - None of this was tried with a real keyboard, iPad or Mac.
 
+## After phase 3: amps and effects that are easier to use
+
+Reported: a MIDI browser app on the iPad sees the keyboard but Band inside it
+does not play; guitar and bass have too few amps and effects, and the effects
+are clumsy to use; fix whatever bugs can be found.
+
+### MIDI inside an add-on browser
+
+Not reproduced: there is no such device here. What could make a keyboard that
+the browser sees stay silent in Band was closed off:
+
+- Band listened only through a property on each keyboard; some
+  implementations only send events to listeners. It now does both, and still
+  plays each note once.
+- Band looked for keyboards once, when MIDI was allowed, and again only when
+  told of a change; some implementations fill the list a moment later and
+  tell nobody. It now looks again every two seconds.
+- Messages are read wherever the bytes are put.
+- A "Details" button on the MIDI line (Keys tab and Settings) shows what the
+  browser has, the keyboards listed, how many messages arrived and the last
+  one, which track they play, and whether sound is running. If it still does
+  not play, that line says where it stops.
+
+Checked with two stand-in keyboards in Chrome and one in WebKit (15 + 1
+checks), including one that only sends events and turns up late. Not checked
+in the browser app itself.
+
+### Amps and effects
+
+- Three pedals: Distortion (four kinds, one for bass that keeps the lows
+  clean), Octaver (an octave below, two below, one above), Delay (clean
+  repeats, tempo, ping-pong, ducking). Four more amps (jazz combo, seventies
+  stack, driven bass stack, modern bass), two more cabinets; twelve amps and
+  nine cabinets in all, 30 amp settings, ten more chains.
+- The effects panel now shows the path the sound takes as a row of boxes,
+  from the track to the mixer. Tap a box to see that effect; tap a "+"
+  between two boxes to add one exactly there. Adding opens a picker with
+  every effect described in a sentence, grouped by what it is for.
+- The amp opens by itself and is chosen by tapping a card that says what
+  each amp is like; speakers likewise; its six knobs are laid out as on an
+  amp. The Advanced view is unchanged.
+- A tuner in the guitar and bass input panel: it names the note of a string
+  and shows flat or sharp. Tested on synthetic strings from a bass's low E to
+  a guitar's high E (within 2 cents), with an overtone louder than the note,
+  and on silence and noise.
+
+### Bugs looked for
+
+- About 1,900 random clicks, key presses and menu choices over five songs in
+  Chrome: no exception, no console error, no blank screen.
+- Found by reading: a loop being tried out was silent while any track was
+  soloed. Fixed.
+- Found while building: the first version of the amp front called itself
+  without end and blanked the screen; caught by looking, before it shipped.
+
+### Rough
+
+- The new pedals and amps are, like the rest, not listened to. The octaver
+  follows one note at a time and stumbles on chords and on the very lowest
+  bass notes.
+- The tuner was not tried on a real instrument. It needs the input turned on
+  and one string at a time.
+- The path strip does not reorder by dragging; the grip in the list below
+  still does that.
+
 ## After phase 3: running as a Claude artifact
 
 The build also runs inside Claude's artifact viewer, which is a sandboxed

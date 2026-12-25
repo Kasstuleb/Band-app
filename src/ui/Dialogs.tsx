@@ -1,3 +1,4 @@
+import { FxPicker } from './Sound'
 import { FadesDialog } from './Fades'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { host } from '../audio/host'
@@ -553,6 +554,11 @@ export function Dialogs({ extra }: { extra?: ReactNode }) {
       {dialog === 'addTrack' ? <AddTrack /> : null}
       {dialog === 'instrument' ? <ChangeInstrument /> : null}
       {dialog === 'fades' ? <FadesDialog /> : null}
+      {dialog === 'fxpick' ? (
+        <Dialog title="Add an effect" wide onClose={() => ui.set({ dialog: null, fxAt: null })}>
+          <FxPicker />
+        </Dialog>
+      ) : null}
       {dialog === 'settings' ? <Settings /> : null}
       {dialog === 'help' ? <Help /> : null}
       {extra}

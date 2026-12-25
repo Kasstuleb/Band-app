@@ -288,6 +288,16 @@ describe('a loop heard before it is used', () => {
     engine.handle({ t: 'play', beat: 0 })
     const a = render(engine, BLOCK * 200)
     expect(Math.max(...a.L.map(Math.abs))).toBeGreaterThan(0.01)
+    // it is heard even when a track of the song is soloed
+    const q = newProject()
+    const solo = instTrack('organ', 'Chapel Principal', 'Organ', 0)
+    solo.solo = true
+    q.tracks = [solo]
+    const e2 = makeEngine(q).engine
+    e2.handle({ t: 'track', id: t.id, kind: 'inst', inst: t.inst, fx: [], vol: t.vol, pan: 0, mute: false, solo: false, arm: false, monitor: false, input: 0, sends: [], out: null, auto: [] })
+    e2.handle({ t: 'clips', id: t.id, clips: [{ id: 'c', kind: 'midi', name: '', start: 0, len: 1e7, loop: 16, notes }], patterns: [], swing: 0, slots: [] })
+    e2.handle({ t: 'play', beat: 0 })
+    expect(Math.max(...render(e2, BLOCK * 200).L.map(Math.abs))).toBeGreaterThan(0.01)
     // taken away again: the sound dies off and nothing hangs
     engine.handle({ t: 'clips', id: t.id, clips: [], patterns: [], swing: 0, slots: [] })
     engine.handle({ t: 'unschedule', id: t.id, off: true })

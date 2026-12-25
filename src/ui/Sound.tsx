@@ -3,8 +3,10 @@ import { host } from '../audio/host'
 import { midiSupported } from '../audio/midi'
 import { newPlugin } from '../core/factory'
 import { findPlugin, fxList } from '../core/ops'
+import { nearestNote } from '../core/pitch'
 import type { ID, PluginState, Track } from '../core/types'
 import { formatParam, type ParamDef, type PluginDef } from '../engine/plugin'
+import { AMP_BASS, AMP_CABS, AMP_MODELS, AMP_NOTES } from '../engine/effects/drive'
 import { effects, getPlugin } from '../engine/registry'
 import { local } from '../state/claude'
 import { pickFile } from '../state/files'
@@ -38,7 +40,7 @@ function ParamGrid({ trackId, plugin, def, color }: { trackId: ID; plugin: Plugi
     }
     return out
   }, [def, adv])
-  const ctl = (p: ParamDef) => {
+  const ctl = (p: ParamDef, big = false) => {
     const v = plugin.params[p.id] ?? p.def
     const label = adv ? p.name : (p.macro ?? p.name)
     const target = `${trackId}|${plugin.id}|${p.id}`
@@ -49,7 +51,7 @@ function ParamGrid({ trackId, plugin, def, color }: { trackId: ID; plugin: Plugi
         def={p}
         value={v}
         label={label}
-        size={adv ? 44 : 60}
+        size={adv ? 44 : big ? 68 : 60}
         color={color}
         learning={learn === target}
         onChange={(x) => setParam(trackId, plugin.id, p.id, x)}
@@ -99,12 +101,54 @@ function ParamGrid({ trackId, plugin, def, color }: { trackId: ID; plugin: Plugi
       />
     )
   }
+  if (def.id === 'amp' && !adv) {
+    // the amp is chosen by what it is like, not from a list of names; its knobs are laid out as on the front of an amp
+    const model = Math.round(plugin.params.model ?? 0)
+    const cab = Math.round(plugin.params.cab ?? 0)
+    const knob = (id: string) => {
+      const p = def.params.find((x) => x.id === id)
+      return p ? ctl(p, true) : null
+    }
+    const pick = (id: string, v: number) => {
+      setParam(trackId, plugin.id, id, v)
+      store.commit()
+    }
+    return (
+      <div className="amp-face">
+        <div className="amp-models" role="radiogroup" aria-label="Amp">
+          {AMP_MODELS.map((m, k) => (
+            <button type="button" key={m} role="radio" aria-checked={k === model} className={`amp-model ${k === model ? 'on' : ''}`} ref={k === model ? (el) => el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) : undefined} onClick={() => pick('model', k)}>
+              <strong>{m}</strong>
+              <span>{AMP_NOTES[k]}</span>
+              {AMP_BASS[k] ? <em>Bass</em> : null}
+            </button>
+          ))}
+        </div>
+        <div className="amp-knobs">
+          {knob('gain')}
+          {knob('bass')}
+          {knob('mid')}
+          {knob('treble')}
+          {knob('presence')}
+          {knob('master')}
+        </div>
+        <div className="amp-cabs" role="radiogroup" aria-label="Speaker cabinet">
+          <span className="amp-cabs-name">Speaker</span>
+          {AMP_CABS.map((c, k) => (
+            <button type="button" key={c} role="radio" aria-checked={k === cab} className={`chip ${k === cab ? 'on' : ''}`} onClick={() => pick('cab', k)}>
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className={`params ${adv ? 'adv' : 'simple'}`}>
       {groups.map((g) => (
         <fieldset key={g.name} className="param-group">
           {g.name ? <legend>{g.name}</legend> : null}
-          <div className="param-row">{g.params.map(ctl)}</div>
+          <div className="param-row">{g.params.map((p) => ctl(p))}</div>
         </fieldset>
       ))}
     </div>
@@ -233,6 +277,45 @@ export function SoundPanel({ track }: { track: Track }) {
   )
 }
 
+/** A tuner for whatever is plugged in: play one string, and it names the note and shows how far off it is. */
+function Tuner() {
+  const [on, setOn] = useState(false)
+  const [note, setNote] = useState<{ name: string; octave: number; cents: number } | null>(null)
+  const last = useRef(0)
+  const held = useRef(0)
+  useFrame((t) => {
+    if (!on || t - last.current < 90) return
+    last.current = t
+    const hz = host.inputPitch()
+    if (hz > 0) {
+      held.current = t
+      setNote(nearestNote(hz))
+    } else if (t - held.current > 1200) setNote(null)
+  })
+  const cents = note?.cents ?? 0
+  const good = !!note && Math.abs(cents) <= 4
+  return (
+    <div className="form-row tuner">
+      <button type="button" className={`btn ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setOn(!on)}>
+        Tuner
+      </button>
+      {on ? (
+        <>
+          <span className={`tuner-note ${good ? 'good' : ''}`} aria-live="polite">
+            {note ? note.name : '–'}
+            {note ? <sub>{note.octave}</sub> : null}
+          </span>
+          <span className="tuner-scale" role="img" aria-label={note ? (good ? `${note.name}, in tune` : `${note.name}, ${Math.abs(cents)} cents ${cents < 0 ? 'flat' : 'sharp'}`) : 'Waiting for a note'}>
+            <span className="tuner-mid" />
+            {note ? <span className={`tuner-needle ${good ? 'good' : ''}`} style={{ left: `${50 + Math.max(-50, Math.min(50, cents))}%` }} /> : null}
+          </span>
+          <span className="hint">{note ? (good ? 'In tune.' : cents < 0 ? 'Too low: tighten the string.' : 'Too high: loosen the string.') : 'Play one open string.'}</span>
+        </>
+      ) : null}
+    </div>
+  )
+}
+
 function AudioInput({ track }: { track: Track }) {
   const inputOn = useUI((s) => s.inputOn)
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
@@ -312,6 +395,7 @@ function AudioInput({ track }: { track: Track }) {
           </select>
         </label>
       </div>
+      {inputOn ? <Tuner /> : null}
       {inputOn ? (
         <div className="form-row in-level" role="img" aria-label="Input level">
           <span className="in-level-name">Level</span>
@@ -391,7 +475,16 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
   const list = useProject((p) => fxList(p, trackId))
   const lib = useLibrary()
   const chains = lib.filter((i) => i.kind === 'chain')
-  const [open, setOpen] = useState<string | null>(null)
+  // open or shut by hand; until then the amp is open (it is what a guitar chain is about) and the rest are shut
+  const [opened, setOpened] = useState<Record<string, boolean>>({})
+  const setOpen = (id: string | null, on = true) => id && setOpened((o) => ({ ...o, [id]: on }))
+  const want = useUI((u) => u.fxOpen)
+  useEffect(() => {
+    if (!want) return
+    setOpened((o) => ({ ...o, [want]: true }))
+    ui.set({ fxOpen: null })
+    window.setTimeout(() => document.getElementById('fx-' + want)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30)
+  }, [want])
   const dragId = useRef<string | null>(null)
   const [over, setOver] = useState<number>(-1)
   const all = effects()
@@ -412,7 +505,7 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
       fx.length = 0
       fx.push(...fresh)
     })
-    setOpen(null)
+    setOpened({})
   }
   const cats = [...new Set(all.map((e) => e.cat))]
   return (
@@ -490,15 +583,38 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
         </button>
         <ChainFiles chains={chains} />
       </div>
-      <div className="fx-list">
-        {list.length === 0 ? <div className="empty">No effects yet. Add one, or load a ready-made chain.</div> : null}
+      <nav className="fx-path" aria-label="The path the sound takes, left to right">
+        <span className="fx-end">{trackId === 'master' ? 'All tracks' : name}</span>
         {list.map((pl, i) => {
           const def = getPlugin(pl.type)
           if (!def) return null
-          const isOpen = open === pl.id || list.length === 1
+          return (
+            <span className="fx-step" key={pl.id}>
+              <button type="button" className="fx-plus" aria-label={`Add an effect before ${def.name}`} title="Add an effect here" onClick={() => ui.set({ dialog: 'fxpick', fxAt: { track: trackId, at: i } })}>
+                +
+              </button>
+              <button type="button" className={`fx-chip ${pl.bypass ? 'off' : ''}`} title={`${def.name}: ${pl.bypass ? 'switched off' : pl.preset || 'on'}. Tap to see its controls.`} onClick={() => ui.set({ fxOpen: pl.id })}>
+                <span className="fx-led" aria-hidden="true" />
+                {pl.type === 'amp' ? 'Amp' : def.name}
+              </button>
+            </span>
+          )
+        })}
+        <button type="button" className="btn small fx-add" onClick={() => ui.set({ dialog: 'fxpick', fxAt: { track: trackId, at: list.length } })}>
+          + Add effect
+        </button>
+        <span className="fx-end">{trackId === 'master' ? 'Speakers' : 'Mixer'}</span>
+      </nav>
+      <div className="fx-list">
+        {list.length === 0 ? <div className="empty">No effects yet. Press “Add effect”, or load a ready-made chain.</div> : null}
+        {list.map((pl, i) => {
+          const def = getPlugin(pl.type)
+          if (!def) return null
+          const isOpen = opened[pl.id] ?? (pl.type === 'amp' || list.length === 1)
           return (
             <section
               key={pl.id}
+              id={'fx-' + pl.id}
               className={`fx-slot ${pl.bypass ? 'bypassed' : ''} ${over === i ? 'over' : ''}`}
               onDragOver={(e) => {
                 if (dragId.current) {
@@ -535,7 +651,7 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
                     })
                   }
                 />
-                <button type="button" className="fx-title" onClick={() => setOpen(isOpen ? null : pl.id)} aria-expanded={isOpen}>
+                <button type="button" className="fx-title" onClick={() => setOpen(pl.id, !isOpen)} aria-expanded={isOpen}>
                   <strong>{def.name}</strong>
                   <span className="hint ellipsis">{pl.preset}</span>
                 </button>
@@ -561,6 +677,7 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
                 <IconBtn icon="down" label="Move later" disabled={i === list.length - 1} onClick={() => edit((fx) => void fx.splice(i + 1, 0, fx.splice(i, 1)[0]))} />
                 <IconBtn icon="trash" label={`Remove ${def.name}`} onClick={() => edit((fx) => void fx.splice(i, 1))} />
               </header>
+              {isOpen ? <p className="fx-desc">{def.desc}</p> : null}
               {isOpen ? <ParamGrid trackId={trackId} plugin={pl} def={def} color={color} /> : null}
             </section>
           )
@@ -605,5 +722,52 @@ function ChainFiles({ chains }: { chains: LibItem[] }) {
         </select>
       ) : null}
     </>
+  )
+}
+
+
+/** Groups for the effect picker: what the effect is for, in the words a player would use. */
+const PICK_GROUPS: { name: string; hint: string; cats: string[] }[] = [
+  { name: 'Amps and distortion', hint: 'The sound of a guitar or bass amp, and everything that makes it dirtier.', cats: ['Drive'] },
+  { name: 'Pitch and filter', hint: 'Octaves, wah and sweeps.', cats: ['Pitch', 'Filter'] },
+  { name: 'Movement', hint: 'Chorus, phaser, tremolo: effects that make the sound move.', cats: ['Modulation'] },
+  { name: 'Echo and room', hint: 'Repeats, and the space the sound sits in.', cats: ['Space'] },
+  { name: 'Level and tone', hint: 'Even out, tidy up and shape the sound.', cats: ['Dynamics', 'Tone', 'Mixing'] },
+]
+
+/** Choose an effect to add, from tiles that say what each one does. It goes where the "+" that opened this was. */
+export function FxPicker() {
+  const at = useUI((u) => u.fxAt)
+  const all = effects()
+  if (!at) return null
+  const add = (type: string) => {
+    const pl = newPlugin(type)
+    store.update((p) => {
+      const l = fxList(p, at.track)
+      if (l) l.splice(Math.max(0, Math.min(l.length, at.at)), 0, pl)
+    })
+    ui.set({ dialog: null, fxAt: null, fxOpen: pl.id })
+  }
+  return (
+    <div className="fx-pick">
+      {PICK_GROUPS.map((g) => {
+        const items = all.filter((e) => g.cats.includes(e.cat)).sort((x, y) => Number(y.id === 'amp') - Number(x.id === 'amp'))
+        if (!items.length) return null
+        return (
+          <section key={g.name} aria-label={g.name}>
+            <h3>{g.name}</h3>
+            <p className="hint">{g.hint}</p>
+            <div className="tiles">
+              {items.map((e) => (
+                <button type="button" key={e.id} className="tile" onClick={() => add(e.id)}>
+                  <strong>{e.name}</strong>
+                  <span>{e.desc}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )
+      })}
+    </div>
   )
 }
