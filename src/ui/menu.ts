@@ -143,6 +143,7 @@ export function editMenu(): CtxItem[] {
     { label: 'Paste', hint: key('V'), onClick: () => void (shortcuts.onPaste?.() || ui.toast('Nothing to paste here. Copy a region or some notes first.')) },
     { label: 'Duplicate', hint: key('D'), onClick: () => void (shortcuts.onDuplicate?.() || ui.toast('Select a region or some notes first')) },
     { label: 'Delete', icon: 'trash', hint: MAC ? '⌫' : 'Del', onClick: () => void (shortcuts.onDelete?.() || ui.toast('Select a region or some notes first')) },
+    { label: 'Move the song up or down…', icon: 'updown', sep: true, onClick: () => ui.set({ dialog: 'move', moveScope: 'song' }) },
     { label: 'Select all', hint: key('A'), sep: true, onClick: () => void (shortcuts.onSelectAll?.() || ui.toast('Open a region in the editor to select its notes')) },
   ]
 }

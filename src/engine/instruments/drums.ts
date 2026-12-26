@@ -667,6 +667,17 @@ const presets: Preset[] = [
   kit('Long Boom Kit', { char: 0, kick_tune: -3, kick_decay: 0.9, kick_tone: 0.3, snare_tune: -2, snare_decay: 0.6, chat_decay: 0.2, ohat_decay: 0.7, clap_decay: 0.65, cym_lvl: 0.5, shk_lvl: 0.5 }),
   kit('Tight Dance Kit', { char: 1, kick_tune: 1, kick_decay: 0.25, kick_tone: 0.85, snare_tune: 2, snare_decay: 0.3, snare_tone: 0.75, chat_decay: 0.12, chat_tone: 0.75, ohat_decay: 0.3, clap_decay: 0.25, drive: 0.2, cym_lvl: 0.45 }),
   kit('Dusty Lo-Fi Kit', { char: 2, kick_tune: -2, kick_decay: 0.45, snare_tune: -3, snare_decay: 0.4, snare_tone: 0.35, chat_tune: -4, chat_tone: 0.2, ohat_tune: -4, ohat_tone: 0.2, drive: 0.4, vol: 0.72, cym_lvl: 0.4, shk_lvl: 0.6 }),
+  // --- showpieces: kits that sound like nothing else here (drumhits.ts)
+  family('Film Trailer Kit', 'Showpieces', 10, { ltom_pan: -0.3, htom_pan: 0.3, chat_pan: 0.3, shk_pan: -0.35, rim_pan: -0.2 }),
+  family('Last Stand Kit', 'Showpieces', 10, { kick_tune: 3, kick_decay: 0.35, snare_src: 5, snare_tune: -3, snare_decay: 0.7, clap_src: 14, rim_src: 5, chat_src: 5, ohat_src: 5, ltom_src: 5, mtom_src: 5, htom_src: 5, bell_src: 5, bell_tune: -4, shk_src: 5, drive: 0.25, vol: 0.88, ltom_pan: -0.35, htom_pan: 0.35 }),
+  family('Rain Cave Kit', 'Showpieces', 11, { ltom_pan: -0.45, mtom_pan: 0.1, htom_pan: 0.45, chat_pan: 0.25, rim_pan: -0.35, shk_pan: 0.4, bell_pan: -0.25 }),
+  family('Singing Metal Kit', 'Showpieces', 12, { ltom_pan: -0.3, htom_pan: 0.3, bell_pan: 0.2, clap_pan: -0.3, shk_pan: 0.45, chat_pan: 0.15 }),
+  family('Steel Works Kit', 'Showpieces', 13, { ltom_pan: -0.35, htom_pan: 0.35, rim_pan: 0.3, shk_pan: -0.4, bell_pan: 0.25, chat_pan: 0.12 }),
+  family('Raga Night Kit', 'Showpieces', 14, { ltom_pan: -0.25, htom_pan: 0.25, ohat_pan: 0.35, bell_pan: -0.3, shk_pan: 0.4 }),
+  family('Moon Base Kit', 'Showpieces', 15, { ltom_pan: -0.45, mtom_pan: 0.15, htom_pan: 0.45, rim_pan: 0.4, clap_pan: -0.3, shk_pan: -0.4, bell_pan: 0.3 }),
+  family('Monsoon Kit', 'Showpieces', 14, { clap_src: 12, rim_src: 12, chat_src: 12, ohat_src: 12, htom_src: 12, cym_src: 12, shk_src: 12, kick_tune: -3, kick_decay: 0.65, mtom_tune: -2, htom_pan: 0.4, rim_pan: -0.4, shk_pan: 0.35 }),
+  family('Neon City Kit', 'Showpieces', 15, { kick_src: 2, kick_tune: -3, kick_decay: 0.55, kick_tone: 0.8, snare_src: 11, snare_tune: 3, snare_decay: 0.4, clap_src: 14, chat_src: 14, ohat_src: 14, mtom_src: 11, mtom_tune: 4, bell_src: 13, cym_src: 11, drive: 0.2, vol: 0.9, ltom_pan: -0.35, htom_pan: 0.35 }),
+  family('Clock Tower Kit', 'Showpieces', 12, { kick_src: 11, kick_decay: 0.38, snare_src: 14, snare_tune: 2, clap_src: 11, clap_tune: 5, rim_src: 14, chat_src: 11, chat_tune: -3, ltom_tune: -5, mtom_tune: -5, htom_tune: -5, bell_tune: -7, bell_decay: 0.6, shk_src: 14, rim_pan: 0.35, chat_pan: -0.2, shk_pan: 0.4 }),
   // --- recordings of real drums (public domain: Karoryfer Samples, Versilian Studios, freesound.org CC0)
   recorded(
     'Rehearsal Room Kit',
@@ -725,7 +736,7 @@ export const drums: PluginDef = {
   name: 'Drum Machine',
   kind: 'inst',
   cat: 'Drums',
-  desc: 'Twelve drums. Drum machines, hand percussion, big drums, found sounds, 8-bit, digital, beatbox and glitch, kits of recorded real drums, and kits made of your own sound files. Any drum can take its sound from another kit.',
+  desc: 'Twelve drums. Drum machines, hand percussion, big drums, found sounds, 8-bit, digital, beatbox and glitch, film-trailer hits, water, singing metal, a factory, tabla and outer space, kits of recorded real drums, and kits made of your own sound files. Any drum can take its sound from another kit.',
   params,
   presets,
   create: (sr) => new Drums(sr),

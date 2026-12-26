@@ -832,3 +832,12 @@ What is rough or not proven:
 - When two people change the same thing in the same instant, one wins. If the two songs drift apart the host's version
   replaces the guest's within a few seconds.
 - The iOS and desktop shell changes (name, icon, stay awake, MIDI) were not compiled here.
+
+### Moving sections, and more drums
+
+- **Up / down** for a region, a track, the looped bars or the whole song. A move that would push any note or recording
+  out of range does nothing and says so, so parts never drift apart.
+- **Ten Showpiece kits** from six new families of synthesized drums, and three effects for drums (Stutter, Slam Room,
+  Tuned Ring) with nine new one-tap chains.
+- Not proven: nobody has listened to the new kits and effects yet, and nothing here was tried on a real iPad or iPhone.
+  A recorded voice moved more than a few half steps sounds unnatural, because its formants move with it.

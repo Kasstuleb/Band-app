@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { Scope } from '../core/transpose'
 
 export type View = 'arrange' | 'mixer' | 'launcher'
 export type Panel = 'editor' | 'sound' | 'fx' | 'keys' | 'loops' | null
@@ -15,7 +16,9 @@ export interface UIState {
   snap: number
   /** what a tap on a region does in the timeline: select and drag it, or cut it there */
   tool: 'select' | 'cut'
-  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades' | 'fxpick' | 'jam' | 'stems'
+  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades' | 'move' | 'fxpick' | 'jam' | 'stems'
+  /** what "Move up or down" is about when it opens */
+  moveScope: Scope
   /** where the effect being picked will go: the track (or 'master') and the place in its chain */
   fxAt: { track: string; at: number } | null
   /** the effect whose controls should be shown and scrolled to */
@@ -94,6 +97,7 @@ class UI {
     snap: 0.25,
     tool: 'select',
     dialog: null,
+    moveScope: 'region',
     toast: '',
     update: false,
     playing: false,

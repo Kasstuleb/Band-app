@@ -1,7 +1,8 @@
 /**
- * Audio that follows the tempo. A region that follows keeps its place and its
- * length in beats; what the engine plays for it is a time-stretched copy of the
- * audio, with the region's seconds scaled to match.
+ * Audio that follows the tempo, and audio moved up or down in pitch. A region
+ * that follows keeps its place and its length in beats; what the engine plays
+ * for it is a copy of the audio, time-stretched and moved as the region asks,
+ * with the region's seconds scaled to match.
  */
 import { SAME } from './stretch'
 import type { AudioClip, Clip, ID, Project, Track } from './types'
@@ -13,8 +14,8 @@ export function stretchRatio(c: AudioClip, bpm: number): number {
   return Math.abs(r - 1) < SAME ? 1 : Math.min(4, Math.max(0.25, r))
 }
 
-/** Id of the stretched copy of an audio file. */
-export const stretchedId = (audioId: ID, ratio: number) => `${audioId}~${ratio.toFixed(4)}`
+/** Id of the copy of an audio file that is stretched by this ratio and moved by this many half steps. */
+export const stretchedId = (audioId: ID, ratio: number, semis = 0) => `${audioId}~${ratio.toFixed(4)}${semis ? `^${semis}` : ''}`
 /** Is this the id of a stretched copy? */
 export const isStretched = (id: ID) => id.includes('~')
 
@@ -22,9 +23,10 @@ export const isStretched = (id: ID) => id.includes('~')
 export function playClip<T extends Clip | null>(c: T, bpm: number): T {
   if (!c || c.kind !== 'audio') return c
   const r = stretchRatio(c, bpm)
-  if (r === 1) return c
+  const semis = c.semis ?? 0
+  if (r === 1 && !semis) return c
   // the copy is in real seconds at the song's tempo, like any region that does not follow
-  return { ...c, follow: false, audioId: stretchedId(c.audioId, r), offset: c.offset / r, len: c.len / r, loop: c.loop / r, fadeIn: c.fadeIn / r, fadeOut: c.fadeOut / r }
+  return { ...c, follow: false, semis: 0, audioId: stretchedId(c.audioId, r, semis), offset: c.offset / r, len: c.len / r, loop: c.loop / r, fadeIn: c.fadeIn / r, fadeOut: c.fadeOut / r }
 }
 
 const memo = new WeakMap<Track, { bpm: number; out: Track }>()
@@ -63,13 +65,14 @@ export function playProject(p: Project): Project {
 /** Does anything on this track follow the tempo? */
 export const follows = (t: Track) => t.clips.some((c) => c.kind === 'audio' && c.follow && c.bpm) || t.slots.some((c) => c && c.kind === 'audio' && c.follow && c.bpm)
 
-/** The stretched copies a song needs at its tempo: id of the copy -> what to make it from. */
-export function stretchesNeeded(p: Project): Map<ID, { audioId: ID; ratio: number }> {
-  const need = new Map<ID, { audioId: ID; ratio: number }>()
+/** The copies a song needs at its tempo: id of the copy -> what to make it from. */
+export function stretchesNeeded(p: Project): Map<ID, { audioId: ID; ratio: number; semis: number }> {
+  const need = new Map<ID, { audioId: ID; ratio: number; semis: number }>()
   const see = (c: Clip | null) => {
     if (!c || c.kind !== 'audio') return
     const r = stretchRatio(c, p.bpm)
-    if (r !== 1) need.set(stretchedId(c.audioId, r), { audioId: c.audioId, ratio: r })
+    const semis = c.semis ?? 0
+    if (r !== 1 || semis) need.set(stretchedId(c.audioId, r, semis), { audioId: c.audioId, ratio: r, semis })
   }
   for (const t of p.tracks) {
     t.clips.forEach(see)

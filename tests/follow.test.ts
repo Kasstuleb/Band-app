@@ -46,7 +46,7 @@ describe('audio that follows the tempo', () => {
     // the copy is an ordinary region in real seconds: same beats, same end of song
     expect(clipBeats(d, p.bpm)).toBeCloseTo(16, 9)
     expect(songEnd(playProject(p))).toBeCloseTo(songEnd(p), 9)
-    expect([...stretchesNeeded(p)]).toEqual([['a1~1.2500', { audioId: 'a1', ratio: 1.25 }]])
+    expect([...stretchesNeeded(p)]).toEqual([['a1~1.2500', { audioId: 'a1', ratio: 1.25, semis: 0 }]])
   })
 
   it('at its own tempo, or when it does not follow, it is played as it is', () => {

@@ -14,7 +14,7 @@ export interface DrumKitData {
 export const kitOf = (d: unknown): DrumKitData => (d && typeof d === 'object' ? (d as DrumKitData) : {})
 
 /** The sounds a synthesized drum can have: the drum machine's `char` setting, in order. */
-export const DRUM_CHARS = ['Deep analog', 'Punchy', 'Vintage box', 'Hand percussion', 'Big drums', 'Found sounds', '8-bit', 'Digital', 'Beatbox', 'Glitch']
+export const DRUM_CHARS = ['Deep analog', 'Punchy', 'Vintage box', 'Hand percussion', 'Big drums', 'Found sounds', '8-bit', 'Digital', 'Beatbox', 'Glitch', 'Film trailer', 'Water', 'Singing metal', 'Factory', 'Tabla', 'Outer space']
 
 /** What the drums are called in the characters where a "Low Tom" is no tom at all. The first three are plain drum machines. */
 const CHAR_NAMES: Record<number, string[]> = {
@@ -25,6 +25,12 @@ const CHAR_NAMES: Record<number, string[]> = {
   7: ['Kick', 'Snare', 'Clang', 'Tick', 'Closed Hat', 'Open Hat', 'Low Tom', 'Mid Tom', 'High Tom', 'Bell', 'Cymbal', 'Tin Shaker'],
   8: ['Boom', 'Pff', 'Finger Snap', 'Tongue', 'Ts', 'Tss', 'Chest Thump', 'Low Dum', 'High Dum', 'Lip Pop', 'Kshh', 'Shh'],
   9: ['Thud', 'Static', 'Stutter', 'Tick', 'Needle', 'Buzz', 'Hum', 'Bleep', 'High Bleep', 'Ping', 'Swell', 'Crackle'],
+  10: ['Impact', 'Thunder Crack', 'Door Slam', 'Dry Hit', 'Clockwork', 'Reverse Hiss', 'Sub Drop', 'Low Horn', 'High Horn', 'Dread Bell', 'Riser', 'Chase'],
+  11: ['Deep Plop', 'Slap', 'Splatter', 'Drip', 'Tiny Drip', 'Trickle', 'Low Bloop', 'Mid Bloop', 'High Bloop', 'Wet Glass', 'Wave', 'Bubbles'],
+  12: ['Low Gong', 'Pan Slap', 'Chime Flick', 'Tine', 'Finger Chime', 'Singing Bowl', 'Low Pan', 'Mid Pan', 'High Pan', 'Temple Bell', 'Great Gong', 'Wind Chime'],
+  13: ['Piston', 'Nail Gun', 'Metal Door', 'Ratchet', 'Air Valve', 'Steam', 'Engine', 'Saw', 'Drill', 'Rail', 'Sheet Metal', 'Gears'],
+  14: ['Bayan', 'Na', 'Ke', 'Te', 'Tick', 'Manjira', 'Ghe', 'Tun', 'Tin', 'Sitar Ping', 'Tanpura', 'Ghungroo'],
+  15: ['Warp Kick', 'Blaster', 'Scatter', 'Zip', 'Spark', 'Radar', 'Low Laser', 'Mid Laser', 'Beam Up', 'Signal', 'Fly-by', 'Robot Talk'],
 }
 
 /** The character one drum plays in: its own if it was given one, else the kit's. */

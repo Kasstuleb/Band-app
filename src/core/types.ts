@@ -60,6 +60,8 @@ export interface AudioClip extends ClipBase {
   bpm?: number
   /** follow the song's tempo: the audio is stretched to stay in time, with offset, len, loop and fades kept in the audio's own seconds */
   follow?: boolean
+  /** played this many half steps higher (or lower, when negative) than recorded, at the same speed */
+  semis?: number
   /** passes of a loop recording, all in the one audio file; `take` is the one that plays */
   takes?: Take[]
   take?: number
