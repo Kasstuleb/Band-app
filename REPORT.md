@@ -93,8 +93,8 @@ laptop or iPad (`npm run bench`):
 - The playhead and meters are drawn from engine messages about 45 times a
   second, interpolated in between.
 - Undo covers the song, not the view (selection, zoom, open panels).
-- On a phone-sized screen the layout is usable but cramped. Phones were not a
-  target.
+- ~~On a phone-sized screen the layout is usable but cramped. Phones were not a
+  target.~~ Since fixed: see "The phone layout" at the end.
 
 ### Missing
 
@@ -832,3 +832,24 @@ What is rough or not proven:
 - When two people change the same thing in the same instant, one wins. If the two songs drift apart the host's version
   replaces the guest's within a few seconds.
 - The iOS and desktop shell changes (name, icon, stay awake, MIDI) were not compiled here.
+
+## The phone layout
+
+A phone now gets a layout of its own (README, "On a phone"): one screen at a time behind five tabs, play and record by
+the thumb when upright, a rail of tabs and one bar when on its side. An iPad and a desktop are laid out as before; the
+switch is the short side of the screen (460 px or less).
+
+Checked in headless Chrome with touch emulation at 320 x 568, 375 x 667, 390 x 780, 440 x 956 and the same on their
+sides (`python3 scripts/browser_check.py small`): every bar fits, every button in the bars is at least 44 px, each tab
+fills the screen, nothing scrolls the page sideways, and a tablet and a desktop are unchanged.
+
+What is rough or not proven:
+
+- **Not run on a real iPhone.** The notch and the home bar are allowed for with the safe-area insets, which the test
+  browser reports as zero, so the spacing round them is by reading the code, not by looking.
+- Drum steps are narrower than a fingertip (about 30 px upright, 26 px on its side) so that half a bar, or a whole one,
+  fits. They are as tall as before.
+- Piano roll rows are 24 px on a phone (17 px elsewhere): easier to hit, still small.
+- On its side, a track's sends to buses sit on a second line of its mixer row.
+- Two players is not offered upright: two keyboards side by side need the width.
+- The MIDI line above the keys shows only once a keyboard is connected; the rest of it is in Settings.

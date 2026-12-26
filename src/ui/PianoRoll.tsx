@@ -14,7 +14,8 @@ import { IconBtn, Seg, useFrame } from './controls'
 const KEY_W = 58
 const RULER_H = 22
 const VEL_H = 62
-const ROW = 17
+/** The height of one note's row. Taller on a phone, where the note is found with a fingertip. */
+const ROW = ui.state.phone ? 24 : 17
 const GRIDS: [string, number][] = [
   ['1/4', 1],
   ['1/8', 0.5],

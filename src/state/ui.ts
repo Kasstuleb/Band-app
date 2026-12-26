@@ -2,9 +2,20 @@ import { useSyncExternalStore } from 'react'
 
 export type View = 'arrange' | 'mixer' | 'launcher'
 export type Panel = 'editor' | 'sound' | 'fx' | 'keys' | 'loops' | null
+/** A phone-sized screen, held upright or on its side. On one, a single thing fills the screen at a time. */
+export type Phone = false | 'port' | 'land'
+
+/** Whether this screen is a phone's: its short side is no longer than the largest phone's. */
+export function phoneOf(w: number, h: number): Phone {
+  return Math.min(w, h) > 460 ? false : w > h ? 'land' : 'port'
+}
 
 export interface UIState {
   started: boolean
+  /** the screen is a phone's (see Phone.tsx for the layout it gets) */
+  phone: Phone
+  /** on a phone: the track headers are opened out to show mute, solo and record-enable */
+  headOpen: boolean
   view: View
   panel: Panel
   selTrack: string | null
@@ -15,7 +26,7 @@ export interface UIState {
   snap: number
   /** what a tap on a region does in the timeline: select and drag it, or cut it there */
   tool: 'select' | 'cut'
-  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades' | 'fxpick' | 'jam' | 'stems'
+  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades' | 'fxpick' | 'jam' | 'stems' | 'song'
   /** where the effect being picked will go: the track (or 'master') and the place in its chain */
   fxAt: { track: string; at: number } | null
   /** the effect whose controls should be shown and scrolled to */
@@ -86,6 +97,8 @@ type Listener = () => void
 class UI {
   state: UIState = {
     started: false,
+    phone: typeof window === 'undefined' ? false : phoneOf(window.innerWidth, window.innerHeight),
+    headOpen: false,
     view: 'arrange',
     panel: 'editor',
     selTrack: null,

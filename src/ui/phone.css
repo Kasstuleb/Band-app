@@ -1,0 +1,764 @@
+/* MUSI on a phone. One thing fills the screen at a time (see Phone.tsx). Everything here is under `.app.phone`, or a
+   media query no tablet reaches, so the iPad and desktop layout is untouched. Where things are on a phone is in this
+   file; the colours and the type still come from skin.css. */
+
+/* ------------------------------------------------------------ the frame */
+
+/* upright: the top bar, the screen, play and record by the thumb, the tabs */
+.app.phone {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'top' 'main' 'trans' 'tabs';
+}
+
+/* on its side: the tabs are a rail at the left, and everything else is one bar */
+.app.phone.land {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'tabs top trans' 'tabs main main';
+  /* the rail runs under the notch and keeps its buttons clear of it */
+  padding-left: 0;
+}
+
+.app.phone > .ptop {
+  grid-area: top;
+}
+
+.app.phone > .main,
+.app.phone > .pscreen {
+  grid-area: main;
+}
+
+.app.phone > .ptrans {
+  grid-area: trans;
+}
+
+.app.phone > .ptabs {
+  grid-area: tabs;
+}
+
+/* a screen opened from a tab lies over the tracks, which keep their place underneath */
+.app.phone.covered > .main {
+  visibility: hidden;
+}
+
+.pscreen {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+}
+
+.app.phone.land > .pscreen,
+.app.phone.land > .main {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.pscreen-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.pscreen-head strong {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.pscreen-head .seg {
+  flex: 1;
+}
+
+.pscreen-head .seg button {
+  flex: 1;
+}
+
+/* ------------------------------------------------------------ the top bar */
+
+.ptop {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: calc(4px + env(safe-area-inset-top)) 6px 4px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.ptitle {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 8px;
+  text-align: left;
+  border-radius: 999px;
+}
+
+.ptitle:active {
+  background: var(--panel-2);
+}
+
+.ptitle-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.ptitle strong {
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ptitle small {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the track's own flat colour, as on the timeline */
+.ptrack-dot {
+  flex: none;
+  width: 8px;
+  height: 30px;
+  border-radius: 2px;
+  background: var(--c);
+}
+
+.ptitle > .icon {
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------ play and record */
+
+.ptrans {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+
+.ptrans .transport {
+  margin: 0;
+}
+
+.ptrans .pos {
+  min-width: 72px;
+  padding: 0 6px;
+  font-size: 17px;
+  line-height: 44px;
+  border-radius: 999px;
+}
+
+.ptempo {
+  flex: none;
+  min-width: 58px;
+  min-height: 44px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--ink);
+  line-height: 1.1;
+}
+
+.ptempo strong {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.ptempo small {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.ptempo small .icon {
+  color: var(--amber);
+}
+
+/* on its side they close up into the top bar */
+.app.phone.land > .ptop {
+  padding: 3px 4px 3px 6px;
+}
+
+.app.phone.land > .ptrans {
+  justify-content: flex-end;
+  padding: 3px 6px 3px 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+/* there the row of buttons needs no well of its own: the bar is the well */
+.app.phone.land > .ptrans .transport {
+  padding: 0;
+  background: none;
+}
+
+/* the narrowest phones: the loop switch is in the song's sheet too, and the readouts close up */
+@media (max-width: 359px) {
+  .app.phone.port .ptrans .transport > :nth-child(4) {
+    display: none;
+  }
+
+  .app.phone.port .ptrans .transport .play {
+    width: 52px;
+  }
+
+  .app.phone.port .ptrans .transport .rec {
+    width: 46px;
+  }
+
+  .app.phone.port .ptrans .pos {
+    min-width: 62px;
+    font-size: 15px;
+  }
+
+  .app.phone.port .ptempo {
+    min-width: 52px;
+    padding: 0 8px;
+  }
+}
+
+/* ------------------------------------------------------------ the tabs */
+
+.ptabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 0 4px env(safe-area-inset-bottom);
+  background: var(--ink);
+  border-top: 1px solid var(--line-soft);
+}
+
+.ptab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 54px;
+  color: var(--muted);
+}
+
+.ptab span {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ptab.on {
+  color: var(--text);
+  box-shadow: inset 0 2px 0 var(--text);
+}
+
+.app.phone.land > .ptabs {
+  grid-template-columns: 1fr;
+  grid-auto-rows: minmax(44px, 1fr);
+  width: calc(62px + env(safe-area-inset-left));
+  padding: 0 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border-top: 0;
+  border-right: 1px solid var(--line);
+}
+
+.app.phone.land .ptab {
+  min-height: 44px;
+  gap: 2px;
+}
+
+.app.phone.land .ptab.on {
+  box-shadow: inset 2px 0 0 var(--text);
+}
+
+/* ------------------------------------------------------------ the tracks */
+
+.app.phone .ptools {
+  gap: 4px;
+  padding: 4px 6px;
+}
+
+.pregion {
+  max-width: 150px;
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 4px;
+  padding: 0 6px 0 12px;
+  box-shadow: inset 0 0 0 1.5px var(--c) !important;
+}
+
+.pregion span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app.phone .arr-corner {
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.track-flags {
+  display: none;
+}
+
+/* the headers as a strip of names: what is muted, soloed or record-enabled is said, and the buttons are one tap away */
+.app.phone .arr.narrow .track-head {
+  grid-template-rows: 44px 22px auto;
+  column-gap: 7px;
+  padding-right: 4px;
+}
+
+.app.phone .arr.narrow .track-ctl,
+.app.phone .arr.narrow .track-more {
+  display: none;
+}
+
+.app.phone .arr.narrow .track-title {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 3px;
+}
+
+.app.phone .arr.narrow .track-name {
+  max-width: 100%;
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.app.phone .arr.narrow .track-sub {
+  text-align: left;
+}
+
+.app.phone .arr.narrow .track-flags {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 18px;
+}
+
+.flag {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.flag.mute {
+  background: var(--amber);
+  color: var(--on-c);
+}
+
+.flag.solo {
+  background: #3fd0e0;
+  color: #0f262a;
+}
+
+.flag.arm {
+  width: 10px;
+  height: 10px;
+  margin: 0 4px;
+  background: var(--rec);
+}
+
+/* opened out: mute, solo, record-enable and the track's menu, each at a size a thumb can use */
+.app.phone .track-vol {
+  display: none;
+}
+
+.app.phone .arr:not(.narrow) .track-head {
+  grid-template-rows: 24px 44px auto;
+}
+
+.app.phone .arr:not(.narrow) .track-ctl .tbtn {
+  width: 40px;
+}
+
+.app.phone .arr:not(.narrow) .track-more {
+  position: absolute;
+  top: 28px;
+  right: 3px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* a line of advice in a toolbar wraps into a tall column on a screen this narrow */
+.app.phone .toolbar > .hint {
+  display: none;
+}
+
+/* ------------------------------------------------------------ the beat */
+
+/* Upright, half a bar of steps fills the width and the other half is a swipe away; on its side a whole bar of
+   sixteen fits. The steps are narrower than a fingertip there, but as tall as ever. */
+.app.phone .seq {
+  --label: 96px;
+}
+
+.app.phone .seq-scroll {
+  padding: 8px 10px 14px;
+}
+
+.app.phone.port .step {
+  min-width: calc((100vw - 96px - 20px - 8 * var(--gap) - 6px) / 8);
+}
+
+.app.phone.land .step {
+  min-width: 24px;
+}
+
+.app.phone .seq-label {
+  font-size: 11px;
+}
+
+/* ------------------------------------------------------------ the mixer */
+
+/* On its side there is no height for upright strips. Each track is a row: its name, mute, solo and record-enable,
+   pan, a fader lying down, and its effects. Sends to buses go on a second line of the row. */
+.app.phone.land .mixer {
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.app.phone.land .mixer .strip {
+  width: auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 8px 4px 10px;
+  border-top: 0;
+  border-left: 5px solid var(--c);
+}
+
+.app.phone.land .mixer .strip.master {
+  position: static;
+  margin-left: 0;
+  box-shadow: none;
+}
+
+.app.phone.land .mixer .strip.add {
+  min-height: 48px;
+  justify-content: center;
+  border-left: 1px dashed var(--line-strong);
+}
+
+.app.phone.land .mixer .strip-name {
+  flex: none;
+  width: 92px;
+  text-align: left;
+  min-height: 44px;
+}
+
+.app.phone.land .mixer .strip-btns {
+  order: 1;
+  flex-wrap: nowrap;
+}
+
+.app.phone.land .mixer .strip > .knob {
+  order: 2;
+}
+
+.app.phone.land .mixer .strip-fader {
+  order: 3;
+}
+
+.app.phone.land .mixer .strip-db {
+  order: 4;
+  width: 58px;
+  text-align: right;
+}
+
+.app.phone.land .mixer .strip-fx,
+.app.phone.land .mixer .strip.master .tbtn.wide {
+  order: 5;
+  width: auto;
+  flex: none;
+  padding: 0 14px;
+}
+
+.app.phone.land .mixer .strip-sends,
+.app.phone.land .mixer .strip-out {
+  order: 6;
+}
+
+.app.phone.land .mixer .strip-sends {
+  flex-direction: row;
+  margin-left: 100px;
+}
+
+.strip-fader.flat {
+  position: relative;
+  flex: 1 1 120px;
+  min-width: 120px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.strip-fader.flat .fader {
+  position: absolute;
+  inset: 0;
+}
+
+.strip-fader.flat .meter {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 16px;
+  width: auto;
+  height: 12px;
+  pointer-events: none;
+}
+
+.strip-fader.flat .gr {
+  display: none;
+}
+
+/* ------------------------------------------------------------ the keys and the pads */
+
+/* what the track is called is in the top bar here; the keys get the room */
+.app.phone .keys-panel > .toolbar .plugin-name,
+.app.phone .keys-panel > .toolbar .hint {
+  display: none;
+}
+
+/* a line about MIDI keyboards only when one is connected; the rest of it is in Settings */
+.app.phone .keys-panel .midi-note:not([data-midi='live']) {
+  display: none;
+}
+
+/* two keyboards side by side want a wider screen than a phone held upright */
+.app.phone.port .duo-btn {
+  display: none;
+}
+
+.piano-stack {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--ink);
+}
+
+.piano-stack .piano {
+  min-height: 0;
+  padding-bottom: 0;
+}
+
+.piano-stack .piano:last-child {
+  padding-bottom: 8px;
+}
+
+.app.phone.port .pads:not(.many) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* ------------------------------------------------------------ the sound */
+
+.app.phone.port .sound {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(180px, 48%) minmax(0, 1fr);
+}
+
+/* Sideways there is no height to stack the sounds over the knobs, so they stay side by side on
+   every phone, the small ones included. */
+.app.phone.land .sound {
+  grid-template-columns: minmax(0, 250px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* the track and its sound are already named in the top bar; on a small phone the row is
+   needed for "Change instrument" and "Simple | Advanced" */
+@media (max-width: 760px) {
+  .app.phone.land .sound-main > .toolbar {
+    gap: 6px;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  .app.phone.land .sound-main > .toolbar > .plugin-name {
+    display: none;
+  }
+}
+
+.app.phone.land .presets {
+  border-right: 1px solid var(--line);
+  border-bottom: 0;
+}
+
+.app.phone.port .preset-actions {
+  flex-wrap: wrap;
+}
+
+/* the "+" between two effects is a full finger wide on a phone */
+.app.phone .fx-plus {
+  width: 44px;
+}
+
+/* ------------------------------------------------------------ sheets and messages */
+
+/* a newer build, and what the app says in passing, stay clear of play, record and the tabs */
+.app.phone.port .update-bar,
+.app.phone.port .toast {
+  bottom: calc(126px + env(safe-area-inset-bottom));
+}
+
+/* On a phone held upright a dialog is a sheet that comes up from the bottom, where the thumb is. */
+@media (max-width: 460px) {
+  .overlay {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .overlay .dialog,
+  .overlay .dialog.wide,
+  .overlay .dialog.small {
+    width: 100%;
+    max-height: calc(100dvh - 44px - env(safe-area-inset-top));
+    padding-bottom: env(safe-area-inset-bottom);
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0 !important;
+  }
+
+  .dialog-body {
+    padding: 10px 16px 18px;
+  }
+
+  .dialog > header {
+    padding-left: 16px;
+  }
+}
+
+/* On its side there is little height: a dialog may take nearly all of it. */
+@media (max-height: 460px) {
+  .overlay {
+    padding: 8px calc(8px + env(safe-area-inset-right)) 8px calc(8px + env(safe-area-inset-left));
+  }
+
+  .overlay .dialog {
+    max-height: calc(100dvh - 16px);
+  }
+}
+
+/* ------------------------------------------------------------ the song's sheet */
+
+.song-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.song-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.song-field > span {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.song-tempo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.song-tempo input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto !important;
+  min-height: 52px;
+  font-family: var(--mono);
+  font-size: 24px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.song-tempo .icon-btn {
+  background: var(--panel-2);
+}
+
+.song-field .sig {
+  justify-self: start;
+}
+
+.song-flags,
+.song-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.song-flags .btn {
+  flex: 1 1 auto;
+}
+
+.song-links {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.song-links .btn {
+  flex: 1 1 auto;
+}
+
+/* On the narrowest phones the kinds of loop (All, Drums, Bass, Chords, Tunes) are wider than
+   the screen: the row slides sideways instead of being cut off. */
+.app.phone .loops-bar > .seg {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.app.phone .loops-bar > .seg > button {
+  flex: none;
+}

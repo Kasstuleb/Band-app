@@ -243,6 +243,27 @@ When the jam ends, each device keeps the song.
   network. The checks use this. The route over the internet has been built
   against the PeerJS documentation but could not be run where this was written.
 
+## On a phone
+
+On a phone one thing fills the screen at a time, as in GarageBand: **Tracks**,
+**Keys**, **Edit**, **Sound** or **Mix**. An iPad and a computer keep tracks
+and editors side by side as before.
+
+- **Held upright:** a slim bar at the top, play and record at the bottom by
+  your thumb, and the five tabs under them. The keys are two short keyboards,
+  one octave above the other.
+- **On its side:** the tabs are a rail at the left and everything else is one
+  bar, so the keyboard, the timeline and a whole bar of drum steps get the
+  full height. The mixer is a row for each track.
+- **The song:** tap the tempo by the transport (or the song's name) for its
+  name, tempo, time signature, metronome and count-in.
+- **Tracks:** the headers are a narrow strip of names. The arrow beside the
+  plus opens them out to mute, solo and record-enable; press and hold a name
+  for the track's menu. Loops, and the menu with automation, snap, zoom and
+  the clips, are at the right of the toolbar.
+- **Effects** are a page of Sound. The name at the top of Keys, Edit and Sound
+  is the track they are about: tap it for another track.
+
 ## Two players on one device
 
 **Two players** in the Keys tab splits it into two keyboards or drum pads, each

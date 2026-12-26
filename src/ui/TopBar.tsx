@@ -58,7 +58,7 @@ export function Menu({ button, items, label }: { button: ReactNode; items: () =>
   )
 }
 
-function Position() {
+export function Position() {
   const ref = useRef<HTMLSpanElement>(null)
   const last = useRef('')
   useFrame(() => {
@@ -121,7 +121,7 @@ function Tempo() {
   )
 }
 
-function Signature() {
+export function Signature() {
   const num = useProject((p) => p.sigNum)
   const den = useProject((p) => p.sigDen)
   return (
@@ -142,8 +142,8 @@ function Signature() {
 }
 
 /** Where there is no menu bar (a touch screen), the menu button leads to each of its menus. */
-function allMenus(): CtxItem[] {
-  const r = document.querySelector('.topbar .menu-btn')?.getBoundingClientRect()
+export function allMenus(): CtxItem[] {
+  const r = document.querySelector('.topbar .menu-btn, .ptop .menu-btn')?.getBoundingClientRect()
   const at = { clientX: r ? r.left : 8, clientY: r ? r.bottom + 6 : 60 }
   return MENUS.map((m) => ({ label: m.label, icon: m.id === 'file' ? 'folder' : m.id === 'edit' ? 'pencil' : m.id === 'track' ? 'mixer' : m.id === 'region' ? 'grid' : m.id === 'transport' ? 'play' : m.id === 'view' ? 'wave' : 'help', onClick: () => openMenu(at, m.items(), m.label) }))
 }

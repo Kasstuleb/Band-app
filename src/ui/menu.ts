@@ -178,9 +178,10 @@ export function viewMenu(): CtxItem[] {
   }
   const full = !!document.fullscreenElement
   const items: CtxItem[] = [
-    { label: 'Tracks', checked: v === 'arrange', onClick: () => ui.set({ view: 'arrange', panel: ui.state.panel ?? 'editor' }) },
+    // on a phone the editors are screens of their own, so the tracks and the clips are shown without one
+    { label: 'Tracks', checked: v === 'arrange', onClick: () => ui.set({ view: 'arrange', panel: ui.state.phone ? null : (ui.state.panel ?? 'editor') }) },
     { label: 'Mixer', checked: v === 'mixer', onClick: () => ui.set({ view: 'mixer', panel: null }) },
-    ...(LAUNCHER ? [{ label: 'Clips', checked: v === 'launcher', onClick: () => ui.set({ view: 'launcher', panel: ui.state.panel ?? 'editor' }) } as CtxItem] : []),
+    ...(LAUNCHER ? [{ label: 'Clips', checked: v === 'launcher', onClick: () => ui.set({ view: 'launcher', panel: ui.state.phone ? null : (ui.state.panel ?? 'editor') }) } as CtxItem] : []),
     { label: 'Editor', checked: panel === 'editor', sep: true, onClick: show('editor') },
     { label: 'Sound', checked: panel === 'sound', onClick: show('sound') },
     { label: 'Effects', checked: panel === 'fx', onClick: show('fx') },

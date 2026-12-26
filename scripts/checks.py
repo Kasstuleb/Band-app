@@ -1780,6 +1780,14 @@ def json_s(x):
     return json.dumps(x)[:200]
 
 
+def band_panel(page):
+    return page.evaluate('window.__band.ui.state.panel')
+
+
+def band_bpm(page):
+    return page.evaluate('window.__band.store.project.bpm')
+
+
 def more(browser, BASE, SHOTS, check, band):
     """The drummer, the loop library, the new sounds and effects, region volume and fades, crossfades."""
     ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, device_scale_factor=1)
@@ -2432,40 +2440,106 @@ def small(browser, BASE, check):
         time.sleep(0.4)
         return ctx, page
 
+    # On a phone one thing fills the screen at a time: the tracks, the keys, the editor, the sound or the mixer.
+    pgeo = """(() => {
+      const box = s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] }
+      const shown = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' }
+      const bars = [...document.querySelectorAll('.ptop button, .ptrans button, .ptabs button')].filter(shown).map(e => e.getBoundingClientRect())
+      return { top: box('.ptop'), main: box('.main'), screen: box('.pscreen'), trans: box('.ptrans'), tabs: box('.ptabs'),
+               heads: [...document.querySelectorAll('.track-head')].filter(shown).length,
+               wide: document.documentElement.scrollWidth - window.innerWidth, side: document.documentElement.scrollLeft,
+               out: bars.filter(r => r.right > window.innerWidth + 1 || r.left < -1 || r.bottom > window.innerHeight + 1 || r.top < -1).length,
+               tiny: bars.filter(r => r.width < 43.5 || r.height < 43.5).length,
+               panel: window.__band.ui.state.panel, view: window.__band.ui.state.view, phone: window.__band.ui.state.phone }
+    })()"""
+    def tab(page, name):
+        page.locator('.ptabs').get_by_role('button', name=name, exact=True).click()
+        time.sleep(0.3)
+        return page.evaluate(pgeo)
+
     # a phone held upright
     ctx, page = song(390, 780)
-    g = page.evaluate(geo)
-    check('phone upright: both tracks are in sight above the editors', g['seen'] >= 2 and g['panel'] == 'editor', json_s(g))
-    check('phone upright: every bar fits the width', g['out'] == 0 and g['wide'] <= 0, json_s(g))
-    page.get_by_role('button', name='Loops', exact=True).click()
+    g = page.evaluate(pgeo)
+    check('phone upright: a song opens on its tracks, and they have most of the screen', g['phone'] == 'port' and g['panel'] is None and g['heads'] >= 2 and g['main'][3] - g['main'][1] > 520, json_s(g))
+    check('phone upright: the top bar is one row, with play and record and the tabs at the bottom', g['top'][3] <= 60 and g['trans'][1] > 600 and g['tabs'][3] >= 779 and g['tabs'][1] >= g['trans'][3] - 1, json_s(g))
+    check('phone upright: every bar fits the width and every button in them is big enough to tap', g['out'] == 0 and g['wide'] <= 0 and g['tiny'] == 0, json_s(g))
+    w = page.evaluate("document.querySelector('.track-head').getBoundingClientRect().width")
+    check('phone upright: the track headers are a narrow strip of names', w <= 100, str(w))
+    page.get_by_role('button', name='Show the track controls: mute, solo, record-enable').click()
+    time.sleep(0.2)
+    page.get_by_role('button', name='Mute Piano').click()
+    page.get_by_role('button', name='Hide the track controls').click()
+    time.sleep(0.2)
+    flags = page.evaluate("[...document.querySelectorAll('.arr-row')].map(r => r.querySelectorAll('.track-flags .flag.mute').length)")
+    check('phone upright: opened out, a track can be muted, and the narrow header then says so', page.evaluate('window.__band.store.project.tracks[0].mute') is True and 1 in flags, json_s(flags))
+    page.get_by_role('button', name='Show the track controls: mute, solo, record-enable').click()
+    page.get_by_role('button', name='Mute Piano').click()
+    page.get_by_role('button', name='Hide the track controls').click()
+    for name, panel in [('Keys', 'keys'), ('Edit', 'editor'), ('Sound', 'sound')]:
+        g = tab(page, name)
+        check(f'phone upright: {name} fills the screen between the top bar and the transport', g['panel'] == panel and g['screen'] is not None and g['screen'][1] <= g['top'][3] + 1 and g['screen'][3] >= g['trans'][1] - 1 and g['out'] == 0 and g['wide'] <= 0 and g['side'] == 0, json_s(g))
+    page.locator('.pscreen-head').get_by_role('button', name='Effects', exact=True).click()
+    time.sleep(0.2)
+    check('phone upright: the effects are a page of the sound', band_panel(page) == 'fx' and page.locator('.ptab.on').inner_text().strip().lower() == 'sound')
+    g = tab(page, 'Mix')
+    check('phone upright: Mix shows the mixer and nothing over it', g['view'] == 'mixer' and g['panel'] is None and page.locator('.mixer .strip').count() >= 3, json_s(g))
+    g = tab(page, 'Tracks')
+    check('phone upright: Tracks brings the timeline back', g['view'] == 'arrange' and g['panel'] is None and g['heads'] >= 2, json_s(g))
+    page.locator('.ptools').get_by_role('button', name='Loops', exact=True).click()
     time.sleep(0.3)
-    g = page.evaluate(geo)
-    check('phone upright: choosing the last tab does not slide the app sideways', g['side'] == 0 and g['panel'] == 'loops', json_s(g))
-    check('phone upright: the button that hides the editors is in reach', page.get_by_role('button', name='Hide the editors').bounding_box()['x'] + 44 <= 391)
-    # the keys and pads are what the Keys tab is for: they are not pushed off the bottom by what is said above them
-    page.get_by_role('button', name='Keys', exact=True).click()
+    g = page.evaluate(pgeo)
+    check('phone upright: the loops open as a page of the tracks, with a way back', g['panel'] == 'loops' and page.locator('.ptab.on').inner_text().strip().lower() == 'tracks' and g['side'] == 0, json_s(g))
+    page.locator('.pscreen-head').get_by_role('button', name='Timeline').click()
+    time.sleep(0.2)
+    check('phone upright: and back to the timeline', band_panel(page) is None)
+    # the keys and pads are what the Keys tab is for: two short keyboards, or pads, down to the transport
+    tab(page, 'Keys')
     shown = []
     for i, what in enumerate(['.wkey', '.pad']):
         page.evaluate(f'(window.__band.ui.set({{selTrack: window.__band.store.project.tracks[{i}].id}}), 0)')
         page.wait_for_selector(f'.keys-panel {what}')
         time.sleep(0.3)
-        shown.append(page.evaluate(f"(() => {{ const r = document.querySelector('.keys-panel {what}').getBoundingClientRect(), b = document.querySelector('.bottom-body').getBoundingClientRect(); return [Math.round(r.top - b.top), Math.round(Math.min(r.bottom, b.bottom) - r.top)] }})()"))
-    check('phone upright: the keys and pads start right under their bar and can be reached', shown[0][0] < 70 and shown[0][1] > 110 and shown[1][0] < 80 and shown[1][1] >= 58, json_s(shown))
+        shown.append(page.evaluate(f"(() => {{ const all = [...document.querySelectorAll('.keys-panel {what}')].map(e => e.getBoundingClientRect()), b = document.querySelector('.bottom-body').getBoundingClientRect(); return [Math.round(all[0].top - b.top), Math.round(Math.max(...all.map(r => r.bottom)) - b.top), Math.round(b.height), document.querySelectorAll('.keys-panel .piano').length] }})()"))
+    check('phone upright: two keyboards, one octave above the other, fill the screen', shown[0][3] == 2 and shown[0][0] < 70 and shown[0][1] > shown[0][2] - 20, json_s(shown))
+    check('phone upright: the pads fill the screen', shown[1][0] < 70 and shown[1][1] > shown[1][2] - 30, json_s(shown))
+    # the song's own sheet: tempo and time, from the readout by the transport
+    page.locator('.ptempo').click()
+    page.wait_for_selector('.song-sheet')
+    page.get_by_role('button', name='Faster').click()
+    d = page.evaluate("(() => { const r = document.querySelector('.dialog').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.bottom)] })()")
+    check('phone upright: the song sheet comes up from the bottom, full width, and sets the tempo', band_bpm(page) == 121 and d[0] == 0 and d[1] == 390 and d[2] == 780, json_s(d))
+    page.get_by_role('button', name='Close', exact=True).click()
     ctx.close()
 
-    # a phone on its side: too short for tracks and an editor together, so it is one or the other
+    # a phone on its side: the tabs are a rail at the left, and the rest is one bar
     ctx, page = song(844, 390)
-    g = page.evaluate(geo)
-    check('phone sideways: a song opens on its tracks, editors shut', g['panel'] is None and g['seen'] >= 1 and g['main'][1] - g['main'][0] > 150, json_s(g))
-    page.get_by_role('button', name='Keys', exact=True).click()
-    time.sleep(0.3)
-    g = page.evaluate(geo)
-    check('phone sideways: an opened editor takes the whole space under the top bars', g['panel'] == 'keys' and g['bottom'][0] <= g['main'][0] + 1 and g['bottom'][1] >= 388, json_s(g))
-    page.get_by_role('button', name='Hide the editors').click()
-    time.sleep(0.3)
-    g = page.evaluate(geo)
-    check('phone sideways: and hiding it brings the tracks back', g['panel'] is None and g['seen'] >= 1, json_s(g))
+    g = page.evaluate(pgeo)
+    check('phone sideways: a song opens on its tracks, under one bar', g['phone'] == 'land' and g['panel'] is None and g['heads'] >= 2 and g['top'][3] <= 56 and g['trans'][3] <= 56 and g['main'][3] - g['main'][1] > 320, json_s(g))
+    check('phone sideways: the tabs are a rail at the left, as tall as the screen', g['tabs'][0] == 0 and g['tabs'][2] <= 70 and g['tabs'][3] - g['tabs'][1] >= 388 and g['main'][0] >= g['tabs'][2] - 1, json_s(g))
+    check('phone sideways: every bar fits and every button in them is big enough to tap', g['out'] == 0 and g['wide'] <= 0 and g['tiny'] == 0, json_s(g))
+    g = tab(page, 'Keys')
+    kb = page.evaluate("(() => { const r = document.querySelector('.keys-panel .piano').getBoundingClientRect(); return [Math.round(r.height), document.querySelectorAll('.keys-panel .piano').length, document.querySelectorAll('.keys-panel .wkey').length] })()")
+    check('phone sideways: one keyboard, two octaves wide and most of the screen tall', g['panel'] == 'keys' and kb[1] == 1 and kb[0] > 220 and kb[2] >= 14, json_s(kb))
+    g = tab(page, 'Mix')
+    rows = page.evaluate("[...document.querySelectorAll('.mixer .strip:not(.add)')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })")
+    check('phone sideways: the mixer is a row for each track, with its buttons in sight', all(r[0] > 600 and r[1] < 120 for r in rows) and page.get_by_role('button', name='Mute Piano').bounding_box()['y'] < 200, json_s(rows))
+    # turned upright while on a screen, the same screen is still there
+    page.set_viewport_size({'width': 390, 'height': 780})
+    time.sleep(0.4)
+    g = page.evaluate(pgeo)
+    check('phone turned upright: the same place, in the upright layout', g['phone'] == 'port' and g['view'] == 'mixer' and g['tabs'][3] >= 779 and g['out'] == 0, json_s(g))
     ctx.close()
+
+    # smaller phones: nothing is cut off, upright or on its side
+    for name, (w, h) in {'small phone': (375, 667), 'small phone sideways': (667, 375), 'smallest phone': (320, 568), 'largest phone': (440, 956), 'largest phone sideways': (956, 440)}.items():
+        ctx, page = song(w, h)
+        g = page.evaluate(pgeo)
+        check(f'{name}: the phone layout, and every bar fits', g['phone'] == ('land' if w > h else 'port') and g['out'] == 0 and g['wide'] <= 0 and g['tiny'] == 0, json_s(g))
+        for t in ['Keys', 'Edit', 'Sound', 'Mix', 'Tracks']:
+            g = tab(page, t)
+            if g['out'] or g['wide'] > 0 or g['side']:
+                check(f'{name}: {t} fits', False, json_s(g))
+        ctx.close()
 
     # a tablet and a desktop keep tracks and editors side by side as before
     for name, (w, h) in {'tablet upright': (820, 1180), 'desktop': (1280, 820)}.items():
