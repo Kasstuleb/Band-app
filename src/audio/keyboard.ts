@@ -1,6 +1,7 @@
 /** Computer keyboard as a piano, plus global shortcuts. */
 import { store } from '../state/store'
 import { ui } from '../state/ui'
+import { typingNote } from '../core/playable'
 import { host } from './host'
 
 /** Two rows: A-row is white keys from C, W-row the black keys. */
@@ -136,9 +137,10 @@ export function initKeyboard() {
     const pk = pianoKey(e)
     if (pk in KEYS && !down.has(pk)) {
       const id = host.playTarget()
-      const drums = store.track(id)?.inst?.type === 'drums'
-      const note = drums ? DRUM_KEYS[pk] : (ui.state.octave + 1) * 12 + KEYS[pk]
-      if (note === undefined) return
+      const inst = store.track(id)?.inst
+      const pad = typingNote(inst, pk)
+      const note = pad !== undefined ? pad : inst?.type === 'drums' ? DRUM_KEYS[pk] : (ui.state.octave + 1) * 12 + KEYS[pk]
+      if (note === undefined || note === null) return
       down.set(pk, [note, id])
       host.noteOn(id, note, velocity)
     }

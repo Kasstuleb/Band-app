@@ -11,6 +11,10 @@ export function newZone(audioId: string, name: string, dur: number): SamplerZone
   return { id: uid(), name, audioId, root: 60, lo: 0, hi: 127, start: 0, end: dur, loop: false, loopStart: 0, loopEnd: dur, gain: 1, tune: 0 }
 }
 
+/** The sound a new sampler starts with. scripts/make_starter.ts makes the file and says where its loop is. */
+export const STARTER_ID = 'snd-soft-strings'
+export const starterZone = (): SamplerZone => ({ ...newZone(STARTER_ID, 'Soft strings', 4), loop: true, loopStart: 1.5, loopEnd: 3.9 })
+
 export const zonesOf = (d: unknown): SamplerZone[] => (d as SamplerData | undefined)?.zones ?? []
 
 /** Cut the span [from, to] at the given times: one zone per piece, on consecutive keys, each at its recorded pitch. */

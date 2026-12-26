@@ -10,7 +10,8 @@ songs and recordings stay on your device.
 - Works in desktop Chrome and Edge (Windows, Mac) and in Safari on iPad.
 - The instruments are synthesized in the browser. The only recordings the app
   ships are four small drum kits of public-domain samples (2.4 MB, see
-  `public/kits/CREDITS.txt`); the sampler plays your own recordings and files.
+  `public/kits/CREDITS.txt`); the sampler starts with a string sound of its own and
+  plays your recordings and files.
 - MIT licence.
 
 ## What is in it

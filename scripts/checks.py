@@ -467,10 +467,11 @@ def phase3(page, SHOTS, check, band):
     page.get_by_role('button', name='+ Add track').click()
     page.locator('.dialog .tile', has_text='Sampler').click()
     si = band(page, 'store.project.tracks.length') - 1
-    page.wait_for_selector('.smp-empty')
-    page.screenshot(path=str(SHOTS / '44-sampler-empty.png'))
+    page.wait_for_selector('.smp-wave canvas')
+    page.wait_for_function("window.__band.host.buffers.has('snd-soft-strings')", timeout=8000)
+    page.screenshot(path=str(SHOTS / '44-sampler-new.png'))
     with page.expect_file_chooser() as fc:
-        page.get_by_role('button', name='Load an audio file…').click()
+        page.get_by_role('button', name='Replace with a file…').click()
     fc.value.set_files(str(wav))
     page.wait_for_selector('.smp-wave canvas', timeout=8000)
     time.sleep(0.5)
@@ -1701,9 +1702,9 @@ def desktop(browser, BASE, SHOTS, check, band):
     make_wav(wav)
     page.get_by_role('button', name='+ Add track').click()
     page.locator('.dialog .tile', has_text='Sampler').click()
-    page.wait_for_selector('.smp-empty')
+    page.wait_for_selector('.smp-wave canvas')
     with page.expect_file_chooser() as fc:
-        page.get_by_role('button', name='Load an audio file…').click()
+        page.get_by_role('button', name='Replace with a file…').click()
     fc.value.set_files(str(wav))
     page.wait_for_function(f'window.__desk.names("{R}/Audio").length === 1', timeout=8000)
     au = page.evaluate(f'window.__desk.names("{R}/Audio")')
@@ -2145,6 +2146,49 @@ def keyboards(browser, BASE, SHOTS, check, band):
             page.keyboard.up(key)
         check('typing keys: on a drum track A, S, D and J are kick, snare, hat and tom', all(heard), json_s(heard))
         page.screenshot(path=str(SHOTS / '99-midi.png'))
+        # a new sampler: every way of playing it makes a sound straight away
+        band(page, 'ui.set({dialog: "addTrack"})')
+        page.locator('.dialog .tile', has_text='Sampler').click()
+        page.wait_for_function("window.__band.host.buffers.has('snd-soft-strings')", timeout=8000)
+        band(page, 'ui.set({panel: "keys"})')
+        page.wait_for_selector('.piano .wkey')
+        time.sleep(0.6)
+        def ways():
+            out = []
+            k = page.locator('.keys-panel .wkey, .keys-panel .pad').nth(1).bounding_box()
+            page.mouse.move(k['x'] + k['width'] / 2, k['y'] + k['height'] * 0.8)
+            page.mouse.down()
+            out.append(peak_over(page, 6, 0.3) > 0.01)
+            page.mouse.up()
+            time.sleep(0.6)
+            page.keyboard.down('KeyS')
+            out.append(peak_over(page, 6, 0.3) > 0.01)
+            page.keyboard.up('KeyS')
+            for n in (24, 60, 96):
+                time.sleep(0.6)
+                page.evaluate(f'window.__midi.send([0x90, {n}, 100])')
+                out.append(peak_over(page, 6, 0.3) > 0.01)
+                page.evaluate(f'window.__midi.send([0x80, {n}, 0])')
+            time.sleep(0.8)
+            return out + [peak_over(page, 6, 0.2) < 0.005]
+        got = ways()
+        check('sampler: a new one plays from the screen, the typing keys and a MIDI keyboard, and stops when let go', all(got), json_s(got))
+        page.screenshot(path=str(SHOTS / '99-sampler-new.png'))
+        # cut into pads, which sit on a few low keys: the other keys play them too
+        band(page, 'ui.set({panel: "sound"})')
+        page.locator('.smp').get_by_role('button', name='4', exact=True).click()
+        band(page, 'ui.set({panel: "keys"})')
+        page.wait_for_selector('.pads .pad')
+        time.sleep(0.4)
+        got = ways()
+        check('sampler: pads play from the screen, the typing keys and every octave of a MIDI keyboard', all(got), json_s(got))
+        # a sampler from an older song that never got a sound says so
+        band(page, 'store.update(p => { p.tracks[2].inst.data = undefined })')
+        page.get_by_role('button', name='Use the starter sound').click()
+        page.wait_for_selector('.piano .wkey')
+        time.sleep(0.4)
+        got = ways()
+        check('sampler: an empty one says so and offers a sound, which then plays', all(got), json_s(got))
         ctx.close()
     # the other shape of Web MIDI
     ctx = browser.new_context(viewport={'width': 1280, 'height': 820})
@@ -2398,6 +2442,15 @@ def small(browser, BASE, check):
     g = page.evaluate(geo)
     check('phone upright: choosing the last tab does not slide the app sideways', g['side'] == 0 and g['panel'] == 'loops', json_s(g))
     check('phone upright: the button that hides the editors is in reach', page.get_by_role('button', name='Hide the editors').bounding_box()['x'] + 44 <= 391)
+    # the keys and pads are what the Keys tab is for: they are not pushed off the bottom by what is said above them
+    page.get_by_role('button', name='Keys', exact=True).click()
+    shown = []
+    for i, what in enumerate(['.wkey', '.pad']):
+        page.evaluate(f'(window.__band.ui.set({{selTrack: window.__band.store.project.tracks[{i}].id}}), 0)')
+        page.wait_for_selector(f'.keys-panel {what}')
+        time.sleep(0.3)
+        shown.append(page.evaluate(f"(() => {{ const r = document.querySelector('.keys-panel {what}').getBoundingClientRect(), b = document.querySelector('.bottom-body').getBoundingClientRect(); return [Math.round(r.top - b.top), Math.round(Math.min(r.bottom, b.bottom) - r.top)] }})()"))
+    check('phone upright: the keys and pads start right under their bar and can be reached', shown[0][0] < 70 and shown[0][1] > 110 and shown[1][0] < 80 and shown[1][1] >= 58, json_s(shown))
     ctx.close()
 
     # a phone on its side: too short for tracks and an editor together, so it is one or the other

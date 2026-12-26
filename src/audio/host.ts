@@ -121,15 +121,19 @@ class Host {
       this.subscribed = true
       store.subscribe(() => this.sync())
     }
-    const wake = () => {
-      if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume()
-    }
+    const wake = () => this.wake()
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) wake()
     })
-    // iPad and iPhone put the sound to sleep after a call, Siri or a trip to another app, and only a touch may wake it
-    window.addEventListener('pointerdown', wake, true)
+    // iPad and iPhone put the sound to sleep after a call, Siri or a trip to another app, and only a touch may wake it.
+    // There a finger going down does not count as a touch yet, only one coming up does; a mouse button counts at once.
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(ev, wake, true)
     window.addEventListener('keydown', wake, true)
+  }
+
+  /** Start the sound again if the system has put it to sleep. */
+  private wake() {
+    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {})
   }
 
   post(m: ToEngine, transfer?: Transferable[]) {
@@ -742,6 +746,8 @@ class Host {
 
   noteOn(trackId: ID | null, note: number, vel: number) {
     if (!trackId || note < 0 || note > 127) return
+    // a MIDI keyboard never touches the screen, so its notes have to wake the sound themselves
+    this.wake()
     this.held.set(note, trackId)
     this.post({ t: 'noteOn', id: trackId, note, vel })
     this.jam?.note(trackId, note, vel, true)

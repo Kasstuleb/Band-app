@@ -3870,6 +3870,27 @@ input[type='range'].range {
   max-width: 200px;
 }
 
+/* a phone held upright: the keys come first and get their room; where MIDI stands is said under them */
+@media (max-width: 720px) {
+  .keys-panel {
+    overflow-y: auto;
+  }
+  .keys-panel > .midi-note {
+    order: 1;
+    flex: none;
+    border: 0;
+  }
+  .keys-panel > .toolbar .hint {
+    display: none;
+  }
+  .keys-panel > .piano {
+    flex: 1 0 200px;
+  }
+  .keys-panel > .pads {
+    flex: 1 0 auto;
+  }
+}
+
 @media (max-width: 720px) {
   .keys-duo {
     grid-template-columns: minmax(0, 1fr);
