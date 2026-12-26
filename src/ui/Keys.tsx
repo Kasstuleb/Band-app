@@ -265,6 +265,7 @@ function Piano({ trackId, octave }: { trackId: string; octave: number }) {
   return (
     <div
       className="piano"
+      data-track={trackId}
       ref={wrap}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)

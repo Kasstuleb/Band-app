@@ -698,3 +698,6 @@ h1, h2, .dialog h2, .strip-name, .start h1, .song-name {
 .strip.master { --c: #dd7440; }
 .arr-row.bus .clip-name { background: #2a211e; color: #f4eee2; border-radius: 3px; }
 h1, h2, .strip-name, .song-name { letter-spacing: -0.02em; }
+
+/* The light that grows out of a held key: over the page, under menus and dialogs, and never in the way of a finger. */
+.bloom { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
