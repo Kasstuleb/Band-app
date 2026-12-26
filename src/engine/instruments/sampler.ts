@@ -55,6 +55,8 @@ class Voice {
   held = false
   cut = false
   age = 0
+  /** loudness as played, before any pressure */
+  g0 = 1
 }
 
 const A = new Float64Array(CTRL)
@@ -155,7 +157,7 @@ class Sampler extends Base implements PluginDSP {
       s[V_POS] = z.start
       s[V_RATE] = Math.pow(2, ((note - z.root) * 100 + z.tune + q[7]) / 1200) * z.ratio
       const vn = vel / 127
-      s[V_GAIN] = z.gain * (1 - q[6] + q[6] * vn * vn)
+      s[V_GAIN] = v.g0 = z.gain * (1 - q[6] + q[6] * vn * vn)
       s[V_1L] = s[V_2L] = s[V_1R] = s[V_2R] = 0
       v.env.kill()
       v.env.gate(true)
@@ -175,6 +177,15 @@ class Sampler extends Base implements PluginDSP {
         v.held = false
         v.env.gate(false)
       }
+    }
+  }
+  /** A finger slides (the sample plays faster or slower) or a pen leans in (louder, softer). */
+  touch(note: number, bend: number, press: number) {
+    for (const v of this.v) {
+      const z = v.z
+      if (!z || !v.held || v.note !== note) continue
+      v.s[V_RATE] = Math.pow(2, ((note - z.root + bend) * 100 + z.tune + this.q[7]) / 1200) * z.ratio
+      v.s[V_GAIN] = v.g0 * (press < 0 ? 0 : press > 1 ? 1 : press)
     }
   }
   allOff() {

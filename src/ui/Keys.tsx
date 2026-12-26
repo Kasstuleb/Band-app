@@ -9,7 +9,10 @@ import { DRUM_NOTES, noteName } from '../core/time'
 import type { Track } from '../core/types'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
+import { openStrings, tuningFor } from '../core/fretboard'
+import { local } from '../state/claude'
 import { IconBtn } from './controls'
+import { Fretboard } from './Strings'
 import { VibratoButton } from './Vibrato'
 
 const WHITE = [0, 2, 4, 5, 7, 9, 11]
@@ -89,7 +92,7 @@ function surface(track: Track) {
 }
 
 /** The keys or pads of a track; a sampler with nothing in it says so instead of showing keys that make no sound. */
-function Surface({ track, octave }: { track: Track; octave: number }) {
+function Surface({ track, octave, strings = false }: { track: Track; octave: number; strings?: boolean }) {
   const { drums, pads } = surface(track)
   const inst = track.inst
   if (inst?.type === 'sampler' && !zonesOf(inst.data).length) {
@@ -116,14 +119,40 @@ function Surface({ track, octave }: { track: Track; octave: number }) {
       </div>
     )
   }
-  return drums ? <Pads trackId={track.id} pads={pads} /> : <Piano trackId={track.id} octave={octave} />
+  if (drums) return <Pads trackId={track.id} pads={pads} />
+  return strings ? <Fretboard track={track} octave={octave} /> : <Piano trackId={track.id} octave={octave} />
 }
 
-function OctaveButtons({ octave, set }: { octave: number; set: (o: number) => void }) {
+/** Piano keys, or the same instrument laid out as strings. The choice is kept on this device. */
+function SurfaceSwitch() {
+  const surface = useUI((s) => s.surface)
+  const pick = (to: 'keys' | 'strings') => {
+    ui.set({ surface: to })
+    local.set('musi.surface', to)
+  }
+  return (
+    <div className="seg surface-seg" role="group" aria-label="Play on piano keys or on strings">
+      <button type="button" className={surface === 'keys' ? 'on' : ''} aria-pressed={surface === 'keys'} title="Piano keys" onClick={() => pick('keys')}>
+        Piano
+      </button>
+      <button
+        type="button"
+        className={surface === 'strings' ? 'on' : ''}
+        aria-pressed={surface === 'strings'}
+        title="Strings and frets, like a guitar: tap to pluck, drag across to strum, slide along to bend. An Apple Pencil plays louder the harder it presses."
+        onClick={() => pick('strings')}
+      >
+        Strings
+      </button>
+    </div>
+  )
+}
+
+function OctaveButtons({ octave, set, from }: { octave: number; set: (o: number) => void; from?: string }) {
   return (
     <>
       <IconBtn icon="minus" label="Octave down" onClick={() => set(Math.max(0, octave - 1))} />
-      <span className="readout">C{octave}</span>
+      <span className="readout">{from ?? `C${octave}`}</span>
       <IconBtn icon="plus" label="Octave up" onClick={() => set(Math.min(7, octave + 1))} />
     </>
   )
@@ -179,6 +208,7 @@ export function Keys({ track }: { track: Track | undefined }) {
   const octave = useUI((s) => s.octave)
   const octave2 = useUI((s) => s.octave2)
   const duo = useUI((s) => s.duo)
+  const surfaceNow = useUI((s) => s.surface)
   useUI((s) => s.duoTrack)
   const tracks = useProject((p) => p.tracks)
   const insts = tracks.filter((t) => t.kind === 'inst')
@@ -218,19 +248,26 @@ export function Keys({ track }: { track: Track | undefined }) {
     )
   }
   const { drums } = surface(first)
+  const strings = !drums && surfaceNow === 'strings'
+  const hint = drums
+    ? 'Tap the pads. Higher on a pad is softer.'
+    : strings
+      ? '' // the strings say how they are played in the line under them
+      : 'Slide between keys to glide. Lower on a key is louder.'
   return (
     <div className="keys-panel" style={{ '--c': first.color } as CSSProperties}>
       <MidiLine />
       <div className="toolbar">
         <strong className="plugin-name">{first.name}</strong>
-        <span className="hint">{drums ? 'Tap the pads. Higher on a pad is softer.' : 'Slide between keys to glide. Lower on a key is louder.'}</span>
+        {hint ? <span className="hint">{hint}</span> : null}
         <span className="grow" />
         <MidiPin />
+        {drums ? null : <SurfaceSwitch />}
         {drums ? null : <VibratoButton trackId={first.id} />}
         {duoBtn}
-        {drums ? null : <OctaveButtons octave={octave} set={(o) => ui.set({ octave: o })} />}
+        {drums ? null : <OctaveButtons octave={octave} set={(o) => ui.set({ octave: o })} from={strings ? noteName(openStrings(tuningFor(first.inst), octave, 12)[0]) : undefined} />}
       </div>
-      <Surface track={first} octave={octave} />
+      <Surface track={first} octave={octave} strings={strings} />
     </div>
   )
 }

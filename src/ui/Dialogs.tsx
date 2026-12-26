@@ -423,6 +423,8 @@ function Help() {
         <dd>A menu for whatever is under the pointer: regions, tracks, notes, clips, drum rows and knobs. On a touch screen, press and hold.</dd>
         <dt>Ctrl or ⌘ + wheel</dt>
         <dd>Zoom the timeline or the piano roll</dd>
+        <dt>Strings</dt>
+        <dd>In the Keys tab, Strings lays the instrument out as strings and frets. Tap to pluck, drag across to strum, slide along a string to bend the note. An Apple Pencil plays louder the harder it presses, and with Vibrato on, laid flatter it brings the vibrato in.</dd>
         <dt>Drummer</dt>
         <dd>On a drum track, switch the editor from Grid to Drummer: pick a style, drag the dot between simple and complex and between soft and loud. It writes patterns A to D; open the grid to change any hit.</dd>
         <dt>Loops</dt>

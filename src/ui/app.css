@@ -3971,3 +3971,199 @@ input[type='range'].range {
     box-shadow: none;
   }
 }
+
+/* ---- strings: an instrument as strings and frets, for fingers and a pen ---- */
+.fb {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fb-board {
+  position: relative;
+  flex: 1;
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  margin: 0 8px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel-2);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+.fb-frets {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+.fb-nut {
+  flex: 0 0 var(--nut);
+  background: var(--panel-3);
+  border-right: 5px solid var(--line-strong);
+}
+.fb-fret {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border-right: 2px solid var(--line);
+}
+.fb-fret:last-child {
+  border-right: 0;
+}
+/* the dots of a fingerboard, with the fret's number under them */
+.fb-fret.fb-inlay::before,
+.fb-fret.fb-two::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.fb-fret.fb-two::before {
+  top: 33.3%;
+}
+.fb-fret.fb-two::after {
+  top: 66.7%;
+}
+.fb-fret b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  text-align: center;
+  font: 500 9.5px var(--mono);
+  color: var(--muted);
+}
+.fb-row {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.fb-name {
+  position: relative;
+  z-index: 1;
+  margin-left: calc(var(--nut) / 2 - 12px);
+  width: 24px;
+  padding: 2px 0;
+  border-radius: 6px;
+  background: var(--panel-3);
+  color: var(--muted);
+  font: 500 11px var(--mono);
+  text-align: center;
+}
+.fb-wire {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--th, 2px);
+  margin-top: calc(var(--th, 2px) / -2);
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--text) 58%, var(--panel-2));
+}
+.fb-wire.wound {
+  background-image: repeating-linear-gradient(90deg, transparent 0 1.5px, rgba(0, 0, 0, 0.24) 1.5px 2.5px);
+}
+.fb-row.held .fb-wire {
+  background-color: var(--c);
+}
+.fb-row.ring .fb-wire {
+  animation: fb-ring 0.55s ease-out;
+}
+@keyframes fb-ring {
+  0% { transform: translateY(-3px); }
+  14% { transform: translateY(3px); }
+  28% { transform: translateY(-2.2px); }
+  42% { transform: translateY(2.2px); }
+  58% { transform: translateY(-1.3px); }
+  76% { transform: translateY(1px); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-row.ring .fb-wire {
+    animation: none;
+  }
+}
+/* where the finger is on the string, and the note it has there */
+.fb-dot {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  transform: translateX(var(--x, 0));
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--c);
+  color: var(--on-c);
+  font: 700 11.5px var(--mono);
+  opacity: 0;
+}
+.fb-row.held .fb-dot {
+  opacity: 1;
+}
+.fb-hint {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin: 0;
+  padding: 7px 14px 9px;
+  color: var(--muted);
+  font: 500 10.5px/1.5 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.fb-hint span {
+  white-space: nowrap;
+}
+.fb-hint .fb-pen {
+  white-space: normal;
+}
+.surface-seg button {
+  min-height: 40px;
+}
+@media (max-width: 720px) {
+  /* a phone has no Pencil: its line shows only once a pen has touched the board */
+  .fb-hint .fb-pen:not(.seen) {
+    display: none;
+  }
+  .fb-hint {
+    gap: 0 14px;
+    padding: 5px 10px 7px;
+    font-size: 9.5px;
+  }
+  .keys-panel > .fb {
+    flex: 1 0 auto;
+  }
+  .keys-panel > .fb .fb-board {
+    flex: 1 0 216px;
+  }
+}
+/* a phone on its side has no room to spare: the strings get what the lines of words would take */
+.app.short .keys-panel:has(.fb) > .midi-note,
+.app.short .fb-hint {
+  display: none;
+}
+.app.short .fb-board {
+  min-height: 0;
+  margin-bottom: 6px;
+}
+.app.short .fb-fret b {
+  display: none;
+}

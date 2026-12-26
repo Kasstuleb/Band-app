@@ -775,6 +775,11 @@ class Host {
     for (const fn of this.onNote) fn(trackId, note, false)
   }
 
+  /** Bend a note that is held on a track (semitones) and say how hard it is pressed (0..1; 1 = as played). Heard here only. */
+  touch(trackId: ID, note: number, bend: number, press = 1) {
+    this.post({ t: 'touch', id: trackId, note, bend, press })
+  }
+
   /** Called when everything is silenced (Stop while stopped): others that hold notes let go too. */
   onPanic: (() => void)[] = []
 

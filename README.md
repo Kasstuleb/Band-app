@@ -277,6 +277,28 @@ drum hits.
 - **A typing keyboard** plays everywhere, including one paired with an iPad.
   Keys go by their place on the keyboard, so any language setting works.
 
+## Strings, for fingers and a pen
+
+In the Keys tab, **Piano / Strings** turns the keys of any instrument into
+strings and frets, low string at the bottom: six strings for a guitar, four
+for a bass, four in fifths for the String Machine. The choice is kept on the
+device.
+
+- **Tap** a string to pluck it at that fret; the strip at the left is the
+  open string.
+- **Drag across** the strings to strum. The faster the drag, the louder. The
+  strings ring until the finger lifts.
+- **Slide along** a string and the note bends with the finger (Guitars and
+  Basses, String Machine, Synth, Sampler). A finger resting on a fret is in
+  tune. The other instruments step from fret to fret.
+- **Apple Pencil** (or any pen that reports pressure): the harder it presses,
+  the louder the pluck. On the String Machine and the Sampler a held note
+  swells and sinks with the pressure. With Vibrato on, the pen held upright
+  plays without it and laid flatter brings it in, up to the depth set.
+
+Slides, swells and the pen's vibrato are heard as you play; a recording
+keeps the note, how hard it was plucked and how long it was held.
+
 ## Playing a guitar or bass through the amps
 
 1. Plug the guitar or bass into an audio interface, and the interface into

@@ -44,6 +44,12 @@ export interface PluginDSP {
   noteOn?(note: number, vel: number): void
   noteOff?(note: number): void
   allOff?(): void
+  /**
+   * A note that is sounding is being shaped by the hand that plays it: `bend` moves its pitch by that many semitones
+   * (a finger sliding along a string), `press` is how hard it is pressed, 0 to 1 (1 = as it was played). The next
+   * noteOn of the same note starts afresh.
+   */
+  touch?(note: number, bend: number, press: number): void
   tempo?(bpm: number): void
   /** While the song plays: the beat (in quarter notes from the start of the song) at the first frame of the next process call. */
   beat?(pos: number): void

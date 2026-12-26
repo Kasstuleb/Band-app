@@ -58,6 +58,8 @@ def main():
                 checks.small(browser, BASE, check)
             elif only == 'keyboards':
                 checks.keyboards(browser, BASE, SHOTS, check, band)
+            elif only == 'strings':
+                checks.strings(browser, BASE, SHOTS, check, band)
             elif only == 'editing':
                 checks.editing(browser, BASE, SHOTS, check, band)
             elif only == 'guitar':

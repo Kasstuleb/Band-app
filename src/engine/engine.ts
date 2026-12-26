@@ -66,6 +66,8 @@ export type ToEngine =
   /** `guest`: played by someone on another device; it is heard here but never recorded here */
   | { t: 'noteOn'; id: ID; note: number; vel: number; guest?: boolean }
   | { t: 'noteOff'; id: ID; note: number; guest?: boolean }
+  /** a held note bent (in semitones) or pressed harder or softer (0..1) by the hand playing it; heard, never recorded */
+  | { t: 'touch'; id: ID; note: number; bend: number; press: number }
   /**
    * A note at an exact moment: `frame` counts audio frames on the engine's clock
    * (a velocity of 0 ends the note). The host sends `time`, the audio clock in
@@ -138,6 +140,8 @@ class RTrack {
   R = new Float32Array(BLOCK)
   /** live note events, packed [on, note, vel]; on is 1 or 0, plus 2 for a note played on another device */
   live: number[] = []
+  /** bends and pressure for held notes, packed [note, bend, press] */
+  touch: number[] = []
   /** notes waiting for their moment: [frame, 1 on / 0 off, note, velocity, ...] */
   sched: number[] = []
   /** pending note-offs, packed [note, beat] */
@@ -323,6 +327,11 @@ export class Engine {
         if (tr) tr.live.push(m.guest ? 2 : 0, m.note, 0)
         break
       }
+      case 'touch': {
+        const tr = this.tracks.get(m.id)
+        if (tr && tr.touch.length < 3 * 256) tr.touch.push(m.note, m.bend, m.press)
+        break
+      }
       case 'audio':
         this.pool.set(m.id, { ch: m.ch, sr: m.sr })
         this.eachPlugin((p) => p.dsp.data?.(p.dataVal, this.pool))
@@ -382,6 +391,7 @@ export class Engine {
         for (const tr of this.order) {
           tr.offs.length = 0
           tr.live.length = 0
+          tr.touch.length = 0
           tr.inst?.dsp.allOff?.()
         }
         break
@@ -743,9 +753,14 @@ export class Engine {
       else this.collect(tr, this.since, this.since + seg)
     }
     const dsp = tr.inst?.dsp
-    if (!dsp) return
+    const touch = tr.touch
+    if (!dsp) {
+      touch.length = 0
+      return
+    }
     const n = this.nEv
     if (n === 0) {
+      if (touch.length) this.applyTouch(tr, dsp)
       dsp.process(tr.L, tr.R, off, off + seg)
       return
     }
@@ -773,7 +788,15 @@ export class Engine {
       if (ev[k + 1] === 1) dsp.noteOn?.(ev[k + 2], ev[k + 3])
       else dsp.noteOff?.(ev[k + 2])
     }
+    // after the notes of this stretch have begun, so that a bend sent with a note finds it
+    if (touch.length) this.applyTouch(tr, dsp)
     if (cur < seg) dsp.process(tr.L, tr.R, off + cur, off + seg)
+  }
+
+  private applyTouch(tr: RTrack, dsp: PluginDSP) {
+    const touch = tr.touch
+    if (dsp.touch) for (let i = 0; i < touch.length; i += 3) dsp.touch(touch[i], touch[i + 1], touch[i + 2])
+    touch.length = 0
   }
 
   /** A queued clip launch (or stop) falls inside this segment: switch sources at that point. */
