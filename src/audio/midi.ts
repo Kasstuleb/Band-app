@@ -7,6 +7,7 @@ import { newPlugin } from '../core/factory'
 import { claudeRuntime, local } from '../state/claude'
 import { ui } from '../state/ui'
 import { Pedal } from '../core/pedal'
+import { playableNote } from '../core/playable'
 import { host } from './host'
 
 /** The sustain pedal: which notes it holds, and on which track. */
@@ -14,6 +15,8 @@ const pedal = new Pedal((track, note) => host.noteOffOn(track, note))
 pedal.flipped = local.get('band.pedalFlip') === '1'
 if (pedal.flipped) ui.set({ pedalFlip: true })
 let seenAt = 0
+/** key held on the MIDI keyboard -> the note it started, which is another one where the instrument has no sound on that key */
+const started = new Map<number, number>()
 
 const showPedal = () => ui.set({ pedal: pedal.down, pedalSuspect: pedal.suspect && pedal.down, pedalFlip: pedal.flipped })
 
@@ -107,10 +110,14 @@ function onMessage(e: MIDIMessageEvent) {
   if (cmd === 0x90 && d2 > 0) {
     const t = target()
     if (!t) return
-    pedal.noteOn(t, d1)
-    host.noteOn(t, d1, d2)
+    const note = playableNote(store.track(t)?.inst, d1)
+    started.set(d1, note)
+    pedal.noteOn(t, note)
+    host.noteOn(t, note, d2)
   } else if (cmd === 0x80 || cmd === 0x90) {
-    pedal.noteOff(d1, target())
+    const note = started.get(d1) ?? d1
+    started.delete(d1)
+    pedal.noteOff(note, target())
   } else if (cmd === 0xb0) {
     if (d1 === 64) {
       pedal.pedal(d2)

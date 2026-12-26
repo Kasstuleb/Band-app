@@ -519,6 +519,8 @@ class SampleV {
 
 const NOTE_MAP: Record<number, number> = { 35: 0, 40: 1, 44: 4, 43: 6, 47: 7, 50: 8, 51: 10, 57: 10, 54: 11, 69: 11, 82: 11 }
 DRUM_NOTES.forEach((n, i) => (NOTE_MAP[n] = i))
+/** Every key that has a drum on it. */
+export const DRUM_KEYS_USED = Object.keys(NOTE_MAP).map(Number)
 
 class Drums extends Base implements PluginDSP {
   private sr: number

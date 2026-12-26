@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { host } from '../audio/host'
 import { findPlugin } from '../core/ops'
-import { findHits, MAX_SLICES, newZone, SLICE_KEY, sliceAt, sliceEven, zonesOf } from '../core/sampler'
+import { findHits, MAX_SLICES, newZone, SLICE_KEY, sliceAt, sliceEven, STARTER_ID, starterZone, zonesOf } from '../core/sampler'
 import { noteName } from '../core/time'
 import type { PluginState, SamplerData, SamplerZone, Track } from '../core/types'
 import { P } from '../engine/plugin'
@@ -88,7 +88,9 @@ export function SamplerEditor({ track, plugin }: { track: Track; plugin: PluginS
       setData((d) => {
         const z = newZone(id, label, buf.duration)
         made = z.id
-        if (add && d.zones.length) {
+        // the sound a new sampler starts with makes way for the first one of your own
+        if (d.zones.length === 1 && d.zones[0].audioId === STARTER_ID) d.zones = []
+        if (add) {
           // next free key above the highest one in use
           const key = Math.min(127, Math.max(SLICE_KEY - 1, ...d.zones.filter((x) => x.lo === x.hi).map((x) => x.hi)) + 1)
           z.lo = z.hi = z.root = key
@@ -222,6 +224,9 @@ export function SamplerEditor({ track, plugin }: { track: Track; plugin: PluginS
             }}
           >
             <Icon n="import" /> Load an audio file…
+          </button>
+          <button type="button" className="btn" onClick={() => setData((d) => void (d.zones = [starterZone()]))}>
+            Use the starter sound
           </button>
           <SongPicker items={songAudio} onPick={(a) => setData((d) => void (d.zones = [{ ...newZone(a.audioId, a.label.split(': ').pop() ?? 'Sound', a.end), start: a.start }]))} />
         </div>

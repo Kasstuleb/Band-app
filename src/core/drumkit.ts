@@ -19,8 +19,11 @@ export function drumNames(d: unknown): string[] {
   return DRUM_VOICES.map((n, i) => names?.[DRUM_IDS[i]] || n)
 }
 
-/** Audio that ships with the app has an id that says where to fetch it: "kit-kick-24" is ./kits/kick-24.wav. */
-export const builtinAudio = (id: string): string | null => (id.startsWith('kit-') ? `./kits/${id.slice(4)}.wav` : null)
+/**
+ * Audio that ships with the app has an id that says where to fetch it: "kit-kick-24" is ./kits/kick-24.wav,
+ * "snd-soft-strings" is ./sounds/soft-strings.wav.
+ */
+export const builtinAudio = (id: string): string | null => (id.startsWith('kit-') ? `./kits/${id.slice(4)}.wav` : id.startsWith('snd-') ? `./sounds/${id.slice(4)}.wav` : null)
 
 // What file names say about which drum they are. Checked in order, the first that fits wins, so that
 // "hihat open" is not taken for a closed hat and "floor tom" not for a kick.

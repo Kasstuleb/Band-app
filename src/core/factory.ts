@@ -1,6 +1,7 @@
 import { defaults } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
 import { chain } from './chains'
+import { starterZone } from './sampler'
 import { barBeats, DRUM_VOICES, uid } from './time'
 import { PROJECT_VERSION, type AudioClip, type MidiClip, type Note, type Pattern, type PatternClip, type PluginState, type Project, type Track } from './types'
 
@@ -42,7 +43,8 @@ export function newPlugin(type: string, preset?: string): PluginState {
     bypass: false,
     preset: pre?.name ?? '',
     adv: false,
-    data: pre?.data,
+    // a sampler starts with a sound in it: without one every key would be silent
+    data: pre?.data ?? (type === 'sampler' ? { zones: [starterZone()] } : undefined),
   }
 }
 
