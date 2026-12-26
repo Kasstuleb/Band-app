@@ -784,6 +784,12 @@ class Host {
       hit(42, 480, 60, 80)
       hit(36, 560, 80, 90)
       hit(46, 640, 200, 84)
+      // and the drums a beat like that leaves out: they are what tells one kit from the next
+      hit(50, 960, 80, 96)
+      hit(47, 1080, 80, 96)
+      hit(45, 1200, 80, 100)
+      hit(39, 1360, 80, 92)
+      hit(56, 1520, 80, 80)
     } else if (kind === 'bass') {
       hit(36, 0, 260)
       hit(48, 300, 160, 90)

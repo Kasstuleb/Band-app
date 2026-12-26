@@ -290,6 +290,17 @@ const DRUM_EXTRAS: { name: string; genre: string; style: string; kit: string; co
   { name: 'Soft Pop Beat', genre: 'Pop', style: 'pop', kit: 'Deep Analog Kit', complexity: 0.3, loudness: 0.4, fills: 0.2 },
   { name: 'Big Pop Beat', genre: 'Pop', style: 'pop', kit: 'Club Punch Kit', complexity: 0.8, loudness: 0.8, fills: 0.6 },
   { name: 'Bare House Kick', genre: 'House', style: 'house', kit: 'Tight Dance Kit', complexity: 0, loudness: 0.7, fills: 0 },
+  { name: 'Street Corner Congas', genre: 'Latin', style: 'bossa', kit: 'Street Percussion Kit', complexity: 0.7, loudness: 0.6, fills: 0.4 },
+  { name: 'Rumba After Dark', genre: 'Latin', style: 'garage', kit: 'Rumba Night Kit', complexity: 0.6, loudness: 0.55, fills: 0.3 },
+  { name: 'Taiko Procession', genre: 'Cinematic', style: 'halftime', kit: 'Taiko Temple Kit', complexity: 0.7, loudness: 0.85, fills: 0.7 },
+  { name: 'Marching to War', genre: 'Cinematic', style: 'motown', kit: 'War March Kit', complexity: 0.4, loudness: 0.8, fills: 0.6 },
+  { name: 'Kitchen Table Groove', genre: 'Found sounds', style: 'lofi', kit: 'Kitchen Table Kit', complexity: 0.7, loudness: 0.6, fills: 0.4 },
+  { name: 'Junkyard Stomp', genre: 'Found sounds', style: 'funk', kit: 'Junkyard Kit', complexity: 0.5, loudness: 0.8, fills: 0.6 },
+  { name: 'Mouth Beat', genre: 'Hip-hop', style: 'boombap', kit: 'Beatbox Kit', complexity: 0.6, loudness: 0.7, fills: 0.4 },
+  { name: 'Level One', genre: 'Game', style: 'disco', kit: 'Handheld Game Kit', complexity: 0.5, loudness: 0.7, fills: 0.4 },
+  { name: 'Boss Fight', genre: 'Game', style: 'dnb', kit: 'Boss Fight Kit', complexity: 0.7, loudness: 0.85, fills: 0.6 },
+  { name: 'Glass Machine', genre: 'Techno', style: 'techno', kit: 'Digital Glass Kit', complexity: 0.6, loudness: 0.7, fills: 0.3 },
+  { name: 'Clicks and Pings', genre: 'House', style: 'house', kit: 'Static and Pings Kit', complexity: 0.7, loudness: 0.6, fills: 0.2 },
   { name: 'Full Funk Kit', genre: 'Funk', style: 'funk', kit: 'Deep Analog Kit', complexity: 0.9, loudness: 0.7, fills: 0.6 },
 ]
 

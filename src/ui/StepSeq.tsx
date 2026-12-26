@@ -8,10 +8,10 @@ import type { Pattern, Track } from '../core/types'
 import { P } from '../engine/plugin'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
-import { drumNames, kitOf, DRUM_IDS } from '../core/drumkit'
+import { charDrumName, drumNames, kitOf, DRUM_CHARS, DRUM_IDS } from '../core/drumkit'
 import { pickFile } from '../state/files'
-import { addRegion, AUDIO_TYPES, clipboard, setDrumSample, setTapSound } from './actions'
-import { IconBtn, Knob, useFrame } from './controls'
+import { addRegion, AUDIO_TYPES, clipboard, setDrumSample, setDrumSource, setTapSound } from './actions'
+import { Icon, IconBtn, Knob, useFrame } from './controls'
 import { DrummerPanel } from './Drummer'
 import { key, openMenu, type CtxItem } from './ContextMenu'
 
@@ -43,7 +43,7 @@ function playingStep(track: Track, beat: number): { pattern: number; step: numbe
 export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | null }) {
   const sel = useUI((s) => s.pattern)
   const tapSound = useUI((s) => s.tapSound)
-  const names = drumNames(track.inst?.data)
+  const names = drumNames(track.inst?.data, track.inst?.params)
   const idx = Math.min(sel, Math.max(0, track.patterns.length - 1))
   const pat: Pattern | undefined = track.patterns[idx]
   const clip = useProject((p) => {
@@ -194,8 +194,30 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
       const p = t.patterns[idx]
       if (p && p.lanes[v]) for (let s = 0; s < p.steps; s++) p.lanes[v][s] = every > 0 && s % every === 0 ? 100 : 0
     })
-  const rowMenu = (v: number): CtxItem[] => [
-    { label: 'Every step', onClick: () => fillRow(v, 1) },
+  /** Give one drum its sound from another kit. The menu stays open while sounds are tried. */
+  const soundMenu = (v: number, at: { clientX: number; clientY: number }) => {
+    const inst = store.track(track.id)?.inst
+    if (!inst) return
+    const own = Math.round(inst.params[DRUM_IDS[v] + '_src'] ?? 0)
+    const recorded = !!kitOf(inst.data).samples?.[DRUM_IDS[v]]
+    const choose = (src: number) => {
+      setDrumSource(track.id, v, src)
+      host.noteOn(track.id, DRUM_NOTES[v], 104)
+      soundMenu(v, at)
+    }
+    const kitChar = Math.round(inst.params.char ?? 0)
+    openMenu(
+      at,
+      [
+        { label: `As the kit (${charDrumName(kitChar, v)}, ${DRUM_CHARS[kitChar].toLowerCase()})`, checked: !recorded && own === 0, onClick: () => choose(0) },
+        ...DRUM_CHARS.map((c, i) => ({ label: `${charDrumName(i, v)} · ${c}`, sep: i === 0, checked: !recorded && own === i + 1, onClick: () => choose(i + 1) })),
+      ],
+      `Another sound for ${DRUM_VOICES[v]}`,
+    )
+  }
+  const rowMenu = (v: number, at: { clientX: number; clientY: number }): CtxItem[] => [
+    ...(track.inst?.type === 'drums' ? [{ label: 'Another sound for this drum…', icon: 'note', onClick: () => soundMenu(v, at) }] : []),
+    { label: 'Every step', sep: true, onClick: () => fillRow(v, 1) },
     { label: 'Every 2nd step', onClick: () => fillRow(v, 2) },
     { label: 'Every 4th step (on the beat)', onClick: () => fillRow(v, 4) },
     { label: 'Every 8th step', onClick: () => fillRow(v, 8) },
@@ -362,6 +384,7 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
           <div className="seq-cursor" ref={cursor} />
           {names.map((name, v) => (
             <div className="seq-row" key={v}>
+              <div className="seq-head">
               <button
                 type="button"
                 className="seq-label"
@@ -372,12 +395,26 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
                 onPointerUp={() => host.noteOff(track.id, DRUM_NOTES[v])}
                 onContextMenu={(e) => {
                   e.preventDefault()
-                  openMenu(e, rowMenu(v), name)
+                  openMenu(e, rowMenu(v, { clientX: e.clientX, clientY: e.clientY }), name)
                 }}
-                title={`Play ${name}. Right-click for fills.`}
+                title={`Play ${name}`}
               >
                 {name}
               </button>
+              <button
+                type="button"
+                className="seq-more"
+                aria-label={`${name}: change its sound, fill the row`}
+                title="Change this drum’s sound, or fill the row"
+                onClick={(e) => {
+                  const b = e.currentTarget.getBoundingClientRect()
+                  const at = { clientX: b.left, clientY: b.bottom }
+                  openMenu(at, rowMenu(v, at), name)
+                }}
+              >
+                <Icon n="down" size={16} />
+              </button>
+              </div>
               {(pat.lanes[v] ?? []).slice(0, pat.steps).map((vel, s) => (
                 <button
                   type="button"
