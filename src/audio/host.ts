@@ -7,6 +7,7 @@ import { Capture, writePlayed } from '../core/capture'
 import { follows, isStretched, playProject, playTrack, stretchesNeeded } from '../core/follow'
 import { pickTake, setTake, splitTakes } from '../core/takes'
 import { audioClip, instTrack, midiClip, note } from '../core/factory'
+import { isOnboardMic, isTabletMic, takeGain } from '../core/level'
 import { KEY_DEFAULT, loopBeats, loopNotes, type Loop, type LoopNote } from '../core/loops'
 import { detectPitch } from '../core/pitch'
 import { barBeats, beatsToSec, DRUM_NOTES, floorTo, secToBeats, STEP, stepBeat, uid } from '../core/time'
@@ -65,6 +66,8 @@ class Host {
   recAudio = new Map<ID, RecAudio>()
   /** extra recording latency compensation set by the user, ms */
   latencyMs = Number(local.get('band.latency') ?? 0)
+  /** the note about a quiet take being turned up has been shown */
+  private toldGain = false
   /** bumps when buffers change (waveforms redraw) */
   bufRev = 0
 
@@ -105,9 +108,9 @@ class Host {
       numberOfInputs: 1,
       numberOfOutputs: 1,
       outputChannelCount: [2],
-      channelCount: 2,
-      channelCountMode: 'explicit',
-      channelInterpretation: 'discrete',
+      // the engine gets the channels the input really has. Asking for two would pad a microphone that has one,
+      // as the iPad's own has in Safari, with a silent second channel, and mixing the two halved its level
+      channelCountMode: 'max',
     })
     node.port.onmessage = (e) => this.onMsg(e.data as FromEngine)
     node.connect(ctx.destination)
@@ -859,6 +862,26 @@ class Host {
     }
   }
 
+  /**
+   * Close the iPad's or iPhone's own microphone once a recording is done: while it is open the system plays
+   * everything more quietly, so the take would sound weak when it is listened to. Recording opens it again.
+   */
+  private restInput() {
+    if (!this.stream || !isTabletMic(this.inputName())) return
+    if (this.recording || this.recAudio.size || store.project.tracks.some((t) => t.monitor)) return
+    this.src?.disconnect()
+    this.stream.getTracks().forEach((t) => t.stop())
+    this.src = this.stream = this.meter = null
+    const nav = navigator as AudioSessionNav
+    try {
+      if (nav.audioSession) nav.audioSession.type = 'playback'
+    } catch {
+      /* not supported */
+    }
+    void this.ctx?.resume()
+    ui.set({ inputOn: false })
+  }
+
   /** How loud the input is right now (peak, 0 to 1), whether or not anything is recording or monitoring. */
   inputLevel(): number {
     const m = this.meter
@@ -1052,11 +1075,18 @@ class Host {
       const bpm = store.project.bpm
       const takes = lp ? splitTakes(total, lat, startBeat, lp, bpm) : []
       let made = ''
+      let gain = 1
+      const onboard = isOnboardMic(this.inputName())
       store.update((p) => {
         const t = p.tracks.find((x) => x.id === trackId)
         if (!t) return
+        if (onboard) {
+          const before = t.clips.findLast((x) => x.kind === 'audio' && x.name === 'Take' && x.gain > 1)
+          gain = takeGain(data[0], sr, lat, before?.kind === 'audio' ? before.gain : 1)
+        }
         const c = audioClip(startBeat, id, total - lat, 'Take')
         c.offset = lat
+        c.gain = gain
         // a recording knows the tempo it was played to, so it can follow the song when the tempo changes
         c.bpm = bpm
         c.follow = true
@@ -1070,6 +1100,9 @@ class Host {
       if (takes.length > 1) {
         if (ui.state.selTrack === trackId) ui.set({ selClip: made })
         ui.toast(`${takes.length} takes recorded. Pick the one to keep in the region’s menu or in the editor.`, 4500)
+      } else if (gain > 1 && !this.toldGain) {
+        this.toldGain = true
+        ui.toast(`The microphone came in quiet, so this take was turned up by ${Math.round(20 * Math.log10(gain))} dB. Gain in the editor changes it.`, 5000)
       }
       try {
         await putAudio(id, new Blob([encodeWav(data, sr, 24)], { type: 'audio/wav' }))
@@ -1079,6 +1112,7 @@ class Host {
       }
     }
     this.recAudio.delete(trackId)
+    this.restInput()
     this.changed()
   }
 

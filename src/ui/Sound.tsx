@@ -435,7 +435,7 @@ function AudioInput({ track }: { track: Track }) {
           <span className="in-level-track">
             <span className="in-level-bar" ref={bar} />
           </span>
-          <span className="hint">Play a note: the bar should move. If it stays still, the wrong device or input number is picked.</span>
+          <span className="hint">Sing or play your loudest part: the bar should go well past the middle without turning red. If it stays still, the wrong device or input number is picked.</span>
         </div>
       ) : null}
       <div className="form-row">
