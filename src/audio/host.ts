@@ -250,8 +250,8 @@ class Host {
           }
         }
       }
-      if (src.duration > 30) ui.toast('Fitting audio to the tempo…', 2000)
-      this.fitWorker.postMessage({ id, ch, speed: from.ratio, sr: src.sampleRate } satisfies StretchJob, ch.map((c) => c.buffer))
+      if (src.duration > 30) ui.toast(from.semis ? 'Moving the recording to its new pitch…' : 'Fitting audio to the tempo…', 2000)
+      this.fitWorker.postMessage({ id, ch, speed: from.ratio, semis: from.semis, sr: src.sampleRate } satisfies StretchJob, ch.map((c) => c.buffer))
     }
     ui.set({ fitting: this.fitting.size })
   }

@@ -833,6 +833,14 @@ What is rough or not proven:
   replaces the guest's within a few seconds.
 - The iOS and desktop shell changes (name, icon, stay awake, MIDI) were not compiled here.
 
+### Moving sections, and more drums
+
+- **Up / down** for a region, a track, the looped bars or the whole song. A move that would push any note or recording
+  out of range does nothing and says so, so parts never drift apart.
+- **Ten Showpiece kits** from six new families of synthesized drums, and three effects for drums (Stutter, Slam Room,
+  Tuned Ring) with nine new one-tap chains.
+- Not proven: nobody has listened to the new kits and effects yet, and nothing here was tried on a real iPad or iPhone.
+  A recorded voice moved more than a few half steps sounds unnatural, because its formants move with it.
 
 ## Strings view, touch and pen
 
@@ -863,4 +871,3 @@ Instruments got a way to be bent and pressed while a note sounds (`touch` in `sr
 - Two players side by side still get piano keys only.
 - On a phone held sideways the six strings are about 28 points apart, closer than a fingertip.
 - There are no chord strips or scales as in GarageBand; every fret is a semitone.
-

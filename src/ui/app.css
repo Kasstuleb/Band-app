@@ -2151,9 +2151,17 @@ p {
   .track-ctl .tbtn {
     width: 40px;
   }
+  /* one scroll for the whole tab: side by side does not fit, and a short fixed list hid its own sounds */
   .sound {
-    grid-template-columns: 1fr;
-    grid-template-rows: 150px minmax(0, 1fr);
+    display: block;
+    overflow-y: auto;
+  }
+  .preset-list {
+    flex: none;
+    max-height: 154px;
+  }
+  .sound-main {
+    display: block;
   }
   .presets {
     border-right: 0;
@@ -2701,12 +2709,14 @@ p {
 }
 
 /* the audio editor's toolbar is full: its texts stay on one line, and the last hint gives way first */
+.pr .toolbar .hint,
 .ae .toolbar .hint,
 .ae .toolbar .plugin-name {
   white-space: nowrap;
   flex: none;
 }
 
+.pr .toolbar .grow + .hint,
 .ae .toolbar .grow + .hint {
   flex: 0 1 auto;
   min-width: 0;
@@ -3234,6 +3244,110 @@ input[type='range'].range {
   margin: 0;
   line-height: 1.45;
   max-width: 62ch;
+}
+
+/* one-tap effects for a drum kit */
+.drum-fx {
+  margin-bottom: 10px;
+}
+
+.drum-fx-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* moving music up and down */
+.move {
+  display: grid;
+  gap: 12px;
+  width: min(520px, 100%);
+}
+
+.move-scopes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 8px;
+}
+
+.move-scope {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  min-height: 56px;
+  min-width: 0;
+  padding: 8px 12px;
+  text-align: left;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.move-scope span {
+  font-size: 12.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.move-scope.on {
+  background: var(--sel-in);
+  border-color: var(--sel-in);
+  color: var(--sel-out);
+}
+
+.move-scope.on span {
+  color: inherit;
+  opacity: 0.75;
+}
+
+.move-scope:disabled {
+  opacity: 0.45;
+}
+
+.move-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.move-what {
+  display: grid;
+  gap: 1px;
+}
+
+.move-key {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.move-said {
+  margin: 0;
+  min-height: 1.4em;
+  color: var(--muted);
+}
+
+.shift {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.shift-name {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.shift-now {
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ------------------------------------------------------------ the passphrase lock */
@@ -3935,6 +4049,15 @@ input[type='range'].range {
   display: contents;
 }
 @media (max-width: 1320px) {
+  .arr-tools {
+    gap: 5px;
+  }
+  .arr-tools .field > span {
+    display: none;
+  }
+  .arr-tools .field select {
+    width: 78px;
+  }
   /* an iPad on its side: the name gives way so that snap and zoom stay in reach; closing the gap is in the region's menu */
   .toolbar .wide-only {
     display: none;
@@ -4166,4 +4289,11 @@ input[type='range'].range {
 }
 .app.short .fb-fret b {
   display: none;
+}
+
+.move-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }

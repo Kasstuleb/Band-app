@@ -1,3 +1,4 @@
+import { moveSelected } from './Move'
 import { useEffect, useRef } from 'react'
 import { shortcuts } from '../audio/keyboard'
 import { anyClip } from '../core/ops'
@@ -38,6 +39,7 @@ export function App() {
     shortcuts.onCut = cutSelectedClip
     shortcuts.onPaste = () => pasteCopiedClip()
     shortcuts.onNudge = nudgeSelectedClip
+    shortcuts.onTranspose = moveSelected
     shortcuts.onSplit = (all) => (ui.state.view === 'arrange' ? splitAtPlayhead(all) : false)
     shortcuts.onTrim = (side) => (ui.state.view === 'arrange' ? trimSelectedClip(side) : false)
     shortcuts.onRipple = rippleDeleteSelectedClip

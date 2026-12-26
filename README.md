@@ -42,7 +42,8 @@ songs and recordings stay on your device.
   limiter, de-esser, transient shaper, pump (ducks on the beat, in time with
   the song), stereo tool, EQ, chorus, phaser, flanger, tremolo, doubler,
   clean delay, tape delay, plate, spring and hall reverb, bitcrusher, tape
-  machine, and one-click chains for vocals, guitar, bass, drums, keys and the
+  machine, three made for drums (Stutter, Slam Room, Tuned Ring), and
+  one-click chains for vocals, guitar, bass, drums, keys and the
   whole mix. The Effects tab shows the path the sound takes as a row of
   boxes; "+" adds an effect at that point from a picker that says what each
   one does. There is a tuner for whatever is plugged in.
@@ -252,8 +253,9 @@ track, so one person plays it while the other plays the screen.
 ## Drum kits
 
 Besides the drum-machine kits there are hand percussion, big drums, found
-sounds, beatbox, 8-bit, digital and glitch kits (all synthesized, in
-`src/engine/instruments/drumhits.ts`), and four recorded ones (Rehearsal Room,
+sounds, beatbox, 8-bit, digital and glitch kits, and the Showpieces: film
+trailer hits, water, singing metal, a factory, tabla and outer space (all
+synthesized, in `src/engine/instruments/drumhits.ts`), and four recorded ones (Rehearsal Room,
 Garage, Dead Seventies, Big Room Rock). The arrow beside a drum in the step
 grid gives that one drum the sound of any other kit. **Kit from files…** in the Sound tab
 makes a kit from your own WAV, MP3, FLAC or OGG files, or from a zip of them:
@@ -261,6 +263,19 @@ files are matched to drums by their names (kick, snare, hat, tom…). Any single
 drum can be swapped from its row menu in the step grid. Free packs that work
 well: the Karoryfer kits, VSCO 2 Community Edition, and any pack of one-shot
 drum hits.
+
+**Effects for these drums**, above the knobs in a drum track's Sound tab, puts
+a whole chain on the drums in one tap.
+
+## Moving music up or down
+
+**Up / down** above the tracks (or the menu of a region or a track, or Edit)
+moves one region, a track, the looped bars or the whole song by a half step, an
+octave, or a note of the key. The arrows in the piano roll do the same for the
+selected notes, or for all of them when none is selected. With a keyboard: Alt
+(⌥) with up or down for a half step, and Shift as well for an octave. Drums
+stay as they are. Recordings move too, up to an octave either way, and keep
+their length; far from where they were sung, voices sound unnatural.
 
 ## Playing from a keyboard
 

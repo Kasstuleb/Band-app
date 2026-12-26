@@ -5,6 +5,7 @@ import { host } from '../audio/host'
 import { COLORS } from '../core/factory'
 import { setFollow } from '../core/follow'
 import { anyClip, compatible, findClip } from '../core/ops'
+import { movable } from '../core/transpose'
 import { setTake } from '../core/takes'
 import type { ID } from '../core/types'
 import { pickFile } from '../state/files'
@@ -50,6 +51,7 @@ export function clipMenu(clipId: ID, trackId: ID): CtxItem[] {
     { label: 'Edit', icon: 'pencil', onClick: () => ui.set({ panel: 'editor' }) },
     { label: 'Rename…', onClick: () => void renameClip(clipId) },
     { label: 'Volume and fades…', sep: true, onClick: () => ui.set({ dialog: 'fades' }) },
+    ...(movable(f.track) ? [{ label: 'Move up or down…', icon: 'updown', onClick: () => ui.set({ dialog: 'move', moveScope: 'region' }) } as CtxItem] : []),
     ...(partner ? [{ label: `Crossfade with ${(partner.a.id === clipId ? partner.b : partner.a).name}`, onClick: () => void crossfadeSelected() } as CtxItem] : []),
     { label: 'Split at the playhead', icon: 'split', hint: key('E'), sep: true, onClick: splitSelectedClip },
     { label: 'Trim the start to the playhead', icon: 'trimL', hint: '[', onClick: () => void trimSelectedClip('start') },
@@ -145,6 +147,7 @@ export function trackMenu(trackId: ID): CtxItem[] {
   return [
     { label: 'Rename…', onClick: () => void renameTrack(trackId) },
     { label: 'Change instrument…', icon: 'keys', disabled: t.kind !== 'inst', onClick: () => ui.set({ dialog: 'instrument' }) },
+    { label: 'Move its music up or down…', icon: 'updown', disabled: !movable(t), onClick: () => ui.set({ dialog: 'move', moveScope: 'track' }) },
     { label: 'Duplicate track', icon: 'copy', onClick: () => duplicateTrack(trackId) },
     { label: 'Move up', icon: 'up', disabled: !canUp, onClick: () => moveTrack(trackId, -1) },
     { label: 'Move down', icon: 'down', disabled: !canDown, onClick: () => moveTrack(trackId, 1) },
@@ -194,6 +197,7 @@ export function slotMenu(trackId: ID, index: number, actions: { launch: () => vo
     { label: 'Start', icon: 'play', onClick: actions.launch },
     { label: 'Edit', icon: 'pencil', onClick: () => ui.set({ panel: 'editor' }) },
     { label: 'Rename…', onClick: () => void renameClip(k) },
+    ...(movable(store.track(trackId)!) ? [{ label: 'Move up or down…', icon: 'updown', onClick: () => ui.set({ dialog: 'move', moveScope: 'region' }) } as CtxItem] : []),
     { label: 'Copy', hint: key('C'), sep: true, onClick: copySelectedClip },
     { label: 'Copy to the timeline', onClick: actions.toTimeline },
     { label: 'Delete', icon: 'trash', danger: true, sep: true, onClick: actions.remove },

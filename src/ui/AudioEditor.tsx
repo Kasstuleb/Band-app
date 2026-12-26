@@ -5,10 +5,12 @@ import { barBeats, beatsToSec, clipTempo, secToBeats } from '../core/time'
 import type { AudioClip, Track } from '../core/types'
 import { P } from '../engine/plugin'
 import { store, useProject } from '../state/store'
-import { useUI } from '../state/ui'
+import { ui, useUI } from '../state/ui'
 import { splitSelectedClip } from './actions'
 import { fitToBeats, setFollow, stretchedId, stretchRatio } from '../core/follow'
 import { setTake } from '../core/takes'
+import { AUDIO_REACH } from '../core/transpose'
+import { moveMusic } from './Move'
 import { IconBtn, Knob, useFrame } from './controls'
 
 const GAIN = P('gain', 'Gain', -24, 12, 0, { unit: 'dB' })
@@ -187,6 +189,15 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
         </button>
         <IconBtn icon="split" label="Split at playhead" onClick={splitSelectedClip} />
         <IconBtn icon="loop" label="Loop this region when stretched" on={clip.loop > 0} onClick={() => edit((c) => void (c.loop = c.loop > 0 ? 0 : c.len))} />
+        <span className="shift" role="group" aria-label="Pitch of this recording">
+          <span className="shift-name">Pitch</span>
+          <IconBtn icon="down" label="Down a half step" disabled={(clip.semis ?? 0) <= -AUDIO_REACH} onClick={() => moveMusic('region', { semis: -1 }, clipKey, true)} />
+          <button type="button" className="btn small shift-now" title="Move by octaves, or move more than this region" onClick={() => ui.set({ dialog: 'move', moveScope: 'region' })}>
+            {clip.semis ? `${clip.semis > 0 ? '+' : '−'}${Math.abs(clip.semis)}` : '0'}
+          </button>
+          <IconBtn icon="up" label="Up a half step" disabled={(clip.semis ?? 0) >= AUDIO_REACH} onClick={() => moveMusic('region', { semis: 1 }, clipKey, true)} />
+          {fitting && clip.semis && !host.buffers.has(stretchedId(clip.audioId, stretchRatio(clip, songBpm), clip.semis)) ? <span className="hint">Moving…</span> : null}
+        </span>
         <span className="toolbar-sep" />
         <button
           type="button"
@@ -233,7 +244,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
                 ))}
               </select>
             </label>
-            {fitting && clip.bpm && Math.abs(songBpm / clip.bpm - 1) > 0.0005 && !host.buffers.has(stretchedId(clip.audioId, stretchRatio(clip, songBpm))) ? <span className="hint">Fitting…</span> : null}
+            {fitting && clip.bpm && Math.abs(songBpm / clip.bpm - 1) > 0.0005 && !host.buffers.has(stretchedId(clip.audioId, stretchRatio(clip, songBpm), clip.semis)) ? <span className="hint">Fitting…</span> : null}
           </>
         ) : null}
         {clip.takes && clip.takes.length > 1 ? (
