@@ -812,36 +812,6 @@ frame, and the Claude desktop app can install an artifact as a Mac app.
 - A song is its `.json` file plus the files in `Audio` it refers to. To hand
   someone a single file, use "Save a copy as file".
 
-## The MUSI update (0.6.0)
-
-New name, a dark and a light skin, and these changes:
-
-- **Loop bar**: drag its middle to move it, its ends to resize it, tap it to turn the loop on or off.
-- **Drum steps**: "Hear taps" chooses whether a step sounds when you tap it or only when the playhead reaches it.
-- **Effects**: one effect is open at a time and gets the whole panel; the path strip above it selects and reorders.
-- **Two players** on one device, each on their own track, recording together.
-- **Drum kits**: four recorded kits, ten more synthesized ones, kits from your own files.
-- **Jam**: one song open on two to five devices (see the README).
-
-What is rough or not proven:
-
-- The jam has only been run between two windows of one browser. The connection over the internet (PeerJS) could not be
-  reached from where this was built, so it has not been run for real.
-- Some networks (mobile carriers, strict company Wi-Fi) do not let two devices talk directly. There the jam
-  may not connect: it then depends on the public relay that PeerJS provides, which comes with no promises.
-- When two people change the same thing in the same instant, one wins. If the two songs drift apart the host's version
-  replaces the guest's within a few seconds.
-- The iOS and desktop shell changes (name, icon, stay awake, MIDI) were not compiled here.
-
-### Moving sections, and more drums
-
-- **Up / down** for a region, a track, the looped bars or the whole song. A move that would push any note or recording
-  out of range does nothing and says so, so parts never drift apart.
-- **Ten Showpiece kits** from six new families of synthesized drums, and three effects for drums (Stutter, Slam Room,
-  Tuned Ring) with nine new one-tap chains.
-- Not proven: nobody has listened to the new kits and effects yet, and nothing here was tried on a real iPad or iPhone.
-  A recorded voice moved more than a few half steps sounds unnatural, because its formants move with it.
-
 ## Strings view, touch and pen
 
 The Keys tab can show an instrument as strings and frets (`src/ui/Strings.tsx`, numbers in `src/core/fretboard.ts`).
@@ -877,3 +847,33 @@ Instruments got a way to be bent and pressed while a note sounds (`touch` in `sr
 - The harp has no bending and only the notes of the song's key; a note outside the key needs the piano keys.
 - Which board a sound gets is read from its settings (the model of Guitars and Basses, the octave of the String
   Machine). A mandolin is told from a twelve-string by the name of the preset.
+
+## The MUSI update (0.6.0)
+
+New name, a dark and a light skin, and these changes:
+
+- **Loop bar**: drag its middle to move it, its ends to resize it, tap it to turn the loop on or off.
+- **Drum steps**: "Hear taps" chooses whether a step sounds when you tap it or only when the playhead reaches it.
+- **Effects**: one effect is open at a time and gets the whole panel; the path strip above it selects and reorders.
+- **Two players** on one device, each on their own track, recording together.
+- **Drum kits**: four recorded kits, ten more synthesized ones, kits from your own files.
+- **Jam**: one song open on two to five devices (see the README).
+
+What is rough or not proven:
+
+- The jam has only been run between two windows of one browser. The connection over the internet (PeerJS) could not be
+  reached from where this was built, so it has not been run for real.
+- Some networks (mobile carriers, strict company Wi-Fi) do not let two devices talk directly. There the jam
+  may not connect: it then depends on the public relay that PeerJS provides, which comes with no promises.
+- When two people change the same thing in the same instant, one wins. If the two songs drift apart the host's version
+  replaces the guest's within a few seconds.
+- The iOS and desktop shell changes (name, icon, stay awake, MIDI) were not compiled here.
+
+### Moving sections, and more drums
+
+- **Up / down** for a region, a track, the looped bars or the whole song. A move that would push any note or recording
+  out of range does nothing and says so, so parts never drift apart.
+- **Ten Showpiece kits** from six new families of synthesized drums, and three effects for drums (Stutter, Slam Room,
+  Tuned Ring) with nine new one-tap chains.
+- Not proven: nobody has listened to the new kits and effects yet, and nothing here was tried on a real iPad or iPhone.
+  A recorded voice moved more than a few half steps sounds unnatural, because its formants move with it.

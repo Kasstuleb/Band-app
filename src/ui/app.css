@@ -4219,18 +4219,18 @@ input[type='range'].range {
   left: 0;
   right: 0;
   top: 50%;
-  height: var(--th, 2px);
-  margin-top: calc(var(--th, 2px) / -2);
+  height: calc(var(--th, 2px) * var(--fat, 1));
+  margin-top: calc(var(--th, 2px) * var(--fat, 1) / -2);
   border-radius: 2px;
   background: var(--mat, #cfccc5);
   box-shadow: 0 2.5px 3px rgba(0, 0, 0, 0.55);
 }
 /* pairs: two strings a little apart, as on a mandolin */
 .fb-wire.pair {
-  margin-top: calc(var(--th, 2px) / -2 - 3.5px);
+  margin-top: calc(var(--th, 2px) * var(--fat, 1) / -2 - 3.5px);
 }
 .fb-wire.pair.two {
-  margin-top: calc(var(--th, 2px) / -2 + 3.5px);
+  margin-top: calc(var(--th, 2px) * var(--fat, 1) / -2 + 3.5px);
 }
 .m-steel {
   --mat: linear-gradient(var(--across), #ffffff, #d5d2cb 45%, #7b7872);
@@ -4592,6 +4592,39 @@ input[type='range'].range {
 }
 .app.short .hp-col .fb-wire {
   bottom: 6px;
+}
+
+/* the phone layout: the Keys tab is the whole screen there */
+.app.phone .fb-hint .fb-pen:not(.seen) {
+  display: none;
+}
+/* upright the strings are far apart, so they are drawn a little fatter; the switch gives way to the octave buttons */
+.app.phone.port .fb {
+  --fat: 1.35;
+}
+.app.phone.port .keys-panel > .toolbar:has(.surface-seg) {
+  gap: 4px;
+}
+.app.phone.port .surface-seg button {
+  padding: 0 9px;
+}
+@media (max-width: 380px) {
+  .app.phone.port .surface-seg button {
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  .app.phone.port .keys-panel > .toolbar:has(.surface-seg) .vibrato-ctl {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+/* on its side there is no room to spare: the strings get what the lines of words would take */
+.app.phone.land .fb-hint {
+  display: none;
+}
+.app.phone.land .fb-board {
+  min-height: 0;
+  margin-bottom: 8px;
 }
 
 .move-end {

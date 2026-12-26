@@ -92,7 +92,7 @@ function surface(track: Track) {
 }
 
 /** The keys or pads of a track; a sampler with nothing in it says so instead of showing keys that make no sound. */
-function Surface({ track, octave, strings = false }: { track: Track; octave: number; strings?: boolean }) {
+function Surface({ track, octave }: { track: Track; octave: number }) {
   const { drums, pads } = surface(track)
   const inst = track.inst
   if (inst?.type === 'sampler' && !zonesOf(inst.data).length) {
@@ -119,39 +119,7 @@ function Surface({ track, octave, strings = false }: { track: Track; octave: num
       </div>
     )
   }
-  if (drums) return <Pads trackId={track.id} pads={pads} />
-  return strings ? <Strings track={track} octave={octave} /> : <Piano trackId={track.id} octave={octave} />
-}
-
-/** The lowest note of a track's strings, for the octave buttons: a harp starts on C, the rest on their lowest open string. */
-function lowest(track: Track, octave: number) {
-  const open = openStrings(boardFor(track.inst), octave, 12)
-  return open.length ? noteName(Math.min(...open)) : `C${octave}`
-}
-
-/** Piano keys, or the same instrument laid out as strings. The choice is kept on this device. */
-function SurfaceSwitch() {
-  const surface = useUI((s) => s.surface)
-  const pick = (to: 'keys' | 'strings') => {
-    ui.set({ surface: to })
-    local.set('musi.surface', to)
-  }
-  return (
-    <div className="seg surface-seg" role="group" aria-label="Play on piano keys or on strings">
-      <button type="button" className={surface === 'keys' ? 'on' : ''} aria-pressed={surface === 'keys'} title="Piano keys" onClick={() => pick('keys')}>
-        Piano
-      </button>
-      <button
-        type="button"
-        className={surface === 'strings' ? 'on' : ''}
-        aria-pressed={surface === 'strings'}
-        title="Strings and frets, like a guitar: tap to pluck, drag across to strum, slide along to bend. An Apple Pencil plays louder the harder it presses."
-        onClick={() => pick('strings')}
-      >
-        Strings
-      </button>
-    </div>
-  )
+  return drums ? <Pads trackId={track.id} pads={pads} /> : <Piano trackId={track.id} octave={octave} />
 }
 
 function OctaveButtons({ octave, set, from }: { octave: number; set: (o: number) => void; from?: string }) {
@@ -209,6 +177,37 @@ function MidiPin() {
   )
 }
 
+/** The lowest note of a track's strings, for the octave buttons: a harp starts on C, the rest on their lowest open string. */
+function lowest(track: Track, octave: number) {
+  const open = openStrings(boardFor(track.inst), octave, 12)
+  return open.length ? noteName(Math.min(...open)) : `C${octave}`
+}
+
+/** Piano keys, or the same instrument laid out as strings. The choice is kept on this device. */
+function SurfaceSwitch() {
+  const surface = useUI((s) => s.surface)
+  const pick = (to: 'keys' | 'strings') => {
+    ui.set({ surface: to })
+    local.set('musi.surface', to)
+  }
+  return (
+    <div className="seg surface-seg" role="group" aria-label="Play on piano keys or on strings">
+      <button type="button" className={surface === 'keys' ? 'on' : ''} aria-pressed={surface === 'keys'} title="Piano keys" onClick={() => pick('keys')}>
+        Piano
+      </button>
+      <button
+        type="button"
+        className={surface === 'strings' ? 'on' : ''}
+        aria-pressed={surface === 'strings'}
+        title="Strings and frets, like a guitar: tap to pluck, drag across to strum, slide along to bend. An Apple Pencil plays louder the harder it presses."
+        onClick={() => pick('strings')}
+      >
+        Strings
+      </button>
+    </div>
+  )
+}
+
 /** On-screen keyboard for instruments, pads for the drum machine. Multi-touch. With two players, one of each side by side. */
 export function Keys({ track }: { track: Track | undefined }) {
   const octave = useUI((s) => s.octave)
@@ -255,6 +254,8 @@ export function Keys({ track }: { track: Track | undefined }) {
   }
   const { drums } = surface(first)
   const strings = !drums && surfaceNow === 'strings'
+  // a sampler with nothing in it has no strings to show either: Surface says what to do about it
+  const silent = first.inst?.type === 'sampler' && !zonesOf(first.inst.data).length
   const hint = drums
     ? 'Tap the pads. Higher on a pad is softer.'
     : strings
@@ -273,7 +274,7 @@ export function Keys({ track }: { track: Track | undefined }) {
         {duoBtn}
         {drums ? null : <OctaveButtons octave={octave} set={(o) => ui.set({ octave: o })} from={strings ? lowest(first, octave) : undefined} />}
       </div>
-      <Surface track={first} octave={octave} strings={strings} />
+      {strings && !silent ? <Strings track={first} octave={octave} /> : <Surface track={first} octave={octave} />}
     </div>
   )
 }
