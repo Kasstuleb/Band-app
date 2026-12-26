@@ -217,6 +217,8 @@ export function ContextMenuHost() {
       />
       <div className="menu-list ctx" role="menu" aria-label={cur.title ?? 'Actions'} ref={ref} style={pos} onContextMenu={(e) => e.preventDefault()}>
         {cur.title ? <div className="ctx-title">{cur.title}</div> : null}
+        {/* a wrapper with no box of its own, except on a phone on its side, where it lays the rows out in two columns */}
+        <div className="ctx-items">
         {cur.items.map((it, i) =>
           it.colors ? (
             <div key={i} className={`ctx-colors ${it.sep ? 'sep' : ''}`} role="group" aria-label={it.label}>
@@ -255,6 +257,7 @@ export function ContextMenuHost() {
             </button>
           ),
         )}
+        </div>
       </div>
     </>
   )

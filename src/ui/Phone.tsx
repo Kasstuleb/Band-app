@@ -6,7 +6,7 @@ import { goHome, selectTrack } from './actions'
 import { MAC, key, openMenu, type CtxItem } from './ContextMenu'
 import { Icon, IconBtn, Seg } from './controls'
 import { Dialog } from './Dialogs'
-import { allMenus, Menu, Position, Signature } from './TopBar'
+import { allMenus, Position, Signature } from './TopBar'
 
 /**
  * The phone layout. A phone is too small for tracks, an editor and three rows of bars at once, so here one thing
@@ -40,7 +40,13 @@ export function goTab(t: PhoneTab) {
 
 /** Follow the size of the screen: a phone turned round, a window made small. */
 export function watchPhone() {
-  const fit = () => ui.set({ phone: phoneOf(window.innerWidth, window.innerHeight) })
+  const fit = () => {
+    const phone = phoneOf(window.innerWidth, window.innerHeight)
+    ui.set({ phone })
+    // the start page, the menus and the sheets live outside the frame: they read the phone from the page itself
+    if (phone) document.documentElement.dataset.phone = phone
+    else delete document.documentElement.dataset.phone
+  }
   window.addEventListener('resize', fit)
   window.addEventListener('orientationchange', fit)
   fit()
@@ -112,7 +118,12 @@ export function PhoneTop() {
   }, [name])
   return (
     <header className="ptop">
-      <Menu label="Menu" items={allMenus} button={<Icon n="menu" />} />
+      {/* the same sheet every other menu on a phone is, not a list hanging from the button */}
+      <div className="menu">
+        <button type="button" className="btn menu-btn" aria-haspopup="menu" aria-label="Menu" onClick={(e) => openMenu(e, allMenus(), 'Menu')}>
+          <Icon n="menu" />
+        </button>
+      </div>
       {tab === 'tracks' || tab === 'mix' ? (
         <button type="button" className="ptitle" aria-label={`Song: ${name || 'Untitled'}. Tap for its name, tempo and time.`} onClick={() => ui.set({ dialog: 'song' })}>
           <span className="ptitle-text">
@@ -244,20 +255,32 @@ export function SongSheet() {
   )
 }
 
-/** Above the sound of a track: the instrument or its effects. */
+/**
+ * Above the sound of a track. An instrument has more than one screen holds comfortably, so its sound is three pages:
+ * the list of sounds to choose from, the controls of the one chosen, and the effects it goes through. A recording has
+ * no list of sounds, so it has two.
+ */
 export function SoundSwitch() {
   const panel = useUI((s) => s.panel)
+  const page = useUI((s) => s.soundPage)
+  const sel = useUI((s) => s.selTrack)
+  const kind = useProject((p) => p.tracks.find((t) => t.id === sel)?.kind)
+  const hasSounds = useProject((p) => !!p.tracks.find((t) => t.id === sel)?.inst)
+  type V = 'list' | 'knobs' | 'fx'
+  const go = (v: V) => (v === 'fx' ? ui.set({ panel: 'fx' }) : ui.set({ panel: 'sound', soundPage: v }))
+  const options: { v: V; label: string; title: string }[] = hasSounds
+    ? [
+        { v: 'list', label: 'Sounds', title: 'Choose a sound' },
+        { v: 'knobs', label: 'Controls', title: 'Shape the sound you chose' },
+        { v: 'fx', label: 'Effects', title: 'What the sound goes through' },
+      ]
+    : [
+        { v: 'list', label: kind === 'audio' ? 'Input' : 'Instrument', title: kind === 'audio' ? 'The microphone or the interface this track records' : 'The sound itself' },
+        { v: 'fx', label: 'Effects', title: 'What the sound goes through' },
+      ]
   return (
     <div className="pscreen-head">
-      <Seg
-        label="Sound or effects"
-        value={panel === 'fx' ? 'fx' : 'sound'}
-        onChange={(v) => ui.set({ panel: v })}
-        options={[
-          { v: 'sound', label: 'Instrument', title: 'The sound itself and its presets' },
-          { v: 'fx', label: 'Effects', title: 'What the sound goes through' },
-        ]}
-      />
+      <Seg label="The sound of this track" value={panel === 'fx' ? 'fx' : hasSounds ? page : 'list'} onChange={go} options={options} />
     </div>
   )
 }

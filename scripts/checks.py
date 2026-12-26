@@ -2530,6 +2530,108 @@ def small(browser, BASE, check):
     check('phone turned upright: the same place, in the upright layout', g['phone'] == 'port' and g['view'] == 'mixer' and g['tabs'][3] >= 779 and g['out'] == 0, json_s(g))
     ctx.close()
 
+    # nothing in a toolbar runs off the side of a phone, a menu stays on the screen, and the sound is three pages
+    bars = """(() => {
+      const W = innerWidth
+      const shown = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
+      const cut = [...document.querySelectorAll('.pscreen .toolbar button, .pscreen .toolbar select, .pscreen-head button, .fx-head button, .fx-head select, .fx-path button')].filter(shown)
+        .filter(e => { const r = e.getBoundingClientRect(); return r.right > W + 1 || r.left < -1 }).map(e => (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24))
+      const scroll = [...document.querySelectorAll('.pscreen .toolbar, .pscreen-head')].filter(shown).filter(e => e.scrollWidth > e.clientWidth + 1).length
+      return { cut, scroll }
+    })()"""
+    menu = """(() => { const m = document.querySelector('.menu-list.ctx'); if (!m) return null; const r = m.getBoundingClientRect()
+      const rows = [...m.querySelectorAll('[role=menuitem]')].map(e => e.getBoundingClientRect())
+      return { box: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)], w: innerWidth, h: innerHeight,
+               off: rows.filter(q => q.right > innerWidth + 1 || q.left < -1).length, low: Math.round(Math.min(...rows.map(q => q.height))) } })()"""
+    def walk(page, where):
+        """Every editor and page of a song, with the folded half of its toolbar opened too."""
+        bad = []
+        def look(what):
+            b = page.evaluate(bars)
+            if b['cut'] or b['scroll']:
+                bad.append([what, b])
+        ids = page.evaluate('window.__band.store.project.tracks.map(t => t.id)')
+        page.evaluate(f"(window.__band.ui.set({{selTrack: '{ids[0]}', selClip: null}}), 0)")
+        page.locator('.ptools button', has_text='+ Region').click()
+        page.wait_for_selector('.pr-body canvas')
+        time.sleep(0.3)
+        look('notes')
+        page.locator('.pr .fold-btn').click()
+        time.sleep(0.15)
+        look('notes, more')
+        more = page.get_by_role('button', name='Quantize', exact=True).is_visible()
+        tab(page, 'Sound')
+        look('sounds')
+        rows = page.evaluate("(() => { const l = document.querySelector('.preset-list').getBoundingClientRect(), s = document.querySelector('.pscreen').getBoundingClientRect(); return [Math.round(l.height), Math.round(s.height), document.querySelectorAll('.sound-main .knob').length && document.querySelector('.sound-main').getBoundingClientRect().height] })()")
+        page.locator('.pscreen-head').get_by_role('button', name='Controls', exact=True).click()
+        time.sleep(0.2)
+        look('controls')
+        knobs = page.evaluate("[...document.querySelectorAll('.sound-main .knob')].filter(e => e.getBoundingClientRect().height > 0).length")
+        page.locator('.pscreen-head').get_by_role('button', name='Effects', exact=True).click()
+        time.sleep(0.2)
+        look('effects')
+        page.evaluate(f"(window.__band.ui.set({{selTrack: '{ids[1]}', selClip: null}}), 0)")
+        tab(page, 'Edit')
+        look('beat')
+        page.locator('.seq .fold-btn').click()
+        time.sleep(0.15)
+        look('beat, more')
+        tab(page, 'Tracks')
+        check(f'{where}: no toolbar runs off the side or scrolls sideways, folded or opened', not bad, json_s(bad))
+        check(f'{where}: "More" opens the rest of the note tools', more)
+        check(f'{where}: Sound has a page of sounds as tall as the screen allows, and a page of controls', rows[0] > rows[1] * 0.35 and rows[2] == 0 and knobs >= 4, json_s([rows, knobs]))
+
+    ctx, page = song(390, 780)
+    page.locator('.ptop').get_by_role('button', name='Menu', exact=True).click()
+    page.wait_for_selector('.menu-list.ctx')
+    time.sleep(0.2)
+    m = page.evaluate(menu)
+    check('phone upright: the menu is a sheet from the bottom, as wide as the screen, with rows big enough to tap', m['box'][0] == 0 and m['box'][2] == 390 and m['box'][3] == 780 and m['box'][1] >= 0 and m['off'] == 0 and m['low'] >= 44, json_s(m))
+    page.get_by_role('menuitem', name='File').first.click()
+    time.sleep(0.25)
+    m = page.evaluate(menu)
+    check('phone upright: the File menu, the longest, is all on the screen', m is not None and m['box'][1] >= 0 and m['box'][3] <= 780 and m['off'] == 0, json_s(m))
+    page.keyboard.press('Escape')
+    time.sleep(0.15)
+    page.keyboard.press('Escape')
+    time.sleep(0.15)
+    walk(page, 'phone upright')
+    small_type = page.evaluate("(window.__band.ui.set({dialog: 'song'}), [...document.querySelectorAll('.dialog input:not([type=checkbox]):not([type=radio]):not([type=range])')].map(e => parseFloat(getComputedStyle(e).fontSize)).filter(s => s < 16).length)")
+    zoom = page.evaluate("document.querySelector('meta[name=viewport]').content")
+    check('phone: typing in a field does not make the phone zoom in', small_type == 0 and 'maximum-scale=1' in zoom, json_s([small_type, zoom]))
+    ctx.close()
+
+    ctx, page = song(844, 390)
+    page.locator('.ptop').get_by_role('button', name='Menu', exact=True).click()
+    page.wait_for_selector('.menu-list.ctx')
+    page.get_by_role('menuitem', name='File').first.click()
+    time.sleep(0.25)
+    m = page.evaluate(menu)
+    check('phone sideways: the File menu is two columns beside the rail, all on the screen', m is not None and m['box'][0] >= 70 and m['box'][1] >= 0 and m['box'][2] <= 844 and m['box'][3] <= 390 and m['off'] == 0, json_s(m))
+    page.keyboard.press('Escape')
+    time.sleep(0.15)
+    page.keyboard.press('Escape')
+    time.sleep(0.15)
+    walk(page, 'phone sideways')
+    ctx.close()
+
+    for name, (w, h) in {'small phone': (375, 667), 'smallest phone': (320, 568)}.items():
+        ctx, page = song(w, h)
+        walk(page, name)
+        ctx.close()
+
+    # the start page on a phone: a new song can be started without scrolling
+    for name, (w, h) in {'phone upright': (390, 780), 'small phone': (375, 667), 'phone sideways': (844, 390)}.items():
+        ctx = browser.new_context(viewport={'width': w, 'height': h}, has_touch=True)
+        page = ctx.new_page()
+        page.goto(BASE)
+        page.wait_for_selector('.start h1')
+        time.sleep(0.3)
+        b = page.get_by_role('button', name='Empty song').bounding_box()
+        wide = page.evaluate('document.documentElement.scrollWidth - innerWidth')
+        check(f'{name}: the start page shows "Empty song" without scrolling, and fits the width', b is not None and b['y'] >= 0 and b['y'] + b['height'] <= h and b['x'] >= 0 and b['x'] + b['width'] <= w and wide <= 0, json_s([b, wide]))
+        ctx.close()
+
     # smaller phones: nothing is cut off, upright or on its side
     for name, (w, h) in {'small phone': (375, 667), 'small phone sideways': (667, 375), 'smallest phone': (320, 568), 'largest phone': (440, 956), 'largest phone sideways': (956, 440)}.items():
         ctx, page = song(w, h)
