@@ -1291,10 +1291,12 @@ p {
   position: absolute;
   right: 0;
   top: 0;
-  width: 34px;
+  /* a full finger wide; the arrow itself stays near the edge, clear of the drum's name */
+  width: 44px;
   height: 100%;
+  padding-right: 9px;
   display: grid;
-  place-items: center;
+  place-items: center end;
   color: var(--muted);
 }
 
