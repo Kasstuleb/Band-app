@@ -262,8 +262,15 @@ and editors side by side as before.
   plus opens them out to mute, solo and record-enable; press and hold a name
   for the track's menu. Loops, and the menu with automation, snap, zoom and
   the clips, are at the right of the toolbar.
-- **Effects** are a page of Sound. The name at the top of Keys, Edit and Sound
-  is the track they are about: tap it for another track.
+- **Sound** is three pages: **Sounds** (the list to pick from), **Controls**
+  (the knobs) and **Effects**. The name at the top of Keys, Edit and Sound is
+  the track they are about: tap it for another track.
+- **Menus** come up from the bottom as a sheet when the phone is upright, and
+  open as a two-column panel beside the tabs when it is on its side.
+- **More** at the end of the note, beat and recording tools opens the ones
+  used less often (quantize, octave shift, swing, pitch and so on). Nothing in
+  a toolbar runs off the side.
+- **The start page** shows "Start a new song" as soon as the app opens.
 
 ## Two players on one device
 

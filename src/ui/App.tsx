@@ -35,6 +35,7 @@ export function App() {
   const skin = useUI((s) => s.skin)
   const phone = useUI((s) => s.phone)
   const panel = useUI((s) => s.panel)
+  const soundPage = useUI((s) => s.soundPage)
   useEffect(() => {
     shortcuts.onDelete = deleteSelectedClip
     shortcuts.onDuplicate = duplicateSelectedClip
@@ -140,7 +141,7 @@ export function App() {
           {view === 'mixer' ? <Mixer /> : view === 'launcher' ? <Launcher /> : <Arrange />}
         </main>
         {panel ? (
-          <section className={`pscreen p-${panel}`} key={'screen-' + skin} aria-label={panel === 'fx' ? 'Effects' : panel[0].toUpperCase() + panel.slice(1)}>
+          <section className={`pscreen p-${panel}${panel === 'sound' ? ' sp-' + soundPage : ''}`} key={'screen-' + skin} aria-label={panel === 'fx' ? 'Effects' : panel[0].toUpperCase() + panel.slice(1)}>
             {panel === 'sound' || panel === 'fx' ? <SoundSwitch /> : panel === 'loops' ? <LoopsBack /> : null}
             <div className="bottom-body">
               <PanelBody panel={panel} />

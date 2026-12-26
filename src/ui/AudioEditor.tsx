@@ -12,6 +12,7 @@ import { setTake } from '../core/takes'
 import { AUDIO_REACH } from '../core/transpose'
 import { moveMusic } from './Move'
 import { IconBtn, Knob, useFrame } from './controls'
+import { useFold } from './fold'
 
 const GAIN = P('gain', 'Gain', -24, 12, 0, { unit: 'dB' })
 const FADE = P('fade', 'Fade', 0, 5, 0, { unit: 's' })
@@ -40,6 +41,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
   const wrap = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
   const [rev, setRev] = useState(0)
+  const fold = useFold()
   const dirty = useRef(true)
   const drag = useRef<{ k: 'l' | 'r' | 'fi' | 'fo'; x0: number; c: AudioClip } | null>(null)
   const clipRef = useRef(clip)
@@ -161,7 +163,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
 
   return (
     <div className="ae" style={{ '--c': track.color } as CSSProperties}>
-      <div className="toolbar">
+      <div className={`toolbar${fold.cls}`}>
         <strong className="plugin-name">{clip.name}</strong>
         <span className="hint">
           {used.toFixed(2)} s of {dur.toFixed(2)} s
@@ -172,7 +174,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
         <Knob def={FADE} label="Fade out" value={clip.fadeOut} size={44} onChange={(v) => edit((c) => void (c.fadeOut = Math.min(v, c.len)), 'ae-fo')} onEnd={() => store.commit()} />
         <button
           type="button"
-          className="btn small"
+          className="btn small tb-x"
           title="Raise the gain so the loudest peak just reaches full level"
           disabled={!buf}
           onClick={() => {
@@ -188,8 +190,8 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
           Normalize
         </button>
         <IconBtn icon="split" label="Split at playhead" onClick={splitSelectedClip} />
-        <IconBtn icon="loop" label="Loop this region when stretched" on={clip.loop > 0} onClick={() => edit((c) => void (c.loop = c.loop > 0 ? 0 : c.len))} />
-        <span className="shift" role="group" aria-label="Pitch of this recording">
+        <IconBtn icon="loop" label="Loop this region when stretched" className="tb-x" on={clip.loop > 0} onClick={() => edit((c) => void (c.loop = c.loop > 0 ? 0 : c.len))} />
+        <span className="shift tb-x" role="group" aria-label="Pitch of this recording">
           <span className="shift-name">Pitch</span>
           <IconBtn icon="down" label="Down a half step" disabled={(clip.semis ?? 0) <= -AUDIO_REACH} onClick={() => moveMusic('region', { semis: -1 }, clipKey, true)} />
           <button type="button" className="btn small shift-now" title="Move by octaves, or move more than this region" onClick={() => ui.set({ dialog: 'move', moveScope: 'region' })}>
@@ -201,7 +203,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
         <span className="toolbar-sep" />
         <button
           type="button"
-          className={`btn small ${clip.follow ? 'on' : ''}`}
+          className={`btn small tb-x ${clip.follow ? 'on' : ''}`}
           aria-pressed={!!clip.follow}
           title="Stretch this audio so it stays in time when the song's tempo changes. Its pitch does not change."
           onClick={() => edit((c) => setFollow(c, !c.follow, store.project.bpm))}
@@ -210,7 +212,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
         </button>
         {clip.follow ? (
           <>
-            <label className="field" title="The tempo this audio was played at">
+            <label className="field tb-x" title="The tempo this audio was played at">
               <span>Its tempo</span>
               <input
                 type="number"
@@ -226,7 +228,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
                 }}
               />
             </label>
-            <label className="field" title="Say how many bars this audio is. MUSI works out its tempo from that.">
+            <label className="field tb-x" title="Say how many bars this audio is. MUSI works out its tempo from that.">
               <span>It is</span>
               <select
                 aria-label="Length of this audio in bars"
@@ -258,6 +260,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
         ) : null}
         <span className="grow" />
         <span className="hint">Drag the bars to trim, the dots to fade.</span>
+        {fold.btn}
       </div>
       <div className="ae-body" ref={wrap}>
         <canvas

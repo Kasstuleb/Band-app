@@ -888,10 +888,28 @@ Checked in headless Chrome with touch emulation at 320 x 568, 375 x 667, 390 x 7
 sides (`python3 scripts/browser_check.py small`): every bar fits, every button in the bars is at least 44 px, each tab
 fills the screen, nothing scrolls the page sideways, and a tablet and a desktop are unchanged.
 
+A second round followed the first try on a real phone ("not very comfortable", "some things don't fit"). Every screen
+was tapped through again at iPhone sizes with the notch and the home bar imitated (Chrome's
+`Emulation.setSafeAreaInsetsOverride`: 59 px top and 34 px bottom upright, 59 px at each side on its side), as the
+installed app and as Safari with its bars showing. What that found, and what changed:
+
+- Menus opened under the notch and ran off the bottom on its side. They are now a sheet from the bottom (upright) or a
+  two-column panel beside the rail (on its side), inside the safe area, with 48 px rows.
+- Six toolbars were cut off mid-word and slid sideways with nothing to show it. Toolbars now wrap, and the long ones
+  (notes, beat, recording) keep one everyday row and fold the rest behind "More".
+- The sound panel squeezed a three-row list above the knobs. It is now three pages: Sounds, Controls, Effects.
+- The start page hid "Start a new song" below the first screen upright, and sat under the notch on its side.
+- iOS zooms the page when a field with type under 16 px is tapped. Text fields are 16 px on a phone, and the page is
+  held at its own size (`maximum-scale=1`; pinch-zoom of the page was already off).
+- Upright, the mixer's last strip was cut off; with two tracks the whole mixer is now in view, also on an iPhone SE.
+
 What is rough or not proven:
 
-- **Not run on a real iPhone.** The notch and the home bar are allowed for with the safe-area insets, which the test
-  browser reports as zero, so the spacing round them is by reading the code, not by looking.
+- **Not run on a real iPhone, nor in Safari's own engine** (WebKit could not be installed where this was written).
+  The notch and the home bar were imitated in Chrome, which is close but not the same thing.
+- On its side the notch is on one side only, but iOS reports the same inset for both, so a strip the width of the
+  notch stays empty at the other side.
+- A track's menu is longer than an upright screen and scrolls.
 - Drum steps are narrower than a fingertip (about 30 px upright, 26 px on its side) so that half a bar, or a whole one,
   fits. They are as tall as before.
 - Piano roll rows are 24 px on a phone (17 px elsewhere): easier to hit, still small.
