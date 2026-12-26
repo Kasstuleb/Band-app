@@ -83,7 +83,8 @@ class Host {
   private meter: AnalyserNode | null = null
   private meterBuf: Float32Array<ArrayBuffer> | null = null
   private tuneBuf: Float32Array<ArrayBuffer> | null = null
-  private held = new Map<number, ID>()
+  /** notes sounded by a tap, "track:note" -> the timer that ends them */
+  private taps = new Map<string, number>()
   private starting: Promise<void> | null = null
   private subscribed = false
 
@@ -405,7 +406,16 @@ class Host {
   /** A note played on the other device: heard here, never recorded here. */
   jamNote(track: ID, note: number, vel: number, on: boolean) {
     if (!store.track(track)) return
+    if (on) this.guests.set(track + ':' + note, [track, note])
+    else this.guests.delete(track + ':' + note)
     this.post(on ? { t: 'noteOn', id: track, note, vel, guest: true } : { t: 'noteOff', id: track, note, guest: true })
+  }
+  /** notes other devices are holding here, by "track:note" */
+  private guests = new Map<string, [ID, number]>()
+  /** A device has left: a note it was holding will never be let go by it, so all of them end. */
+  jamHush() {
+    for (const [track, note] of [...this.guests.values()]) this.jamNote(track, note, 0, false)
+    this.guests.clear()
   }
   /** Audio that was missing has arrived (from the other device): take it in. */
   gotAudio(id: ID) {
@@ -419,6 +429,8 @@ class Host {
       this.post({ t: 'stop' })
       this.beat = this.now()
       this.playing = false
+      // stopped during the count-in, which runs up to the place recording begins: go back to that place
+      if (this.recording && this.beat < this.recStart) this.seek(this.recStart)
       ui.set({ playing: false })
       this.jam?.transport('stop', this.beat, 0)
     } else {
@@ -751,28 +763,31 @@ class Host {
     if (!trackId || note < 0 || note > 127) return
     // a MIDI keyboard never touches the screen, so its notes have to wake the sound themselves
     this.wake()
-    this.held.set(note, trackId)
     this.post({ t: 'noteOn', id: trackId, note, vel })
     this.jam?.note(trackId, note, vel, true)
     for (const fn of this.onNote) fn(trackId, note, true)
   }
 
-  noteOff(_trackId: ID | null, note: number) {
-    const id = this.held.get(note) ?? _trackId
-    this.held.delete(note)
-    if (id) {
-      this.post({ t: 'noteOff', id, note })
-      this.jam?.note(id, note, 0, false)
-      for (const fn of this.onNote) fn(id, note, false)
-    }
-  }
-
-  /** End a note on exactly this track, whatever has been played on other tracks since. */
-  noteOffOn(trackId: ID, note: number) {
-    if (this.held.get(note) === trackId) this.held.delete(note)
+  /** End a note on the track it was started on, whatever has been selected or played since. */
+  noteOff(trackId: ID | null, note: number) {
+    if (!trackId || note < 0 || note > 127) return
     this.post({ t: 'noteOff', id: trackId, note })
     this.jam?.note(trackId, note, 0, false)
     for (const fn of this.onNote) fn(trackId, note, false)
+  }
+
+  /** Sound a note briefly: a tap on something that stands for a note. It ends by itself, also when what was tapped is gone. */
+  tapNote(trackId: ID, note: number, vel: number, ms = 160) {
+    const key = trackId + ':' + note
+    window.clearTimeout(this.taps.get(key))
+    this.noteOn(trackId, note, vel)
+    this.taps.set(
+      key,
+      window.setTimeout(() => {
+        this.taps.delete(key)
+        this.noteOff(trackId, note)
+      }, ms),
+    )
   }
 
   /** Bend a note that is held on a track (semitones) and say how hard it is pressed (0..1; 1 = as played). Heard here only. */
@@ -785,7 +800,6 @@ class Host {
 
   /** Silence every instrument now and let go of every held note and pedal. */
   panic() {
-    this.held.clear()
     this.post({ t: 'panic' })
     for (const fn of this.onPanic) fn()
   }
@@ -965,16 +979,15 @@ class Host {
         if (!r) this.recNotes.set(m.id, (r = { open: new Map(), notes: [] }))
         const p = store.project
         const beat = m.beat - secToBeats(this.latency(), p.bpm)
-        if (m.on) r.open.set(m.note, { beat, vel: m.vel })
-        else {
-          const o = r.open.get(m.note)
-          if (o) {
-            r.open.delete(m.note)
-            let len = beat - o.beat
-            if (len <= 0) len = p.loop.on ? Math.max(0.05, p.loop.end - o.beat) : 0.1
-            r.notes.push({ id: uid(), start: o.beat, len: Math.max(0.03, len), pitch: m.note, vel: o.vel })
-          }
+        // the note of this key that is still open ends here: it was let go, or struck again while the pedal held it
+        const o = r.open.get(m.note)
+        if (o) {
+          r.open.delete(m.note)
+          let len = beat - o.beat
+          if (len <= 0) len = p.loop.on ? Math.max(0.05, p.loop.end - o.beat) : 0.1
+          r.notes.push({ id: uid(), start: o.beat, len: Math.max(0.03, len), pitch: m.note, vel: o.vel })
         }
+        if (m.on) r.open.set(m.note, { beat, vel: m.vel })
         break
       }
       case 'recAudio': {

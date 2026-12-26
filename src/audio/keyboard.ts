@@ -55,9 +55,16 @@ function typing(e: KeyboardEvent): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable
 }
 
+/** End every note the typing keys are holding. */
+function releaseAll() {
+  for (const [note, id] of down.values()) host.noteOff(id, note)
+  down.clear()
+}
 
 export function initKeyboard() {
   window.addEventListener('keydown', (e) => {
+    // a Mac never says that a key was let go while Command is down, so its note would sound for ever: end it now
+    if (e.key === 'Meta') releaseAll()
     if (typing(e) || !ui.state.started) return
     const mod = e.metaKey || e.ctrlKey
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
@@ -158,8 +165,7 @@ export function initKeyboard() {
       host.noteOff(held[1], held[0])
     }
   })
-  window.addEventListener('blur', () => {
-    for (const [note, id] of down.values()) host.noteOff(id, note)
-    down.clear()
-  })
+  window.addEventListener('blur', releaseAll)
+  // Stop has silenced everything: a key still down starts afresh the next time it is pressed
+  host.onPanic.push(() => down.clear())
 }

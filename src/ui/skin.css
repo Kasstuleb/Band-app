@@ -21,6 +21,8 @@
   --focus: #8e9bff;
   /* text on a block of track colour, whatever the skin */
   --on-c: #f4eee2;
+  /* text and icons on a lit button, in both skins: ink, since cream on yellow cannot be read */
+  --on-amber: #1a1714;
   --lane-alt: #131211;
   --sel-in: #fff;
   --sel-out: #000;
@@ -255,7 +257,7 @@ input[type='search'],
 .btn.on,
 .btn.icon-btn.on {
   background: var(--amber);
-  color: var(--on-c);
+  color: var(--on-amber);
 }
 
 /* a switch that is on is inked in, not lit up: the amber is kept for play, loop and record */
@@ -498,8 +500,10 @@ input[type='search'],
   background: rgba(0, 0, 0, 0.16);
 }
 
-:root[data-skin='light'] .btn.primary:hover:not(:disabled) {
-  background: #000;
+@media (hover: hover) {
+  :root[data-skin='light'] .btn.primary:hover:not(:disabled) {
+    background: #000;
+  }
 }
 
 :root[data-skin='light'] .step.on::after {
@@ -650,7 +654,7 @@ h1, h2, .dialog h2, .strip-name, .start h1, .song-name {
 @media (min-width: 1151px) and (max-width: 1320px) {
   .topbar { gap: 3px; padding-left: 8px; padding-right: 8px; }
   .topbar .transport { margin: 0 2px; }
-  .topbar .song-name { min-width: 44px; flex-basis: 90px; }
+  .topbar .song-name { min-width: 36px; flex-basis: 90px; }
   .topbar .seg button { padding: 0 9px; }
   .topbar .jam-btn { padding: 0 10px; }
 }

@@ -155,8 +155,23 @@ p {
   flex: none;
 }
 
-.btn:hover:not(:disabled) {
+/* Only where there is a real pointer: on a touch screen a button that was tapped stays ":hover" until something else is
+   tapped. And never over a button that is on, or it would not light up until the pointer left it. */
+@media (hover: hover) {
+  .btn:hover:not(:disabled, .on, .danger) {
+    background: var(--panel-3);
+  }
+}
+
+/* a button stays lit for as long as what it opened is open */
+.btn[aria-expanded='true']:not(.on) {
   background: var(--panel-3);
+}
+
+/* a tap is seen, also where there is no pointer to hover */
+.btn:active:not(:disabled, .on, .primary, .danger),
+.btn.icon-btn:active:not(:disabled, .on, .play) {
+  background: var(--line);
 }
 
 .btn.small {
@@ -169,14 +184,16 @@ p {
   background: transparent;
 }
 
-.btn.icon-btn:hover:not(:disabled) {
-  background: var(--panel-3);
+@media (hover: hover) {
+  .btn.icon-btn:hover:not(:disabled, .on) {
+    background: var(--panel-3);
+  }
 }
 
 .btn.on,
 .btn.icon-btn.on {
   background: var(--amber);
-  color: var(--on-c);
+  color: var(--on-amber);
 }
 
 .btn.primary {
@@ -185,8 +202,10 @@ p {
   font-weight: 600;
 }
 
-.btn.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--text) 86%, var(--ink));
+@media (hover: hover) {
+  .btn.primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text) 86%, var(--ink));
+  }
 }
 
 .btn.danger {
@@ -363,8 +382,10 @@ p {
   text-align: left;
 }
 
-.menu-list button:hover {
-  background: var(--panel-3);
+@media (hover: hover) {
+  .menu-list button:hover {
+    background: var(--panel-3);
+  }
 }
 
 .menu-list button.sep {
@@ -395,10 +416,15 @@ p {
   text-overflow: ellipsis;
 }
 
-.song-name:hover,
 .song-name:focus {
   border-color: var(--line);
   background: var(--ink);
+}
+@media (hover: hover) {
+  .song-name:hover {
+    border-color: var(--line);
+    background: var(--ink);
+  }
 }
 
 .transport {
@@ -422,8 +448,10 @@ p {
   color: var(--ink);
 }
 
-.transport .play:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--text) 86%, var(--ink));
+@media (hover: hover) {
+  .transport .play:hover:not(:disabled, .on) {
+    background: color-mix(in srgb, var(--text) 86%, var(--ink));
+  }
 }
 
 .transport .play.on {
@@ -456,8 +484,8 @@ p {
 }
 
 .transport .count.on {
-  background: var(--panel-3);
-  color: var(--text);
+  background: var(--amber);
+  color: var(--on-amber);
 }
 
 .pos {
@@ -709,8 +737,10 @@ p {
   min-width: 0;
 }
 
-.track-sub:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .track-sub:hover {
+    color: var(--text);
+  }
 }
 
 .rename {
@@ -754,7 +784,7 @@ p {
 
 .tbtn.mute.on {
   background: var(--amber);
-  color: var(--on-c);
+  color: var(--on-amber);
 }
 
 .tbtn.solo.on {
@@ -1300,8 +1330,10 @@ p {
   color: var(--muted);
 }
 
-.seq-more:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .seq-more:hover {
+    color: var(--text);
+  }
 }
 
 .seq-label {
@@ -1429,8 +1461,10 @@ p {
   border-left: 4px solid transparent;
 }
 
-.preset-item:hover {
-  background: var(--panel-2);
+@media (hover: hover) {
+  .preset-item:hover {
+    background: var(--panel-2);
+  }
 }
 
 .preset-item.on {
@@ -1661,6 +1695,7 @@ p {
 
 .wkey.down {
   background: var(--c);
+  color: var(--on-c);
 }
 
 .bkey {
@@ -1773,8 +1808,10 @@ p {
   font-size: 12.5px;
 }
 
-.strip-fx:hover {
-  color: var(--text);
+@media (hover: hover) {
+  .strip-fx:hover {
+    color: var(--text);
+  }
 }
 
 .strip-sends {
@@ -1913,8 +1950,10 @@ p {
   text-align: left;
 }
 
-.tile:hover {
-  background: var(--panel-3);
+@media (hover: hover) {
+  .tile:hover {
+    background: var(--panel-3);
+  }
 }
 
 .tile strong {
@@ -1974,8 +2013,10 @@ p {
   gap: 2px;
 }
 
-.project-open:hover {
-  background: var(--panel-3);
+@media (hover: hover) {
+  .project-open:hover {
+    background: var(--panel-3);
+  }
 }
 
 .project-open span {
@@ -2424,9 +2465,11 @@ p {
   background: transparent;
 }
 
-.slot.empty:hover {
-  color: var(--text);
-  border-color: var(--line-strong);
+@media (hover: hover) {
+  .slot.empty:hover {
+    color: var(--text);
+    border-color: var(--line-strong);
+  }
 }
 
 .slot.filled {
@@ -2644,9 +2687,11 @@ p {
   color: var(--muted);
 }
 
-.track-more:hover {
-  background: var(--ink);
-  color: var(--text);
+@media (hover: hover) {
+  .track-more:hover {
+    background: var(--ink);
+    color: var(--text);
+  }
 }
 
 .strip > button.strip-name {
@@ -2654,8 +2699,10 @@ p {
   border-radius: 10px;
 }
 
-.strip > button.strip-name:hover {
-  background: var(--panel-3);
+@media (hover: hover) {
+  .strip > button.strip-name:hover {
+    background: var(--panel-3);
+  }
 }
 
 /* "Record moves": knob and fader moves are written into automation */
@@ -2682,6 +2729,16 @@ p {
 
 .topbar .btn.write {
   flex: none;
+}
+/* an iPad on its side has no room for the word: the lit dot stays, and the switch it belongs to is in the bar below */
+@media (min-width: 1151px) and (max-width: 1320px) {
+  .topbar .btn.write {
+    width: 44px;
+    padding: 0;
+  }
+  .topbar .btn.write > span:last-child {
+    display: none;
+  }
 }
 
 /* takes of a loop recording */
@@ -2776,10 +2833,15 @@ p {
   color: var(--muted);
 }
 
-.menubar button:hover,
 .menubar button.on {
   background: var(--panel-3);
   color: var(--text);
+}
+@media (hover: hover) {
+  .menubar button:hover {
+    background: var(--panel-3);
+    color: var(--text);
+  }
 }
 
 /* Where there is a mouse the menus sit in a bar along the top, as in any desktop app;
@@ -3491,10 +3553,15 @@ input[type='range'].range {
   font-size: 18px;
 }
 
-.fx-plus:hover,
 .fx-plus:focus-visible {
   background: var(--panel-3);
   color: var(--text);
+}
+@media (hover: hover) {
+  .fx-plus:hover {
+    background: var(--panel-3);
+    color: var(--text);
+  }
 }
 
 .fx-chip {
@@ -3787,8 +3854,8 @@ input[type='range'].range {
 
 /* ------------------------------------------------------------ the sustain pedal */
 .btn.pedal-down {
-  border-color: var(--amber);
-  color: var(--amber);
+  background: var(--amber);
+  color: var(--on-amber);
 }
 
 .midi-flip {

@@ -34,8 +34,12 @@ type Gesture =
   | { k: 'marquee'; x0: number; y0: number; x1: number; y1: number }
   | { k: 'vel' }
   | { k: 'keys'; y0: number; scroll0: number; note: number; moved: boolean }
+  /** x0, y0: the middle of the fingers when the view was at sx, sy */
   | { k: 'pan'; x0: number; y0: number; sx: number; sy: number }
   | { k: 'seek' }
+
+/** The middle of the fingers on the canvas, along one side. */
+const mid = (ps: { x: number; y: number }[], side: 'x' | 'y') => ps.reduce((a, p) => a + p[side], 0) / ps.length
 
 export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track }) {
   const clip = useProject((p) => {
@@ -52,6 +56,8 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
   const view = useRef({ sx: 0, sy: 127 - 84, ppb: 72, w: 600, h: 300, dirty: true, lastLen: 0.25, lastVel: 100 })
   const gest = useRef<Gesture | null>(null)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
+  /** notes held on this track, on the keys at the left or on any other keyboard: their keys are lit */
+  const lit = useRef(new Set<number>())
   const selRef = useRef(sel)
   selRef.current = sel
   const clipRef = useRef<MidiClip | null>(clip)
@@ -103,6 +109,33 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+
+  useEffect(() => {
+    const on = lit.current
+    const heard = (id: string, note: number, down: boolean) => {
+      if (id !== track.id) return
+      if (down) on.add(note)
+      else on.delete(note)
+      view.current.dirty = true
+    }
+    const dark = () => {
+      on.clear()
+      view.current.dirty = true
+    }
+    host.onNote.add(heard)
+    host.onPanic.push(dark)
+    return () => {
+      // another region, another track or the editor closed: a key still held here must not go on sounding
+      const gs = gest.current
+      if (gs?.k === 'keys') {
+        endKey(gs)
+        gest.current = null
+      }
+      host.onNote.delete(heard)
+      host.onPanic = host.onPanic.filter((f) => f !== dark)
+      on.clear()
+    }
+  }, [clipKey, track.id])
 
   const gridRef = useRef(grid)
   gridRef.current = grid
@@ -377,17 +410,19 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
       const black = BLACK[p % 12]
       const di = DRUM_NOTES.indexOf(p)
       if (isDrum) {
-        g.fillStyle = di >= 0 ? col('--panel-3') : col('--panel')
+        const down = di >= 0 && lit.current.has(p)
+        g.fillStyle = down ? track.color : di >= 0 ? col('--panel-3') : col('--panel')
         g.fillRect(0, y, KEY_W - 1, ROW - 1)
         if (di >= 0) {
-          g.fillStyle = col('--text')
+          g.fillStyle = down ? col('--on-c') : col('--text')
           g.fillText(drums[di].replace('Closed ', 'Cl ').replace('Open ', 'Op '), 4, y + ROW - 5, KEY_W - 6)
         }
       } else {
-        g.fillStyle = black ? '#15131a' : '#e9e4dc'
+        const down = lit.current.has(p)
+        g.fillStyle = down ? track.color : black ? '#15131a' : '#e9e4dc'
         g.fillRect(0, y, black ? KEY_W * 0.62 : KEY_W - 1, ROW - 1)
         if (p % 12 === 0) {
-          g.fillStyle = '#3a3542'
+          g.fillStyle = down ? col('--on-c') : '#3a3542'
           g.fillText(noteName(p), KEY_W - 24, y + ROW - 5)
         }
       }
@@ -449,6 +484,17 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
 
   const lastTap = useRef({ t: 0, id: '' })
 
+  /** Let go of the key at the left that a gesture holds down, once. */
+  const endKey = (gs: Extract<Gesture, { k: 'keys' }>) => {
+    if (gs.note >= 0) host.noteOff(track.id, gs.note)
+    gs.note = -1
+  }
+  /** Scroll with the fingers that are down now, from where the view is now. */
+  const startPan = () => {
+    const ps = [...pointers.current.values()]
+    gest.current = { k: 'pan', x0: mid(ps, 'x'), y0: mid(ps, 'y'), sx: view.current.sx, sy: view.current.sy }
+  }
+
   const onDown = (e: React.PointerEvent) => {
     const cl = clipRef.current
     if (!cl) return
@@ -462,10 +508,20 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     if (pointers.current.size === 2) {
       // second finger: abandon the edit and pan instead
       const gs = gest.current
-      if (gs && (gs.k === 'move' || gs.k === 'resize') && gs.created) store.undo()
-      gest.current = { k: 'pan', x0: x, y0: y, sx: v.sx, sy: v.sy }
+      if (gs?.k === 'keys') endKey(gs)
+      if (gs && (gs.k === 'move' || gs.k === 'resize') && (gs.created || gs.moved)) {
+        store.undo()
+        // a slow drag is more than one step back: whatever is left of it goes too
+        edit((c) => {
+          if (gs.created) c.notes = c.notes.filter((n) => !gs.orig.has(n.id))
+          else for (const n of c.notes) Object.assign(n, gs.orig.get(n.id))
+          c.notes.sort((a, b) => a.start - b.start)
+        })
+      }
+      startPan()
       return
     }
+    if (pointers.current.size > 2) return startPan()
     const gridB = v.h - VEL_H
     if (y < RULER_H) {
       if (!clipKey.startsWith('slot:')) host.seek(cl.start + Math.max(0, snapTo(beatAt(x), grid)))
@@ -475,7 +531,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     if (x < KEY_W) {
       const note = pitchAt(y)
       if (y < gridB) host.noteOn(track.id, note, 100)
-      gest.current = { k: 'keys', y0: y, scroll0: v.sy, note: y < gridB ? note : -1, moved: false }
+      gest.current = { k: 'keys', y0: y, scroll0: v.sy, note: y < gridB && note >= 0 && note <= 127 ? note : -1, moved: false }
       return
     }
     if (y >= gridB) {
@@ -501,8 +557,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
       const orig = new Map<string, Note>()
       for (const n of cl.notes) if (s.has(n.id)) orig.set(n.id, { ...n })
       v.lastLen = h.n.len
-      host.noteOn(track.id, h.n.pitch, h.n.vel)
-      window.setTimeout(() => host.noteOff(track.id, h.n.pitch), 160)
+      host.tapNote(track.id, h.n.pitch, h.n.vel)
       gest.current = { k: h.edge ? 'resize' : 'move', x0: x, y0: y, orig, anchor: h.n.id, moved: false, created: false, key: h.edge ? 'pr-size' : 'pr-move' }
       return
     }
@@ -515,8 +570,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
         c.notes.sort((a, b) => a.start - b.start)
       }, 'pr-new')
       setSel(new Set([n.id]))
-      host.noteOn(track.id, pitch, n.vel)
-      window.setTimeout(() => host.noteOff(track.id, pitch), 160)
+      host.tapNote(track.id, pitch, n.vel)
       gest.current = { k: 'resize', x0: x, y0: y, orig: new Map([[n.id, n]]), anchor: n.id, moved: false, created: true, key: 'pr-new' }
     } else {
       if (!e.shiftKey) setSel(new Set())
@@ -532,13 +586,15 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     const x = e.clientX - r.left
     const y = e.clientY - r.top
     const v = view.current
+    pointers.current.set(e.pointerId, { x, y })
     if (gs.k === 'pan') {
-      v.sx = gs.sx - (x - gs.x0) / v.ppb
-      v.sy = gs.sy - (y - gs.y0) / ROW
+      const ps = [...pointers.current.values()]
+      v.sx = gs.sx - (mid(ps, 'x') - gs.x0) / v.ppb
+      v.sy = gs.sy - (mid(ps, 'y') - gs.y0) / ROW
       clampView()
     } else if (gs.k === 'keys') {
       if (Math.abs(y - gs.y0) > 8) {
-        if (!gs.moved && gs.note >= 0) host.noteOff(track.id, gs.note)
+        endKey(gs)
         gs.moved = true
         v.sy = gs.scroll0 - (y - gs.y0) / ROW
         clampView()
@@ -558,7 +614,9 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
       setSel(s)
       v.dirty = true
     } else {
-      if (!gs.moved && Math.abs(x - gs.x0) < 4 && Math.abs(y - gs.y0) < 4) return
+      // a fingertip rolls a little as it taps: that must not make the note longer, and every note drawn after it too
+      const slop = e.pointerType === 'mouse' ? 4 : 12
+      if (!gs.moved && Math.abs(x - gs.x0) < slop && Math.abs(y - gs.y0) < slop) return
       gs.moved = true
       const db = (x - gs.x0) / v.ppb
       const dp = -Math.round((y - gs.y0) / ROW)
@@ -591,8 +649,8 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     pointers.current.delete(e.pointerId)
     const gs = gest.current
     if (!gs) return
-    if (gs.k === 'keys' && !gs.moved && gs.note >= 0) host.noteOff(track.id, gs.note)
-    if (gs.k === 'pan' && pointers.current.size > 0) return
+    if (gs.k === 'keys') endKey(gs)
+    if (gs.k === 'pan' && pointers.current.size > 0) return startPan()
     gest.current = null
     view.current.dirty = true
     if (gs.k === 'move' || gs.k === 'resize' || gs.k === 'vel') {

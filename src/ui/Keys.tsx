@@ -1,5 +1,5 @@
 import { flipPedal, initMidi, midiReport, midiStatus, releasePedal } from '../audio/midi'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { host } from '../audio/host'
 import { findPlugin } from '../core/ops'
 import { padZones } from '../core/playable'
@@ -297,6 +297,39 @@ function velAt(el: HTMLElement, y: number, invert = false): number {
   return Math.round(48 + f * 79)
 }
 
+/**
+ * Keep the keys or pads of a track lit for as long as their notes are held, whoever holds them: a finger on the screen,
+ * a MIDI keyboard or the typing keys. `shown` changes when other keys come on screen.
+ */
+function useLit(wrap: RefObject<HTMLElement | null>, trackId: string, shown: string) {
+  const lit = useRef(new Set<number>())
+  useEffect(() => {
+    const on = lit.current
+    const paint = (note: number) => wrap.current?.querySelector(`[data-note="${note}"]`)?.classList.toggle('down', on.has(note))
+    const heard = (track: string, note: number, down: boolean) => {
+      if (track !== trackId) return
+      if (down) on.add(note)
+      else on.delete(note)
+      paint(note)
+    }
+    const dark = () => {
+      const was = [...on]
+      on.clear()
+      was.forEach(paint)
+    }
+    host.onNote.add(heard)
+    host.onPanic.push(dark)
+    return () => {
+      host.onNote.delete(heard)
+      host.onPanic = host.onPanic.filter((f) => f !== dark)
+      dark()
+    }
+  }, [trackId, wrap])
+  useEffect(() => {
+    for (const el of wrap.current?.querySelectorAll<HTMLElement>('[data-note]') ?? []) el.classList.toggle('down', lit.current.has(Number(el.dataset.note)))
+  }, [shown, wrap])
+}
+
 function Piano({ trackId, octave }: { trackId: string; octave: number }) {
   const wrap = useRef<HTMLDivElement>(null)
   const [whites, setWhites] = useState(15)
@@ -310,11 +343,12 @@ function Piano({ trackId, octave }: { trackId: string; octave: number }) {
   }, [])
   useEffect(
     () => () => {
-      for (const a of active.current.values()) host.noteOffOn(trackId, a.note)
+      for (const a of active.current.values()) host.noteOff(trackId, a.note)
       active.current.clear()
     },
     [trackId, octave],
   )
+  useLit(wrap, trackId, `${octave} ${whites}`)
   const keyAt = (x: number, y: number): HTMLElement | null => {
     const el = document.elementFromPoint(x, y) as HTMLElement | null
     return el && el.dataset.note !== undefined && wrap.current?.contains(el) ? el : null
@@ -323,14 +357,12 @@ function Piano({ trackId, octave }: { trackId: string; octave: number }) {
     const cur = active.current.get(id)
     if (cur && cur.el === el) return
     if (cur) {
-      host.noteOffOn(trackId, cur.note)
-      cur.el.classList.remove('down')
+      host.noteOff(trackId, cur.note)
       active.current.delete(id)
     }
     if (el) {
       const note = Number(el.dataset.note)
       host.noteOn(trackId, note, velAt(el, y))
-      el.classList.add('down')
       active.current.set(id, { note, el })
     }
   }
@@ -370,27 +402,47 @@ function Piano({ trackId, octave }: { trackId: string; octave: number }) {
 }
 
 function Pads({ trackId, pads }: { trackId: string; pads: { note: number; label: string }[] }) {
+  const wrap = useRef<HTMLDivElement>(null)
+  /** finger (or mouse) -> the pad it is on */
+  const active = useRef(new Map<number, number>())
+  useLit(wrap, trackId, pads.map((p) => p.note).join(' '))
+  // another track, or the pads closed: nothing may go on sounding
+  useEffect(
+    () => () => {
+      for (const note of active.current.values()) host.noteOff(trackId, note)
+      active.current.clear()
+    },
+    [trackId],
+  )
+  const release = (e: ReactPointerEvent) => {
+    const note = active.current.get(e.pointerId)
+    if (note === undefined) return
+    active.current.delete(e.pointerId)
+    // a second finger on the same pad keeps it going
+    if (![...active.current.values()].includes(note)) host.noteOff(trackId, note)
+  }
   return (
-    <div className={`pads ${pads.length > 12 ? 'many' : ''}`}>
+    <div className={`pads ${pads.length > 12 ? 'many' : ''}`} ref={wrap}>
       {pads.map((p) => (
         <button
           type="button"
           key={p.note}
           className="pad"
+          data-note={p.note}
           onPointerDown={(e) => {
+            if (e.button === 2) return
+            // the pad keeps the pointer, so it is told when it lifts, wherever that is
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId)
+            } catch {
+              /* a pointer that cannot be held on to still plays */
+            }
+            active.current.set(e.pointerId, p.note)
             host.noteOn(trackId, p.note, velAt(e.currentTarget, e.clientY, true))
-            e.currentTarget.classList.add('down')
           }}
-          onPointerUp={(e) => {
-            host.noteOffOn(trackId, p.note)
-            e.currentTarget.classList.remove('down')
-          }}
-          onPointerLeave={(e) => e.currentTarget.classList.remove('down')}
+          onPointerUp={release}
           // the system took the touch away (a swipe from the edge, a palm): the pad must not go on sounding
-          onPointerCancel={(e) => {
-            host.noteOffOn(trackId, p.note)
-            e.currentTarget.classList.remove('down')
-          }}
+          onPointerCancel={release}
         >
           {p.label}
         </button>

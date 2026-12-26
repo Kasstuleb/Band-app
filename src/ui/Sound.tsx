@@ -210,7 +210,7 @@ function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState
       </label>
       <div className="chips" role="group" aria-label="Preset category">
         {cats.map((c) => (
-          <button type="button" key={c} className={`chip ${c === cat ? 'on' : ''}`} onClick={() => setCat(c)}>
+          <button type="button" key={c} className={`chip ${c === cat ? 'on' : ''}`} aria-pressed={c === cat} onClick={() => setCat(c)}>
             {c}
           </button>
         ))}
@@ -241,7 +241,7 @@ function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState
           </div>
         ))}
         {shown.map((p) => (
-          <button type="button" key={p.name} className={`preset-item ${plugin.preset === p.name ? 'on' : ''}`} onClick={() => pick(p)}>
+          <button type="button" key={p.name} className={`preset-item ${plugin.preset === p.name ? 'on' : ''}`} aria-pressed={plugin.preset === p.name} onClick={() => pick(p)}>
             <span className="preset-name">{p.name}</span>
             {cat === 'All' && p.cat ? <span className="preset-cat">{p.cat}</span> : null}
           </button>
@@ -829,9 +829,12 @@ export function FxPicker() {
     })
     ui.set({ dialog: null, fxAt: null, fxOpen: pl.id })
   }
+  // the ones made for drums come first on a drum machine, and last on everything else
+  const drums = store.track(at.track)?.inst?.type === 'drums'
+  const groups = drums ? PICK_GROUPS : [...PICK_GROUPS.slice(1), PICK_GROUPS[0]]
   return (
     <div className="fx-pick">
-      {PICK_GROUPS.map((g) => {
+      {groups.map((g) => {
         const items = all.filter((e) => g.cats.includes(e.cat)).sort((x, y) => Number(y.id === 'amp') - Number(x.id === 'amp'))
         if (!items.length) return null
         return (

@@ -39,36 +39,37 @@ function penOf(e: ReactPointerEvent) {
 
 /** Notes for the strings of one track: several fingers may hold the same note, and a pen may lean on the track's vibrato. */
 function useVoice(id: string) {
-  /** how many fingers hold each note, so that one lifting does not silence another's */
-  const sounding = useRef(new Map<number, number>())
-  /** the vibrato a pen is leaning on, to be put back when it lifts */
+  /** how many fingers hold each note, so that one lifting does not silence another's, and the track it sounds on */
+  const sounding = useRef(new Map<number, { fingers: number; track: string }>())
+  /** the track whose vibrato a pen is leaning on, to be put back when it lifts */
   const leaning = useRef<string | null>(null)
   // the same view goes on to the next track when another is selected
   const track = useRef(id)
   track.current = id
   return useRef({
     sound(note: number, vel: number) {
-      sounding.current.set(note, (sounding.current.get(note) ?? 0) + 1)
+      const was = sounding.current.get(note)
+      sounding.current.set(note, { fingers: (was?.fingers ?? 0) + 1, track: track.current })
       host.noteOn(track.current, note, vel)
     },
     hush(note: number) {
-      const left = (sounding.current.get(note) ?? 1) - 1
-      if (left > 0) sounding.current.set(note, left)
-      else {
-        sounding.current.delete(note)
-        host.noteOffOn(track.current, note)
-      }
+      const s = sounding.current.get(note)
+      if (!s || --s.fingers > 0) return
+      sounding.current.delete(note)
+      // on the track it was plucked on: when another one has been selected meanwhile, that is not the one shown now
+      host.noteOff(s.track, note)
     },
     /** How far a pen is laid over, or null when the last pen has lifted. */
     lean(amount: number | null) {
-      const id = track.current
+      const id = amount === null ? leaning.current : track.current
+      if (!id) return
       const fx = vibratoOf(id)
       if (amount === null) {
         // the pen is up: the vibrato is as the track has it again
-        if (fx && leaning.current === fx.id) host.post({ t: 'param', id, plugin: fx.id, param: 'depth', v: fx.params.depth })
+        if (fx) host.post({ t: 'param', id, plugin: fx.id, param: 'depth', v: fx.params.depth })
         leaning.current = null
       } else if (fx && !fx.bypass) {
-        leaning.current = fx.id
+        leaning.current = id
         host.post({ t: 'param', id, plugin: fx.id, param: 'depth', v: fx.params.depth * amount })
       }
     },
