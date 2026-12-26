@@ -1,6 +1,7 @@
 import { tapedelay } from './effects/delay'
 import { amp, bitcrusher, fuzz, overdrive } from './effects/drive'
 import { compressor, deesser, eq, gate, limiter } from './effects/dynamics'
+import { ring, slam, stutter } from './effects/drumfx'
 import { chorus, doubler, flanger, phaser, tremolo, vibrato } from './effects/modulation'
 import { delay, distortion, octaver } from './effects/guitar'
 import { harmony } from './effects/harmony'
@@ -54,6 +55,9 @@ export const PLUGINS: PluginDef[] = [
   bitcrusher,
   tape,
   amp,
+  stutter,
+  slam,
+  ring,
 ]
 
 const byId = new Map<string, PluginDef>()

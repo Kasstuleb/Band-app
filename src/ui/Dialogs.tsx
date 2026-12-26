@@ -1,5 +1,6 @@
 import { FxPicker } from './Sound'
 import { FadesDialog } from './Fades'
+import { MoveDialog } from './Move'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { host } from '../audio/host'
 import { initMidi, targetName } from '../audio/midi'
@@ -417,6 +418,8 @@ function Help() {
         <dd>Zoom the timeline out and in. On a trackpad, pinch; on a touch screen, spread two fingers. Two fingers moved together scroll.</dd>
         <dt>Ctrl or ⌘ + A</dt>
         <dd>Select every note in the piano roll</dd>
+        <dt>Alt or ⌥ + up and down</dt>
+        <dd>Bring the selected notes, or the whole selected region, up or down a half step. Add Shift for an octave.</dd>
         <dt>Arrow keys</dt>
         <dd>Move the selected notes: left and right by one grid step, up and down by a semitone. Add Shift for an octave. With no notes selected they move the selected region: left and right along its track (Shift for a bar), up and down to the next track.</dd>
         <dt>Right-click</dt>
@@ -787,6 +790,7 @@ export function Dialogs({ extra }: { extra?: ReactNode }) {
       {dialog === 'addTrack' ? <AddTrack /> : null}
       {dialog === 'instrument' ? <ChangeInstrument /> : null}
       {dialog === 'fades' ? <FadesDialog /> : null}
+      {dialog === 'move' ? <MoveDialog /> : null}
       {dialog === 'fxpick' ? (
         <Dialog title="Add an effect" wide onClose={() => ui.set({ dialog: null, fxAt: null })}>
           <FxPicker />
