@@ -852,6 +852,7 @@ Instruments got a way to be bent and pressed while a note sounds (`touch` in `sr
 | What | Checked by |
 | --- | --- |
 | Tap, strum and slide; six, four or four-in-fifths strings by instrument; octave buttons | unit tests, browser check `strings` |
+| Each kind of instrument has its own strings and board: nylon, steel, twelve-string, mandolin, electric, bass, upright bass, banjo with its short string, harp, violin, cello, synth | unit tests, browser check `strings`, screenshots |
 | A slide really moves the pitch on Guitars and Basses, String Machine, Synth and Sampler, and comes back in tune | unit tests (pitch measured) |
 | Pen pressure to pluck strength, pen pressure to swell (String Machine, Sampler), pen lean to vibrato depth | unit tests, browser check with made-up pen events |
 | iPad and iPhone sizes, both skins: no overlap, nothing cut off | screenshots |
@@ -871,3 +872,8 @@ Instruments got a way to be bent and pressed while a note sounds (`touch` in `sr
 - Two players side by side still get piano keys only.
 - On a phone held sideways the six strings are about 28 points apart, closer than a fingertip.
 - There are no chord strips or scales as in GarageBand; every fret is a semitone.
+- The strings are drawn, not photographed, and the board is black in both skins (a banjo's is pale). Whether that reads
+  as "real strings" on an iPad screen is a matter of taste that only Siri can judge.
+- The harp has no bending and only the notes of the song's key; a note outside the key needs the piano keys.
+- Which board a sound gets is read from its settings (the model of Guitars and Basses, the octave of the String
+  Machine). A mandolin is told from a twelve-string by the name of the preset.

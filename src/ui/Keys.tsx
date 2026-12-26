@@ -9,10 +9,10 @@ import { DRUM_NOTES, noteName } from '../core/time'
 import type { Track } from '../core/types'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
-import { openStrings, tuningFor } from '../core/fretboard'
+import { boardFor, openStrings } from '../core/fretboard'
 import { local } from '../state/claude'
 import { IconBtn } from './controls'
-import { Fretboard } from './Strings'
+import { Strings } from './Strings'
 import { VibratoButton } from './Vibrato'
 
 const WHITE = [0, 2, 4, 5, 7, 9, 11]
@@ -120,7 +120,13 @@ function Surface({ track, octave, strings = false }: { track: Track; octave: num
     )
   }
   if (drums) return <Pads trackId={track.id} pads={pads} />
-  return strings ? <Fretboard track={track} octave={octave} /> : <Piano trackId={track.id} octave={octave} />
+  return strings ? <Strings track={track} octave={octave} /> : <Piano trackId={track.id} octave={octave} />
+}
+
+/** The lowest note of a track's strings, for the octave buttons: a harp starts on C, the rest on their lowest open string. */
+function lowest(track: Track, octave: number) {
+  const open = openStrings(boardFor(track.inst), octave, 12)
+  return open.length ? noteName(Math.min(...open)) : `C${octave}`
 }
 
 /** Piano keys, or the same instrument laid out as strings. The choice is kept on this device. */
@@ -265,7 +271,7 @@ export function Keys({ track }: { track: Track | undefined }) {
         {drums ? null : <SurfaceSwitch />}
         {drums ? null : <VibratoButton trackId={first.id} />}
         {duoBtn}
-        {drums ? null : <OctaveButtons octave={octave} set={(o) => ui.set({ octave: o })} from={strings ? noteName(openStrings(tuningFor(first.inst), octave, 12)[0]) : undefined} />}
+        {drums ? null : <OctaveButtons octave={octave} set={(o) => ui.set({ octave: o })} from={strings ? lowest(first, octave) : undefined} />}
       </div>
       <Surface track={first} octave={octave} strings={strings} />
     </div>

@@ -295,9 +295,23 @@ their length; far from where they were sung, voices sound unnatural.
 ## Strings, for fingers and a pen
 
 In the Keys tab, **Piano / Strings** turns the keys of any instrument into
-strings and frets, low string at the bottom: six strings for a guitar, four
-for a bass, four in fifths for the String Machine. The choice is kept on the
+strings and frets, low string at the bottom. The choice is kept on the
 device.
+
+The strings follow the sound that is picked:
+
+| Sound | Strings |
+| --- | --- |
+| Nylon guitar | three pale nylon strings and three silver-wound ones |
+| Steel-string guitar | two plain steel strings and four bronze-wound ones |
+| Twelve-string, mandolin | strings in pairs (the mandolin has four pairs, tuned in fifths) |
+| Electric guitar | thin steel and nickel strings, block markers |
+| Bass guitar | four thick wound strings |
+| Upright bass | four thick strings and no frets |
+| Banjo | five strings on a pale head; the short fifth string starts at the fifth fret |
+| Harp | upright strings in the notes of the song's key, the key note red and the fourth blue, as on a real harp. Drag across for a glissando |
+| String Machine | four strings in fifths and no frets: a violin, or a cello when the sound is set an octave down |
+| Synths and everything else | six thin lit lines |
 
 - **Tap** a string to pluck it at that fret; the strip at the left is the
   open string.

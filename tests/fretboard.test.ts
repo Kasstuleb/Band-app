@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fretAt, fretCount, openStrings, penLean, penSwell, penVelocity, slideBend, SLIDES, strumVelocity, SWELLS, tuningFor } from '../src/core/fretboard'
+import { fretAt, fretCount, openStrings, penLean, penSwell, penVelocity, slideBend, SLIDES, stringNote, strumVelocity, SWELLS, boardFor, harpCount, harpNotes } from '../src/core/fretboard'
 import { detectPitch } from '../src/core/pitch'
 import { newPlugin } from '../src/core/factory'
 import { defaults, type PluginDSP } from '../src/engine/plugin'
@@ -39,20 +39,57 @@ function pitchAfter(dsp: PluginDSP, seconds: number) {
 }
 
 describe('the strings view: how an instrument is strung', () => {
-  it('a guitar has six strings, a bass four in fourths, bowed strings four in fifths', () => {
-    expect(tuningFor(newPlugin('pluck', 'Steel-String Acoustic')).open).toEqual([40, 45, 50, 55, 59, 64])
-    expect(tuningFor(newPlugin('pluck', 'Fingered Bass')).open).toEqual([40, 45, 50, 55])
-    expect(tuningFor(newPlugin('pluck', 'Upright Bass')).open).toHaveLength(4)
-    expect(tuningFor(newPlugin('strings')).open).toEqual([55, 62, 69, 76])
-    expect(tuningFor(newPlugin('polysynth')).open).toHaveLength(6)
-    expect(tuningFor(null).open).toHaveLength(6)
+  it('each kind of instrument is strung as itself', () => {
+    const b = (type: string, preset?: string) => boardFor(newPlugin(type, preset))
+    expect(b('pluck', 'Steel-String Acoustic')).toMatchObject({ kind: 'steel', open: [40, 45, 50, 55, 59, 64] })
+    expect(b('pluck', 'Nylon Guitar').kind).toBe('nylon')
+    expect(b('pluck', 'Clean Electric, Neck').kind).toBe('electric')
+    expect(b('pluck', 'Palm Mute').kind).toBe('electric')
+    expect(b('pluck', 'Fingered Bass')).toMatchObject({ kind: 'bass', open: [40, 45, 50, 55] })
+    expect(b('pluck', 'Upright Bass')).toMatchObject({ kind: 'upright', fretless: true })
+    expect(b('pluck', 'Twelve-String')).toMatchObject({ kind: 'twelve', pairs: true })
+    expect(b('pluck', 'Mandolin')).toMatchObject({ kind: 'mandolin', pairs: true, open: [43, 50, 57, 64] })
+    expect(b('pluck', 'Concert Harp').kind).toBe('harp')
+    expect(b('pluck', 'Banjo')).toMatchObject({ kind: 'banjo', open: [67, 50, 55, 59, 62] })
+    expect(b('strings')).toMatchObject({ kind: 'violin', open: [55, 62, 69, 76], fretless: true })
+    expect(b('strings', 'Cello Section').kind).toBe('cello')
+    expect(b('polysynth').kind).toBe('synth')
+    expect(boardFor(null).open).toHaveLength(6)
+  })
+  it('every board says what each of its strings is made of', () => {
+    for (const [type, preset] of [['pluck', 'Nylon Guitar'], ['pluck', 'Banjo'], ['pluck', 'Mandolin'], ['pluck', 'Upright Bass'], ['strings', undefined], ['fm', undefined]] as const) {
+      const board = boardFor(newPlugin(type, preset))
+      expect(board.strings, board.name).toHaveLength(board.open.length)
+    }
+    // a classical guitar: three wound strings under three of nylon
+    expect(boardFor(newPlugin('pluck', 'Nylon Guitar')).strings.map((x) => x[0])).toEqual(['silver', 'silver', 'silver', 'nylon', 'nylon', 'nylon'])
+  })
+  it("a banjo's short string is open until the fifth fret, and goes up from there", () => {
+    const banjo = boardFor(newPlugin('pluck', 'Banjo'))
+    expect(stringNote(banjo, banjo.open, 0, 0)).toBe(67)
+    expect(stringNote(banjo, banjo.open, 0, 4)).toBe(67)
+    expect(stringNote(banjo, banjo.open, 0, 7)).toBe(69)
+    expect(stringNote(banjo, banjo.open, 1, 7)).toBe(57)
+  })
+  it('a harp has a string for each note of the key, with the first and the fourth marked', () => {
+    const c = harpNotes(15, 3)
+    expect(c.map((x) => x.note)).toEqual([48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72])
+    expect(c.filter((x) => x.mark === 'root').map((x) => x.note)).toEqual([48, 60, 72])
+    expect(c.filter((x) => x.mark === 'fourth').map((x) => x.note)).toEqual([53, 65])
+    // a song in A minor
+    expect(harpNotes(8, 3, { root: 9, scale: 'minor' }).map((x) => x.note)).toEqual([57, 59, 60, 62, 64, 65, 67, 69])
+    // a song that lets every loop keep its own key has no key to follow
+    expect(harpNotes(3, 3, { root: 9, scale: 'own' }).map((x) => x.note)).toEqual([48, 50, 52])
+    expect(harpNotes(40, 7).every((x) => x.note <= 127)).toBe(true)
+    expect(harpCount(1164)).toBe(29)
+    expect(harpCount(374)).toBe(12)
   })
   it('the octave buttons move every string, and never off the ends of what can be played', () => {
-    const g = tuningFor(null)
+    const g = boardFor(null)
     expect(openStrings(g, 3, 12)).toEqual(g.open)
     expect(openStrings(g, 4, 12)).toEqual(g.open.map((n) => n + 12))
-    for (let o = 0; o <= 7; o++) {
-      const open = openStrings(g, o, 12)
+    for (const board of [g, boardFor(newPlugin('pluck', 'Banjo'))]) for (let o = 0; o <= 7; o++) {
+      const open = openStrings(board, o, 12)
       expect(Math.min(...open)).toBeGreaterThanOrEqual(0)
       expect(Math.max(...open) + 12).toBeLessThanOrEqual(127)
     }

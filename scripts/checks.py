@@ -2884,6 +2884,33 @@ def strings(browser, BASE, SHOTS, check, band):
     par = take('par')
     kept = band(page, 'store.project.tracks.find(t => t.id === ui.state.selTrack).fx.find(f => f.type === "vibrato").params.depth')
     check('pen: upright there is no vibrato, laid flat all of it, and lifting leaves the song as it was', len(par) >= 3 and par[0] == 0 and abs(par[-2] - depth) < 1e-6 and par[-1] == depth and kept == depth, json_s(par))
+    # each kind of instrument has its own strings
+    page.get_by_role('button', name='Vibrato', exact=True).click(); time.sleep(0.1)
+    def become(params, preset):
+        band(page, f"store.update(p => {{ const t = p.tracks[{idx}]; Object.assign(t.inst.params, {json_s(params)}); t.inst.preset = {json_s(preset)} }})")
+        time.sleep(0.25)
+        return page.evaluate("({kind: document.querySelector('.fb-board').dataset.kind, rows: document.querySelectorAll('.fb-row').length, cols: document.querySelectorAll('.hp-col').length, names: [...document.querySelectorAll('.fb-name, .hp-name')].map(e => e.textContent).join(''), wound: document.querySelectorAll('.fb-wire.m-nickel, .fb-wire.m-bronze, .fb-wire.m-flat').length, pairs: document.querySelectorAll('.fb-wire.pair').length, wide: document.documentElement.scrollWidth > innerWidth})")
+    seen = [become({'model': 0, 'double': 0}, 'Nylon Guitar'), become({'model': 4, 'double': 0}, 'Fingered Bass'), become({'model': 1, 'double': 1}, 'Mandolin'), become({'model': 1, 'double': 2}, 'Twelve-String')]
+    check('strings: nylon guitar, bass, mandolin and twelve-string each get their own strings', [k['kind'] for k in seen] == ['nylon', 'bass', 'mandolin', 'twelve'] and [k['rows'] for k in seen] == [6, 4, 4, 6] and seen[1]['names'] == 'GDAE' and seen[1]['wound'] == 4 and seen[2]['pairs'] == 8 and seen[3]['pairs'] == 12 and not any(k['wide'] for k in seen), json_s(seen))
+    banjo = become({'model': 8, 'double': 0}, 'Banjo')
+    take('notes')
+    b = page.locator('.fb-board').bounding_box()
+    low = b['y'] + b['height'] * 0.9
+    for fret in (2, 7):
+        page.mouse.move(b['x'] + 52 + (fret - 0.5) * (b['width'] - 52) / 12, low); page.mouse.down(); time.sleep(0.05); page.mouse.up(); time.sleep(0.05)
+    notes = ' '.join(take('notes'))
+    check('strings: a banjo has five strings, and its short one starts at the fifth fret', banjo['kind'] == 'banjo' and banjo['rows'] == 5 and page.locator('.fb-row.short').count() == 1 and notes == '+67 -67 +69 -69', json_s(banjo) + ' ' + notes)
+    harp = become({'model': 7, 'double': 0}, 'Concert Harp')
+    b = page.locator('.fb-board').bounding_box()
+    step = b['width'] / max(1, harp['cols'])
+    page.mouse.move(b['x'] + step * 0.5, b['y'] + b['height'] * 0.6); page.mouse.down()
+    page.mouse.move(b['x'] + step * 4.5, b['y'] + b['height'] * 0.6, steps=12); time.sleep(0.1)
+    ringing = page.locator('.hp-col.held').count()
+    page.mouse.up(); time.sleep(0.1)
+    notes = take('notes')
+    check('strings: a harp stands its strings upright in the notes of the song, and a drag is a glissando', harp['kind'] == 'harp' and harp['cols'] >= 20 and harp['names'].startswith('CDEFGABC') and page.locator('.hp-col .m-red').count() >= 3 and ' '.join(n for n in notes if n[0] == '+') == '+48 +50 +52 +53 +55' and ringing >= 1 and not harp['wide'], json_s(harp) + ' ' + ' '.join(notes))
+    become({'model': 1, 'double': 0}, 'Steel-String Acoustic')
+    page.screenshot(path=str(SHOTS / 'strings-harp.png'))
     page.locator('.surface-seg button', has_text='Piano').click()
     check('strings: Piano brings the keys back', page.locator('.piano').count() == 1 and page.locator('.fb-board').count() == 0)
     check('strings: no errors on the page', not errs, '; '.join(errs[:3]))
