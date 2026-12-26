@@ -1,6 +1,6 @@
 /**
  * Drums that are not a drum machine: hand percussion, big drums, things found around the house, a game console,
- * digital bells, a mouth and glitches. Each one is a short recipe (what rings, what hisses, how often it is struck)
+ * digital bells, a mouth, glitches, the hits of a film trailer, water, singing metal, a factory, tabla and outer space. Each one is a short recipe (what rings, what hisses, how often it is struck)
  * played by one voice, so a new kit is twelve lines of numbers and no recordings.
  */
 import { DRUM_IDS } from '../../core/drumkit'
@@ -27,6 +27,14 @@ interface Recipe {
   /** held samples and few levels, like an old game: [samples a second, levels] */
   crush?: [rate: number, levels: number]
   drive?: number
+  /** loudness after drive and fold, for drums whose level going in is part of their sound */
+  out?: number
+  /** what rings fades in over this many seconds before it falls: bowed, or played backwards */
+  swell?: number
+  /** loudness shaken this many times a second, this deep (0..1): motors, flutters, wavering bells */
+  wob?: [hz: number, depth: number]
+  /** folded back on itself when it gets loud: a brassy growl that clears as the hit dies away */
+  fold?: number
 }
 
 /** One kit character: twelve recipes in the order of DRUM_IDS. */
@@ -137,7 +145,97 @@ const GLITCH: Family = [
   { g: 1.76, hiss: [[1, 1900, 2, 1.2, 0.002], [2, 6000, 0.7, 0.6, 0.0012]], rep: [14, 0.019, 0.93] },
 ]
 
-const FAMILIES = [HAND, BIG, FOUND, CHIP, FM, MOUTH, GLITCH]
+const FILM: Family = [
+  { g: 1, out: 0.83, hz: 31, bend: [2.6, 0.09], ring: [[1, 1, 0.95], [2.02, 0.35, 0.4], [3.1, 0.2, 0.12]], hiss: [[0, 260, 0.7, 2.2, 0.09], [1, 1900, 0.5, 0.25, 0.02]], drive: 2.2 },
+  { g: 1, out: 0.58, hz: 118, bend: [0.8, 0.03], ring: [[1, 1, 0.16], [1.48, 0.6, 0.12], [2.31, 0.4, 0.07]], hiss: [[1, 1250, 0.4, 1.7, 0.42], [2, 4200, 0.6, 0.6, 0.09]], drive: 2.4 },
+  { g: 1, out: 0.35, hz: 71, ring: [[1, 0.7, 0.3], [2.76, 0.6, 0.35], [4.07, 0.5, 0.3], [6.31, 0.45, 0.22]], hiss: [[1, 2300, 0.5, 1.5, 0.11]], rep: [3, 0.019, 1.15], drive: 1.8 },
+  { g: 1.23, hz: 940, ring: [[1, 1, 0.012], [1.71, 0.7, 0.02], [2.9, 0.4, 0.01]], hiss: [[0, 1400, 0.8, 1.4, 0.2]] },
+  { g: 0.71, hz: 6100, ring: [[1, 0.5, 0.05], [1.19, 0.5, 0.045], [1.43, 0.3, 0.03]], hiss: [[2, 7600, 0.8, 0.5, 0.03]], wob: [38, 0.7] },
+  { g: 0.64, hiss: [[1, 5200, 0.9, 1.4, 0.05, 0.5], [2, 8800, 0.7, 0.5, 0.05, 0.5]] },
+  { g: 1, out: 0.89, hz: 27, bend: [1.2, 0.5], ring: [[1, 1, 0.95], [2, 0.5, 0.75], [3, 0.3, 0.5]], drive: 2.6 },
+  { g: 1, out: 0.91, hz: 55, ring: [[1, 0.9, 0.7], [1.006, 0.9, 0.7], [2, 0.5, 0.5], [3.01, 0.45, 0.4], [4.98, 0.3, 0.3]], swell: 0.05, fold: 2.4 },
+  { g: 1, out: 0.74, hz: 82.4, ring: [[1, 0.9, 0.6], [1.007, 0.9, 0.6], [1.5, 0.6, 0.5], [2.01, 0.5, 0.4], [3.02, 0.4, 0.3]], swell: 0.05, fold: 2.8 },
+  { g: 0.91, hz: 466, ring: [[1, 0.7, 1.1], [1.413, 0.6, 1], [2.09, 0.5, 0.8], [2.97, 0.35, 0.5], [4.4, 0.25, 0.3]], wob: [5.5, 0.35] },
+  { g: 1, out: 0.64, hz: 147, bend: [-0.45, 0.9], ring: [[1, 0.5, 0.5], [1.52, 0.4, 0.5], [2.03, 0.4, 0.4]], swell: 1.1, hiss: [[1, 2600, 0.5, 1, 0.12, 1.2]], drive: 1.5 },
+  { g: 0.88, hiss: [[1, 1700, 1.2, 1.4, 0.04], [2, 6500, 0.7, 0.4, 0.06]], rep: [12, 0.062, 1.06] },
+]
+
+const WATER: Family = [
+  { g: 1.47, hz: 128, bend: [-0.55, 0.05], ring: [[1, 1, 0.09], [2.1, 0.2, 0.03]], hiss: [[0, 480, 0.8, 1.5, 0.03]] },
+  { g: 1.42, hz: 520, bend: [-0.4, 0.03], ring: [[1, 0.4, 0.03]], hiss: [[1, 1500, 0.6, 1.5, 0.06], [2, 4800, 0.7, 0.6, 0.12, 0.01]] },
+  { g: 0.64, hz: 760, bend: [-0.5, 0.03], ring: [[1, 0.9, 0.028]], hiss: [[1, 2600, 1, 0.8, 0.02]], rep: [4, 0.031, 0.8] },
+  { g: 1.19, hz: 1480, bend: [-0.45, 0.018], ring: [[1, 1, 0.022]] },
+  { g: 0.77, hz: 3300, bend: [-0.35, 0.01], ring: [[1, 0.9, 0.009]], hiss: [[2, 6800, 0.8, 0.35, 0.008]] },
+  { g: 0.77, hz: 2700, bend: [-0.3, 0.012], ring: [[1, 0.8, 0.014]], hiss: [[1, 5600, 0.8, 0.5, 0.02]], rep: [13, 0.027, 0.9] },
+  { g: 0.78, hz: 205, bend: [-0.6, 0.09], ring: [[1, 1, 0.16], [1.02, 0.4, 0.14]] },
+  { g: 1.03, hz: 385, bend: [-0.6, 0.065], ring: [[1, 1, 0.12]] },
+  { g: 1.03, hz: 690, bend: [-0.6, 0.045], ring: [[1, 1, 0.09]] },
+  { g: 0.94, hz: 1175, bend: [-0.12, 0.02], ring: [[1, 1, 0.34], [2.71, 0.25, 0.1]], wob: [6.5, 0.6] },
+  { g: 0.87, hz: 300, bend: [-0.5, 0.2], ring: [[1, 0.2, 0.2]], hiss: [[1, 1500, 0.4, 1.4, 0.4, 0.03], [2, 5200, 0.7, 0.7, 0.55, 0.06]] },
+  { g: 0.96, hz: 940, bend: [-0.55, 0.02], ring: [[1, 0.9, 0.019]], rep: [9, 0.043, 0.93] },
+]
+
+const METAL_SONG: Family = [
+  { g: 1.04, hz: 65.4, bend: [0.05, 0.05], ring: [[1, 1, 0.9], [2, 0.45, 0.7], [2.98, 0.2, 0.4]], hiss: [[0, 700, 0.8, 0.6, 0.012]] },
+  { g: 0.74, hz: 392, ring: [[1, 0.8, 0.13], [2.01, 0.5, 0.1], [2.76, 0.5, 0.08], [5.4, 0.3, 0.04]], hiss: [[1, 3000, 0.7, 0.9, 0.018]] },
+  { g: 0.52, hz: 1568, ring: [[1, 0.5, 0.09], [1.5, 0.5, 0.08], [2.76, 0.5, 0.06]], rep: [3, 0.034, 0.85] },
+  { g: 0.84, hz: 1960, ring: [[1, 1, 0.045], [2.76, 0.4, 0.02]] },
+  { g: 0.42, hz: 4186, ring: [[1, 0.8, 0.03], [1.51, 0.5, 0.025], [2.05, 0.3, 0.02]] },
+  { g: 0.36, hz: 3136, ring: [[1, 0.5, 0.65], [1.004, 0.5, 0.65], [1.5, 0.4, 0.5], [2.76, 0.3, 0.3]] },
+  { g: 0.71, hz: 131, ring: [[1, 1, 0.75], [2, 0.5, 0.6], [3, 0.25, 0.4]], hiss: [[0, 1200, 0.8, 0.3, 0.008]] },
+  { g: 0.76, hz: 196, ring: [[1, 1, 0.65], [2, 0.5, 0.5], [3, 0.25, 0.35]], hiss: [[0, 1500, 0.8, 0.3, 0.008]] },
+  { g: 0.76, hz: 294, ring: [[1, 1, 0.55], [2, 0.45, 0.42], [3, 0.2, 0.3]], hiss: [[0, 1900, 0.8, 0.3, 0.008]] },
+  { g: 0.54, hz: 880, ring: [[1, 0.8, 0.85], [1.005, 0.7, 0.85], [2.76, 0.4, 0.45], [5.4, 0.2, 0.2]] },
+  { g: 0.39, hz: 98, ring: [[1, 0.6, 1.15], [1.012, 0.6, 1.15], [2.41, 0.6, 0.95], [3.97, 0.5, 0.75], [5.83, 0.45, 0.55], [8.1, 0.35, 0.4]], swell: 0.07 },
+  { g: 0.76, hz: 2349, ring: [[1, 0.5, 0.11], [1.335, 0.45, 0.1], [2.0, 0.3, 0.07]], rep: [7, 0.071, 0.88] },
+]
+
+const FACTORY: Family = [
+  { g: 1, out: 0.68, hz: 41, bend: [3.4, 0.02], ring: [[1, 1, 0.15], [3.7, 0.5, 0.05], [7.3, 0.3, 0.03]], hiss: [[1, 900, 0.7, 1.3, 0.04]], fold: 2.2, drive: 1.5 },
+  { g: 1, out: 0.74, hz: 153, ring: [[1, 0.6, 0.06], [2.63, 0.6, 0.08], [4.21, 0.4, 0.05]], hiss: [[2, 1500, 0.5, 1.2, 0.13]], wob: [83, 0.9], drive: 2 },
+  { g: 1, out: 0.33, hz: 560, ring: [[1, 0.6, 0.05], [1.37, 0.6, 0.07], [2.24, 0.5, 0.05], [3.71, 0.4, 0.03]], hiss: [[1, 3200, 0.6, 1, 0.025]], rep: [2, 0.055, 1.3], fold: 1.6 },
+  { g: 1.20, hz: 1730, ring: [[1, 0.8, 0.014], [1.62, 0.6, 0.012], [2.7, 0.5, 0.01]], rep: [2, 0.024, 0.7] },
+  { g: 0.96, hiss: [[1, 6300, 1.8, 1.4, 0.011]], rep: [2, 0.016, 0.7], wob: [210, 0.6] },
+  { g: 0.47, hiss: [[2, 3800, 0.6, 1, 0.16, 0.012], [1, 7600, 1.5, 0.7, 0.1, 0.03]] },
+  { g: 1, out: 1.10, hz: 62, ring: [[1, 1, 0.38], [2.004, 0.7, 0.34], [3.01, 0.5, 0.28]], wob: [27, 0.85], fold: 2 },
+  { g: 1, out: 0.78, hz: 104, bend: [0.9, 0.12], ring: [[1, 1, 0.2], [2.01, 0.6, 0.16]], fold: 2.6, wob: [41, 0.5] },
+  { g: 1, out: 0.68, hz: 233, bend: [1.6, 0.11], ring: [[1, 1, 0.16], [1.49, 0.6, 0.12]], fold: 2.2, wob: [55, 0.4] },
+  { g: 1, out: 0.68, hz: 347, ring: [[1, 0.6, 0.45], [1.83, 0.6, 0.5], [2.67, 0.5, 0.36], [4.13, 0.5, 0.26], [6.2, 0.35, 0.16]], hiss: [[2, 3500, 0.6, 0.6, 0.01]], drive: 1.6 },
+  { g: 1, out: 0.53, hz: 88, ring: [[1, 0.3, 0.6], [3.43, 0.5, 0.7], [5.12, 0.5, 0.6], [8.7, 0.5, 0.5], [13.1, 0.4, 0.4]], hiss: [[1, 2700, 0.5, 0.8, 0.3]], wob: [17, 0.55], drive: 1.6 },
+  { g: 1.58, hz: 2900, ring: [[1, 0.4, 0.006]], hiss: [[1, 4400, 1.5, 1.3, 0.007]], rep: [16, 0.0215, 0.97] },
+]
+
+const TABLA: Family = [
+  { g: 1.25, hz: 92, bend: [-0.32, 0.16], ring: [[1, 1, 0.34], [2.01, 0.35, 0.12], [3.02, 0.12, 0.06]], hiss: [[0, 620, 0.7, 0.8, 0.012]] },
+  { g: 0.64, hz: 311, ring: [[1, 0.35, 0.2], [2, 0.9, 0.24], [3, 0.55, 0.15], [4.02, 0.25, 0.08]], hiss: [[1, 3400, 0.8, 1, 0.008]] },
+  { g: 1.24, hz: 420, ring: [[1, 0.5, 0.02], [1.6, 0.4, 0.015]], hiss: [[1, 1800, 0.8, 1.3, 0.019]] },
+  { g: 1.02, hz: 933, ring: [[1, 0.9, 0.03], [1.5, 0.5, 0.02], [2.02, 0.3, 0.012]], hiss: [[1, 4200, 1, 0.5, 0.005]] },
+  { g: 1.43, hz: 2500, ring: [[1, 0.3, 0.006]], hiss: [[1, 3700, 1.1, 1.1, 0.011]] },
+  { g: 0.45, hz: 2790, ring: [[1, 0.5, 0.35], [1.41, 0.45, 0.3], [2.17, 0.35, 0.22]], hiss: [[2, 6000, 0.7, 0.3, 0.01]], rep: [2, 0.05, 0.6] },
+  { g: 0.90, hz: 78, bend: [0.55, 0.13], ring: [[1, 1, 0.42], [2.02, 0.3, 0.16]], hiss: [[0, 800, 0.7, 0.6, 0.012]] },
+  { g: 0.80, hz: 233, ring: [[1, 1, 0.22], [2.01, 0.55, 0.13], [3.03, 0.25, 0.07]], hiss: [[1, 1900, 0.8, 0.5, 0.008]] },
+  { g: 0.78, hz: 311, ring: [[1, 1, 0.19], [2, 0.6, 0.13], [3, 0.3, 0.07]], hiss: [[1, 2600, 0.8, 0.5, 0.007]] },
+  { g: 0.85, hz: 622, bend: [0.02, 0.02], ring: [[1, 0.6, 0.55], [2, 0.6, 0.42], [3, 0.4, 0.26], [4.01, 0.3, 0.18], [5.02, 0.2, 0.1]], wob: [4.8, 0.25] },
+  { g: 1, out: 0.49, hz: 155.6, ring: [[1, 0.5, 0.9], [2, 0.5, 1], [3, 0.5, 0.95], [4, 0.45, 0.85], [5, 0.4, 0.7], [6, 0.35, 0.55]], swell: 0.02, fold: 1.5 },
+  { g: 0.89, hz: 3520, ring: [[1, 0.5, 0.035], [1.27, 0.5, 0.03], [1.64, 0.4, 0.026], [2.11, 0.3, 0.02]], hiss: [[2, 7000, 0.7, 0.35, 0.016]], rep: [5, 0.047, 0.82] },
+]
+
+const SPACE: Family = [
+  { g: 1, out: 0.63, hz: 38, bend: [22, 0.026], ring: [[1, 1, 0.3]], drive: 1.5 },
+  { g: 0.87, hz: 260, bend: [7, 0.03], ring: [[1, 0.9, 0.09]], fm: [0.51, 5, 0.12], hiss: [[2, 5200, 0.7, 0.5, 0.05]] },
+  { g: 0.60, hz: 620, bend: [3, 0.02], ring: [[1, 0.9, 0.035]], fm: [2.41, 6, 0.04], rep: [5, 0.029, 0.85] },
+  { g: 1.37, hz: 2100, bend: [2.4, 0.007], ring: [[1, 1, 0.016]] },
+  { g: 0.70, hz: 7400, bend: [0.7, 0.01], ring: [[1, 0.9, 0.012]], fm: [0.37, 3, 0.02] },
+  { g: 0.57, hz: 5100, ring: [[1, 0.8, 0.16], [1.31, 0.5, 0.12]], fm: [0.13, 9, 0.3], wob: [24, 0.8] },
+  { g: 0.48, hz: 70, bend: [5, 0.17], ring: [[1, 1, 0.34], [1.01, 0.6, 0.3]], fm: [0.5, 1.6, 0.3] },
+  { g: 0.62, hz: 140, bend: [5, 0.13], ring: [[1, 1, 0.27], [1.01, 0.6, 0.24]], fm: [0.5, 1.6, 0.25] },
+  { g: 0.75, hz: 280, bend: [-0.75, 0.16], ring: [[1, 1, 0.26], [1.01, 0.6, 0.24]], fm: [0.5, 1.6, 0.25] },
+  { g: 0.96, hz: 990, ring: [[1, 0.8, 0.6], [1.498, 0.6, 0.55], [2.002, 0.4, 0.4]], fm: [0.0061, 3.2, 1.6], wob: [9, 0.7] },
+  { g: 0.46, hz: 190, bend: [9, 0.6], ring: [[1, 0.7, 0.75], [1.007, 0.7, 0.75]], fm: [0.067, 6, 1.5], wob: [13, 0.5] },
+  { g: 1.00, hz: 3000, bend: [-0.6, 0.02], ring: [[1, 0.8, 0.02]], fm: [1.7, 4, 0.05], rep: [11, 0.0375, 0.9] },
+]
+
+const FAMILIES = [HAND, BIG, FOUND, CHIP, FM, MOUTH, GLITCH, FILM, WATER, METAL_SONG, FACTORY, TABLA, SPACE]
 
 /** A drum's last hit renders here, 128 samples at most (one voice at a time). */
 export const HIT = new Float64Array(128)
@@ -160,8 +258,8 @@ export class Hit {
   /** per hiss: level, fall, level at the strike, fade-in reached, fade-in step */
   private hiss = new Float64Array(HISSES * 5)
   private f = [new SVF(), new SVF()]
-  /** 0 bend, 1 its fall, 2 fm phase, 3 fm step, 4 fm depth, 5 its fall, 6 held sample, 7 hold phase, 8 hold step, 9 strike level, 10 choke, 11 its fall */
-  private st = new Float64Array(12)
+  /** 0 bend, 1 its fall, 2 fm phase, 3 fm step, 4 fm depth, 5 its fall, 6 held sample, 7 hold phase, 8 hold step, 9 strike level, 10 choke, 11 its fall, 12 fade-in reached, 13 its step, 14 shake phase */
+  private st = new Float64Array(15)
   private rings = 0
   private hisses = 0
   private left = 0
@@ -218,6 +316,9 @@ export class Hit {
     st[9] = 1
     st[10] = 1
     st[11] = 1
+    st[12] = r.swell ? 0 : 1
+    st[13] = r.swell ? 1 / (r.swell * sr) : 0
+    st[14] = 0
     this.left = r.rep ? r.rep[0] - 1 : 0
     this.gap = r.rep ? Math.max(1, Math.round(r.rep[1] * sr)) : 0
     this.wait = this.gap
@@ -275,11 +376,27 @@ export class Hit {
       st[6] = held
       st[7] = ph
     }
+    if (r.fold) {
+      const k = r.fold
+      for (let i = 0; i < n; i++) HIT[i] = Math.sin(HIT[i] * k)
+    }
+    if (r.wob) {
+      const step = r.wob[0] / this.sr
+      const d = r.wob[1] * 0.5
+      let ph = st[14]
+      for (let i = 0; i < n; i++) {
+        HIT[i] *= 1 - d + d * Math.cos(TAU * ph)
+        ph += step
+        if (ph >= 1) ph -= 1
+      }
+      st[14] = ph
+    }
     const drive = r.drive ?? 0
+    const out = r.out ?? 1
     let ch = st[10]
     const cd = st[11]
     for (let i = 0; i < n; i++) {
-      HIT[i] = (drive ? soft(HIT[i] * drive) : HIT[i]) * ch
+      HIT[i] = (drive ? soft(HIT[i] * drive) : HIT[i]) * out * ch
       ch *= cd
     }
     st[10] = ch
@@ -296,7 +413,8 @@ export class Hit {
       const square = !!this.r!.square
       const bDec = st[1], mStep = st[3], mDec = st[5]
       const bend0 = st[0], mPh0 = st[2], depth0 = st[4]
-      let bend = bend0, mPh = mPh0, depth = depth0
+      const up0 = st[12], rise = st[13]
+      let bend = bend0, mPh = mPh0, depth = depth0, up = up0
       for (let k = 0; k < this.rings; k++) {
         const o = k * 5
         let ph = this.ring[o], amp = this.ring[o + 2]
@@ -305,6 +423,7 @@ export class Hit {
         bend = bend0
         mPh = mPh0
         depth = depth0
+        up = up0
         for (let i = from; i < to; i++) {
           ph += step * (1 + bend)
           ph -= Math.floor(ph)
@@ -317,8 +436,11 @@ export class Hit {
             if (mPh >= 1) mPh -= Math.floor(mPh)
             depth *= mDec
           } else x = Math.sin(TAU * ph)
-          HIT[i] += x * amp
-          amp *= d
+          HIT[i] += x * amp * up
+          if (up < 1) {
+            up += rise
+            if (up > 1) up = 1
+          } else amp *= d
         }
         this.ring[o] = ph
         this.ring[o + 2] = amp
@@ -326,6 +448,7 @@ export class Hit {
       st[0] = bend
       st[2] = mPh
       st[4] = depth
+      st[12] = up
     }
     for (let k = 0; k < this.hisses; k++) {
       let s = SEED[0]

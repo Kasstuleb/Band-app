@@ -303,10 +303,50 @@ export function SoundPanel({ track }: { track: Track }) {
         </div>
         <div className="sound-scroll">
           {def.id === 'sampler' ? <SamplerEditor track={track} plugin={plugin} /> : null}
+          {def.id === 'drums' ? <DrumEffects track={track} /> : null}
           <ParamGrid trackId={track.id} plugin={plugin} def={def} color={track.color} />
         </div>
       </div>
     </div>
+  )
+}
+
+const chainPrint = (fx: PluginState[]) => fx.map((f) => `${f.type}:${f.preset}`).join('|')
+const DRUM_CHAINS = CHAIN_PRESETS.filter((c) => c.name.startsWith('Drums:')).map((c) => ({ name: c.name, desc: c.desc, print: chainPrint(c.build()) }))
+
+/** One tap puts a whole chain of effects on the drums, and plays them through it. */
+function DrumEffects({ track }: { track: Track }) {
+  const now = chainPrint(track.fx)
+  const own = track.fx.length > 0 && !DRUM_CHAINS.some((c) => c.print === now)
+  const choose = async (name: string | null) => {
+    if (own && !(await askConfirm('Replace the effects you have on this track?'))) return
+    if (name) setTrackChain(track.id, name)
+    else
+      store.update((p) => {
+        const t = p.tracks.find((x) => x.id === track.id)
+        if (t) t.fx = []
+      })
+    playExample(track.id, 'drums')
+  }
+  return (
+    <fieldset className="param-group drum-fx">
+      <legend>Effects for these drums</legend>
+      <div className="drum-fx-row" role="radiogroup" aria-label="Effects for these drums">
+        <button type="button" role="radio" aria-checked={!track.fx.length} className={`chip ${track.fx.length ? '' : 'on'}`} onClick={() => void choose(null)}>
+          None
+        </button>
+        {DRUM_CHAINS.map((c) => (
+          <button type="button" key={c.name} role="radio" aria-checked={c.print === now} title={c.desc} className={`chip ${c.print === now ? 'on' : ''}`} onClick={() => void choose(c.name)}>
+            {c.name.slice(7, 8).toUpperCase() + c.name.slice(8)}
+          </button>
+        ))}
+        {own ? (
+          <button type="button" className="chip on" title="Open the Effects tab" onClick={() => ui.set({ panel: 'fx' })}>
+            Your own
+          </button>
+        ) : null}
+      </div>
+    </fieldset>
   )
 }
 
@@ -768,6 +808,7 @@ function ChainFiles({ chains }: { chains: LibItem[] }) {
 
 /** Groups for the effect picker: what the effect is for, in the words a player would use. */
 const PICK_GROUPS: { name: string; hint: string; cats: string[] }[] = [
+  { name: 'Made for drums', hint: 'Rolls and fills by themselves, a room that slams shut, and drums that ring in key.', cats: ['Drums'] },
   { name: 'Amps and distortion', hint: 'The sound of a guitar or bass amp, and everything that makes it dirtier.', cats: ['Drive'] },
   { name: 'Pitch and filter', hint: 'Octaves, wah and sweeps.', cats: ['Pitch', 'Filter'] },
   { name: 'Movement', hint: 'Chorus, phaser, tremolo: effects that make the sound move.', cats: ['Modulation'] },

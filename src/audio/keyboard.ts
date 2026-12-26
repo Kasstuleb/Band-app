@@ -31,6 +31,8 @@ export interface Shortcuts {
   onSave: (() => boolean) | null
   /** arrow keys: steps to the right and up; `big` when Shift is held */
   onNudge: ((dx: number, dy: number, big: boolean) => boolean) | null
+  /** Alt with the up and down arrows: bring the selected notes or region up or down, by an octave when `big` */
+  onTranspose: ((dy: number, big: boolean) => boolean) | null
   /** cut at the playhead; `all` for every track */
   onSplit: ((all: boolean) => boolean) | null
   /** drop what is before ('start') or after ('end') the playhead in the selected region */
@@ -44,7 +46,7 @@ export interface Shortcuts {
   /** zoom the timeline in (1) or out (-1) */
   onZoom: ((dir: -1 | 1) => boolean) | null
 }
-export const shortcuts: Shortcuts = { onDelete: null, onDuplicate: null, onCopy: null, onCut: null, onPaste: null, onSelectAll: null, onSave: null, onNudge: null, onSplit: null, onTrim: null, onRipple: null, onTool: null, onStep: null, onZoom: null }
+export const shortcuts: Shortcuts = { onDelete: null, onDuplicate: null, onCopy: null, onCut: null, onPaste: null, onSelectAll: null, onSave: null, onNudge: null, onTranspose: null, onSplit: null, onTrim: null, onRipple: null, onTool: null, onStep: null, onZoom: null }
 
 function typing(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null
@@ -83,7 +85,10 @@ export function initKeyboard() {
       }
       return
     }
-    if (e.altKey) return
+    if (e.altKey) {
+      if ((k === 'ArrowUp' || k === 'ArrowDown') && !ui.state.dialog && shortcuts.onTranspose?.(k === 'ArrowUp' ? 1 : -1, e.shiftKey)) e.preventDefault()
+      return
+    }
     if (k === ' ') {
       e.preventDefault()
       host.toggle()

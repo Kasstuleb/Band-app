@@ -3,6 +3,7 @@ import { clipFades, clipGain, gainText } from '../core/fades'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { host, PEAK_BUCKET } from '../audio/host'
 import { compatible, findClip, setClipBeats, timelineBeats } from '../core/ops'
+import { movable } from '../core/transpose'
 import { barBeats, beatsToSec, clipBeats, clipTempo, gainToFader, secToBeats, snapTo } from '../core/time'
 import type { AudioClip, Clip, Track } from '../core/types'
 import { getPlugin } from '../engine/registry'
@@ -240,7 +241,7 @@ function ArrToolbar() {
   const clip = useProject((p) => findClip(p, selClip)?.clip ?? null)
   const track = useProject((p) => p.tracks.find((t) => t.id === selTrack))
   return (
-    <div className="toolbar">
+    <div className="toolbar arr-tools">
       <button type="button" className="btn small" disabled={!track || track.kind !== 'inst'} onClick={() => track && addRegion(track.id)} title="Add an empty region at the playhead">
         + Region
       </button>
@@ -286,6 +287,11 @@ function ArrToolbar() {
           <button type="button" className="btn small" title="This region's own volume, its fade in and fade out, and crossfades" onClick={() => ui.set({ dialog: 'fades' })}>
             Fades
           </button>
+          {track && movable(track) ? (
+            <button type="button" className="btn small" title="Bring this region, its track or the whole song up or down: by a half step, a note of the key or an octave" onClick={() => ui.set({ dialog: 'move', moveScope: 'region' })}>
+              Up / down
+            </button>
+          ) : null}
           <span className="wide-only">
             <IconBtn icon="grid" label="Copy to a clip slot, to play it live in Clips" onClick={sendSelectedToLauncher} />
           </span>
@@ -313,7 +319,7 @@ function ArrToolbar() {
       <span className="toolbar-sep" />
       <label className="field">
         <span>Snap</span>
-        <select value={snap} onChange={(e) => ui.set({ snap: Number(e.target.value) })}>
+        <select aria-label="Snap" title="Snap to" value={snap} onChange={(e) => ui.set({ snap: Number(e.target.value) })}>
           {SNAPS.map(([l, v]) => (
             <option key={l} value={v}>
               {l}

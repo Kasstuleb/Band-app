@@ -109,3 +109,51 @@ export function stretch(ch: Float32Array[], speed: number, sr: number): Float32A
   }
   return out.map((c) => c.subarray(0, outLen))
 }
+
+/** Read a sound `k` times as fast, which makes it that much higher and shorter. */
+export function resample(x: Float32Array, k: number): Float32Array {
+  const n = Math.max(1, Math.round(x.length / k))
+  const out = new Float32Array(n)
+  // a windowed sinc; going up, it also takes off what would no longer fit under the top of the range
+  const cut = Math.min(1, 1 / k) * 0.95
+  const half = Math.ceil(12 / cut)
+  const FINE = 256
+  const tab = new Float32Array(half * FINE + 2)
+  for (let i = 0; i < tab.length; i++) {
+    const t = i / FINE
+    const s = t === 0 ? cut : Math.sin(Math.PI * cut * t) / (Math.PI * t)
+    tab[i] = t >= half ? 0 : s * (0.42 + 0.5 * Math.cos((Math.PI * t) / half) + 0.08 * Math.cos((2 * Math.PI * t) / half))
+  }
+  for (let i = 0; i < n; i++) {
+    const at = i * k
+    const from = Math.max(0, Math.ceil(at - half))
+    const to = Math.min(x.length - 1, Math.floor(at + half))
+    let y = 0
+    for (let j = from; j <= to; j++) {
+      const d = (j < at ? at - j : j - at) * FINE
+      const q = d | 0
+      y += x[j] * (tab[q] + (tab[q + 1] - tab[q]) * (d - q))
+    }
+    out[i] = y
+  }
+  return out
+}
+
+/** Play audio at another speed, another pitch, or both. The result is ceil(length / speed) long whatever the pitch. */
+export function stretchAndShift(ch: Float32Array[], speed: number, semis: number, sr: number): Float32Array[] {
+  if (!semis || !ch[0]?.length) return stretch(ch, speed, sr)
+  const n = Math.ceil(ch[0].length / Math.min(4, Math.max(0.25, speed)))
+  const k = Math.pow(2, semis / 12)
+  // first longer or shorter, then read faster or slower, which puts the length right and moves the pitch
+  let s = speed / k
+  let x = ch
+  if (s < 0.25 || s > 4) {
+    s = Math.sqrt(s)
+    x = stretch(x, s, sr)
+  }
+  return stretch(x, s, sr).map((c) => {
+    const out = new Float32Array(n)
+    out.set(resample(c, k).subarray(0, n))
+    return out
+  })
+}

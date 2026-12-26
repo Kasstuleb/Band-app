@@ -9,7 +9,8 @@ import { store, useProject } from '../state/store'
 import { ui } from '../state/ui'
 import { clipboard, deleteSelectedClip } from './actions'
 import { key, openMenu, type CtxItem } from './ContextMenu'
-import { IconBtn, Seg, useFrame } from './controls'
+import { Icon, IconBtn, Seg, useFrame } from './controls'
+import { moveMusic } from './Move'
 
 const KEY_W = 58
 const RULER_H = 22
@@ -167,6 +168,8 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
   const nudge = (beats: number, semis: number) => {
     const s = selRef.current
     if (!s.size) return false
+    // a chord keeps its shape: when one of the notes cannot go that far, none of them do
+    if (semis && chosen().some((n) => n.pitch + semis < 0 || n.pitch + semis > 127)) return true
     edit((c) => {
       for (const n of c.notes) {
         if (!s.has(n.id)) continue
@@ -175,6 +178,15 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
       }
       c.notes.sort((a, b) => a.start - b.start)
     }, 'pr-nudge')
+    return true
+  }
+
+  /** Bring the selected notes up or down, or every note in the region when none are selected. The view goes along. */
+  const shift = (semis: number) => {
+    if (selRef.current.size) return nudge(0, semis)
+    if (!moveMusic('region', { semis }, clipKey, true)) return true
+    view.current.sy -= semis
+    clampView()
     return true
   }
 
@@ -196,6 +208,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
       return true
     }
     shortcuts.onNudge = (dx, dy, big) => nudge(dx * gridRef.current, dy * (big ? 12 : 1)) || (prev.onNudge?.(dx, dy, big) ?? false)
+    shortcuts.onTranspose = (dy, big) => shift(dy * (big ? 12 : 1))
     return () => {
       Object.assign(shortcuts, prev)
     }
@@ -243,7 +256,8 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     openMenu(e, [
       { label: 'Paste', hint: key('V'), disabled: !copiedNotes.length, onClick: () => pasteNotes(at) },
       { label: 'Select all', hint: key('A'), disabled: !cl.notes.length, onClick: () => setSel(new Set(cl.notes.map((n) => n.id))) },
-      { label: 'Move every note onto the grid', sep: true, disabled: !cl.notes.length, onClick: () => edit((c) => quantizeNotes(c.notes, g, null)) },
+      { label: 'Move up or down…', icon: 'updown', sep: true, disabled: isDrum || !cl.notes.length, onClick: () => ui.set({ dialog: 'move', moveScope: 'region' }) },
+      { label: 'Move every note onto the grid', disabled: !cl.notes.length, onClick: () => edit((c) => quantizeNotes(c.notes, g, null)) },
     ])
   }
 
@@ -647,6 +661,23 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
         <button type="button" className="btn small" onClick={() => setSel(new Set(clip.notes.map((n) => n.id)))}>
           Select all
         </button>
+        {isDrum ? null : (
+          <span className="shift" role="group" aria-label={sel.size ? 'Move the selected notes up or down' : 'Move every note up or down'}>
+            <span className="shift-name">{sel.size ? 'Selected' : 'All notes'}</span>
+            <button type="button" className="btn small" title="Down an octave (Alt + Shift + down)" aria-label="Down an octave" disabled={!clip.notes.length} onClick={() => shift(-12)}>
+              −8ve
+            </button>
+            <button type="button" className="btn small" title="Down a half step (Alt + down)" aria-label="Down a half step" disabled={!clip.notes.length} onClick={() => shift(-1)}>
+              <Icon n="down" size={16} />
+            </button>
+            <button type="button" className="btn small" title="Up a half step (Alt + up)" aria-label="Up a half step" disabled={!clip.notes.length} onClick={() => shift(1)}>
+              <Icon n="up" size={16} />
+            </button>
+            <button type="button" className="btn small" title="Up an octave (Alt + Shift + up)" aria-label="Up an octave" disabled={!clip.notes.length} onClick={() => shift(12)}>
+              +8ve
+            </button>
+          </span>
+        )}
         <IconBtn
           icon="trash"
           label="Delete selected notes"
