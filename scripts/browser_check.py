@@ -9,7 +9,7 @@ import json, os, subprocess, sys, time, pathlib
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PORT = 4391
+PORT = int(os.environ.get('PORT', '4391'))
 BASE = f'http://localhost:{PORT}/some/sub/path/'
 SHOTS = pathlib.Path(os.environ.get('SHOTS', '/tmp/shots'))
 SHOTS.mkdir(parents=True, exist_ok=True)
@@ -62,6 +62,8 @@ def main():
                 checks.strings(browser, BASE, SHOTS, check, band)
             elif only == 'editing':
                 checks.editing(browser, BASE, SHOTS, check, band)
+            elif only == 'letgo':
+                checks.letgo(browser, BASE, SHOTS, check, band)
             elif only == 'guitar':
                 checks.guitar(browser, BASE, SHOTS, check, band)
             elif only == '16':

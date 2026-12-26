@@ -189,9 +189,9 @@ export function TopBar() {
       <Tempo />
       <Signature />
       {autoWrite ? (
-        <button type="button" className="btn small write on" title="Knob and fader moves are being written into automation while the song plays. Tap to stop." onClick={() => toggleAutoWrite(false)}>
+        <button type="button" className="btn small write on" aria-label="Recording moves: tap to stop" title="Knob and fader moves are being written into automation while the song plays. Tap to stop." onClick={() => toggleAutoWrite(false)}>
           <span className="write-dot" />
-          Moves
+          <span>Moves</span>
         </button>
       ) : null}
 

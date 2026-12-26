@@ -210,9 +210,11 @@
   color: var(--g-ink);
   text-align: left;
 }
-.start.gt .tile:hover strong,
-.start.gt .tile-main:hover strong {
-  color: var(--g-paper);
+@media (hover: hover) {
+  .start.gt .tile:hover strong,
+  .start.gt .tile-main:hover strong {
+    color: var(--g-paper);
+  }
 }
 .start.gt .tile strong {
   display: block;
@@ -297,8 +299,10 @@
   font-size: 13px;
   color: var(--g-mute);
 }
-.start.gt .project-open:hover strong {
-  color: #ff5a73;
+@media (hover: hover) {
+  .start.gt .project-open:hover strong {
+    color: #ff5a73;
+  }
 }
 .start.gt .gt-carry .icon-btn {
   color: var(--g-mute);

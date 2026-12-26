@@ -293,6 +293,7 @@ export class Engine {
         tr.patterns = m.patterns
         tr.swing = m.swing
         tr.slots = m.slots
+        if (this.playing && tr.offs.length) this.refitOffs(tr)
         break
       }
       case 'rmTrack':
@@ -301,6 +302,7 @@ export class Engine {
         break
       case 'play': {
         const ci = m.countIn ?? 0
+        if (this.playing) for (const tr of this.order) this.flushOffs(tr)
         this.anchorBeat = m.beat - ci
         this.since = 0
         this.playing = true
@@ -835,6 +837,42 @@ export class Engine {
         offs.length -= 2
       }
     }
+  }
+
+  /**
+   * The notes of a track were edited while some of them sound: each gets the end it has now, and one that is no
+   * longer under the playhead (deleted, moved, its region cut) ends at once instead of ringing on to its old end.
+   */
+  private refitOffs(tr: RTrack) {
+    const now = this.beat()
+    const offs = tr.offs
+    for (let i = 0; i < offs.length; i += 2) {
+      const end = this.endOf(tr, offs[i], now)
+      if (end > now) offs[i + 1] = end
+      // a drum hit is over within a step, whatever is done to its pattern
+      else if (offs[i + 1] - now > STEP) offs[i + 1] = now
+    }
+  }
+
+  /** The beat at which the note of this pitch that is under the playhead ends, or -1 when there is none. */
+  private endOf(tr: RTrack, pitch: number, now: number): number {
+    const la = tr.launch
+    let last = -1
+    for (const c of la ? [tr.slots[la.slot]] : tr.clips) {
+      if (!c || c.kind !== 'midi') continue
+      const origin = la ? la.start : c.start
+      const hardEnd = la ? Infinity : origin + c.len
+      const at = now - origin + this.pad
+      if (at < 0 || now >= hardEnd) continue
+      const loop = la ? c.len : c.loop
+      const base = loop > 0 ? origin + Math.floor(at / loop) * loop : origin
+      const stop = loop > 0 ? Math.min(base + loop, hardEnd) : hardEnd
+      for (const n of c.notes) {
+        if (n.pitch !== pitch || base + n.start > now + this.pad) continue
+        last = Math.max(last, Math.min(base + n.start + n.len, stop))
+      }
+    }
+    return last
   }
 
   private flushOffs(tr: RTrack) {
