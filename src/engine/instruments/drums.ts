@@ -1,10 +1,12 @@
-import { DRUM_IDS, kitOf } from '../../core/drumkit'
+import { DRUM_CHARS, DRUM_IDS, kitOf } from '../../core/drumkit'
 import { DRUM_NOTES, DRUM_VOICES } from '../../core/time'
 import { SVF, TAU } from '../dsp/dsp'
 import { Base, E, P, type AudioPool, type ParamDef, type PluginDef, type PluginDSP, type Preset } from '../plugin'
+import { HIT, makeHits, type Hit } from './drumhits'
 
 export { DRUM_IDS }
-const CHARS = ['Deep analog', 'Punchy', 'Vintage box']
+/** the first three characters are drum-machine circuits (the classes below); the rest are in drumhits.ts */
+const CIRCUITS = 3
 
 const MACROS: Record<string, string> = {
   kick_tune: 'Kick tune',
@@ -16,7 +18,7 @@ const MACROS: Record<string, string> = {
 }
 
 const params: ParamDef[] = [
-  E('char', 'Character', CHARS, 0, { group: 'Kit', macro: 'Character' }),
+  E('char', 'Character', DRUM_CHARS, 0, { group: 'Kit', macro: 'Character' }),
   P('drive', 'Drive', 0, 1, 0, { unit: '%', group: 'Kit', macro: 'Drive' }),
   P('vol', 'Volume', 0, 1, 0.8, { unit: '%', group: 'Kit', macro: 'Volume' }),
 ]
@@ -24,6 +26,7 @@ DRUM_IDS.forEach((id, i) => {
   const group = DRUM_VOICES[i]
   const m = (k: string) => (MACROS[`${id}_${k}`] ? { macro: MACROS[`${id}_${k}`] } : {})
   params.push(
+    E(`${id}_src`, 'Sound', ['As the kit', ...DRUM_CHARS], 0, { group }),
     P(`${id}_lvl`, 'Level', 0, 1, 0.8, { unit: '%', group }),
     P(`${id}_tune`, 'Tune', -12, 12, 0, { unit: 'st', group, ...m('tune') }),
     P(`${id}_decay`, 'Decay', 0, 1, 0.5, { unit: '%', group, ...m('decay') }),
@@ -527,9 +530,12 @@ class Drums extends Base implements PluginDSP {
   private gr = new Float64Array(12)
   /** the recorded version of each drum; one with no recording (ch null) is synthesized */
   private rec: SampleV[] = []
+  /** the version of each drum that is not a drum-machine circuit */
+  private hits: Hit[]
   constructor(sr: number) {
     super(params)
     this.sr = sr
+    this.hits = makeHits(sr)
     for (let i = 0; i < 12; i++) this.rec.push(new SampleV(sr))
     this.voices = [
       new Kick(sr), new Snare(sr), new Clap(sr), new Rim(sr),
@@ -551,17 +557,28 @@ class Drums extends Base implements PluginDSP {
     if (i === 4) {
       this.voices[5].choke()
       this.rec[5].choke()
+      this.hits[5].choke()
     }
     const r = this.rec[i]
-    if (r.ch) {
-      this.voices[i].active = false
-      r.trig(v * v * 0.7 + v * 0.3, Math.pow(2, p[id + '_tune'] / 12), p[id + '_decay'], p[id + '_tone'])
-    } else this.voices[i].trig(v * v * 0.6 + v * 0.4, Math.pow(2, p[id + '_tune'] / 12), p[id + '_decay'], p[id + '_tone'], Math.round(p.char))
+    const tr = Math.pow(2, p[id + '_tune'] / 12)
+    const decay = p[id + '_decay']
+    const tone = p[id + '_tone']
+    // one drum, one sound at a time: whatever it last played as gives way
+    this.voices[i].active = false
+    this.hits[i].active = false
+    if (r.ch) return r.trig(v * v * 0.7 + v * 0.3, tr, decay, tone)
+    r.active = false
+    const own = Math.round(p[id + '_src'])
+    const c = own > 0 ? own - 1 : Math.round(p.char)
+    const amp = v * v * 0.6 + v * 0.4
+    if (c >= CIRCUITS) this.hits[i].trig(amp, tr, decay, tone, c - CIRCUITS)
+    else this.voices[i].trig(amp, tr, decay, tone, c)
   }
   noteOff() {}
   allOff() {
     for (const v of this.voices) v.active = false
     for (const v of this.rec) v.active = false
+    for (const v of this.hits) v.active = false
   }
   data(d: unknown, pool: AudioPool) {
     const samples = kitOf(d).samples ?? {}
@@ -591,16 +608,17 @@ class Drums extends Base implements PluginDSP {
   process(L: Float32Array, R: Float32Array, from: number, to: number) {
     const n = to - from
     let any = false
-    for (let j = 0; j < 24; j++) {
+    for (let j = 0; j < 36; j++) {
       const k = j % 12
-      const v = j < 12 ? this.voices[k] : this.rec[k]
+      const v = j < 12 ? this.voices[k] : j < 24 ? this.rec[k] : this.hits[k]
+      const out = j < 24 ? D : HIT
       if (!v.active) continue
       any = true
       v.run(n)
       const gl = this.gl[k]
       const gr = this.gr[k]
       for (let i = 0; i < n; i++) {
-        const x = D[i]
+        const x = out[i]
         L[from + i] += x * gl
         R[from + i] += x * gr
       }
@@ -629,6 +647,9 @@ class Drums extends Base implements PluginDSP {
 }
 
 const kit = (name: string, o: Record<string, number>): Preset => ({ name, cat: 'Kit', params: o, data: {} })
+
+/** A kit in one of the characters of drumhits.ts: each drum as designed unless the kit says otherwise. `char` counts from 0. */
+const family = (name: string, cat: string, char: number, o: Record<string, number>): Preset => ({ name, cat, params: { char, ...o }, data: {} })
 
 /** A kit of recordings: every drum plays as recorded (decay and tone in the middle) unless the kit says otherwise. */
 const recorded = (name: string, files: Record<string, string>, o: Record<string, number>, names?: Record<string, string>): Preset => {
@@ -669,6 +690,21 @@ const presets: Preset[] = [
     { kick_lvl: 1, kick_tune: -1, snare_lvl: 0.95, snare_tune: -1, chat_lvl: 0.68, ohat_lvl: 0.7, bell_lvl: 0.95, cym_lvl: 0.72, shk_lvl: 0.55, clap_lvl: 0.7, rim_lvl: 0.6, ltom_lvl: 0.85, mtom_lvl: 0.82, htom_lvl: 0.82, ltom_tune: -1, drive: 0.3, vol: 0.76 },
     { bell: 'Ride', cym: 'Crash', shk: 'Tambourine', ltom: 'Floor Tom' },
   ),
+  // --- kits that are not a drum machine (drumhits.ts)
+  family('Street Percussion Kit', 'Percussion', 3, { ltom_pan: -0.35, htom_pan: 0.35, bell_pan: 0.4, shk_pan: -0.3, chat_pan: 0.2 }),
+  family('Rumba Night Kit', 'Percussion', 3, { kick_tune: -4, kick_decay: 0.7, snare_src: 5, snare_tune: 4, snare_lvl: 0.6, clap_tune: 3, ltom_tune: -3, mtom_tune: -2, htom_tune: 3, ltom_decay: 0.65, mtom_decay: 0.65, bell_tune: 5, chat_tune: 3, ohat_decay: 0.6, ltom_pan: -0.45, htom_pan: 0.45 }),
+  family('Taiko Temple Kit', 'Percussion', 4, { ltom_pan: -0.3, htom_pan: 0.35, chat_pan: 0.25, shk_pan: -0.35, cym_lvl: 0.75 }),
+  family('War March Kit', 'Percussion', 4, { kick_tune: -4, kick_decay: 0.7, snare_tune: 2, snare_tone: 0.7, clap_tune: -4, bell_tune: -7, bell_decay: 0.65, cym_tune: -5, cym_decay: 0.6, drive: 0.35, vol: 0.96 }),
+  family('Kitchen Table Kit', 'Found', 5, { bell_pan: 0.35, shk_pan: -0.35, chat_pan: 0.2, htom_pan: 0.3 }),
+  family('Junkyard Kit', 'Found', 5, { kick_src: 5, kick_tune: 3, kick_decay: 0.3, snare_src: 5, snare_tone: 0.9, snare_tune: 5, rim_src: 5, ltom_tune: -3, ltom_decay: 0.7, mtom_src: 5, mtom_tune: 5, htom_tune: -5, bell_src: 5, bell_tune: -5, cym_tune: -4, cym_decay: 0.7, drive: 0.4, vol: 0.96 }),
+  family('Beatbox Kit', 'Found', 8, { chat_pan: 0.12, ohat_pan: 0.12, ltom_pan: -0.25, htom_pan: 0.25 }),
+  family('Handheld Game Kit', 'Digital', 6, { bell_pan: 0.25, rim_pan: -0.25, cym_lvl: 0.65 }),
+  family('Boss Fight Kit', 'Digital', 6, { kick_tune: -5, kick_decay: 0.75, snare_tune: -4, snare_decay: 0.7, ltom_tune: -7, mtom_tune: -7, htom_tune: -7, ltom_decay: 0.75, mtom_decay: 0.75, bell_tune: -12, chat_tone: 0.3, ohat_tone: 0.3, drive: 0.45, vol: 0.96 }),
+  family('Digital Glass Kit', 'Digital', 7, { bell_pan: 0.3, clap_pan: -0.2, chat_pan: 0.15, ohat_pan: 0.15, ltom_pan: -0.35, htom_pan: 0.35 }),
+  family('Static and Pings Kit', 'Digital', 9, { chat_pan: 0.4, rim_pan: -0.45, bell_pan: 0.5, shk_pan: -0.4, htom_pan: 0.35, mtom_pan: -0.35 }),
+  // one drum from here, one from there
+  family('World Traveller Kit', 'Mixed', 3, { kick_src: 1, kick_tune: -2, kick_decay: 0.6, clap_src: 9, rim_src: 6, ohat_src: 5, ohat_lvl: 0.6, bell_src: 6, cym_src: 5, shk_src: 5 }),
+  family('Broken Radio Kit', 'Mixed', 9, { kick_src: 3, kick_tune: -3, kick_decay: 0.5, snare_src: 7, snare_tune: -3, clap_src: 6, ohat_src: 9, ltom_src: 6, mtom_src: 8, bell_src: 7, drive: 0.3, vol: 0.96 }),
   // --- more from the drum machine itself
   kit('Sub Trap Kit', { char: 0, kick_tune: -5, kick_decay: 1, kick_tone: 0.55, snare_tune: 3, snare_decay: 0.28, snare_tone: 0.8, clap_decay: 0.3, clap_tone: 0.7, chat_tune: 3, chat_decay: 0.08, chat_tone: 0.8, ohat_tune: 3, ohat_decay: 0.35, rim_tune: 4, bell_lvl: 0.5, cym_lvl: 0.45, shk_lvl: 0.5, drive: 0.15 }),
   kit('Boom Bap Kit', { char: 2, kick_tune: -1, kick_decay: 0.5, kick_tone: 0.6, snare_tune: -1, snare_decay: 0.42, snare_tone: 0.6, chat_decay: 0.22, chat_tone: 0.3, ohat_decay: 0.4, ohat_tone: 0.3, clap_decay: 0.4, drive: 0.3, vol: 0.75, chat_pan: 0.1, ohat_pan: 0.1 }),
@@ -687,7 +723,7 @@ export const drums: PluginDef = {
   name: 'Drum Machine',
   kind: 'inst',
   cat: 'Drums',
-  desc: 'Twelve drums. Synthesized kits in three characters (deep analog, punchy, vintage rhythm box), kits of recorded real drums, and kits made of your own sound files.',
+  desc: 'Twelve drums. Drum machines, hand percussion, big drums, found sounds, 8-bit, digital, beatbox and glitch, kits of recorded real drums, and kits made of your own sound files. Any drum can take its sound from another kit.',
   params,
   presets,
   create: (sr) => new Drums(sr),

@@ -14,7 +14,7 @@ import { pickFile } from '../state/files'
 import { deleteItem, exportItem, importItems, saveItem, useLibrary, type LibItem } from '../state/library'
 import { store, useProject } from '../state/store'
 import { askConfirm, askText, ui, useUI } from '../state/ui'
-import { applyPreset, AUDIO_TYPES, auditionKind, importAudioFile, importDrumKit, playExample, setExample, setParam, setTrackChain } from './actions'
+import { applyPreset, AUDIO_TYPES, auditionKind, importAudioFile, importDrumKit, importSoundPack, playExample, setExample, setParam, setTrackChain } from './actions'
 import { CHAIN_PRESETS, tuneToSong } from '../core/chains'
 import { Choice, Icon, IconBtn, Knob, Seg, useFrame } from './controls'
 import { SamplerEditor } from './SamplerEditor'
@@ -187,12 +187,16 @@ async function savePreset(plugin: PluginState, def: PluginDef) {
 
 // ---------------------------------------------------------------- preset browser
 
+const MINE = 'Your sounds'
+
 function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState; def: PluginDef }) {
   const lib = useLibrary()
   const [cat, setCat] = useState('All')
   const mine = lib.filter((i) => i.kind === 'preset' && i.plugin === def.id)
-  const cats = useMemo(() => ['All', ...new Set(def.presets.map((p) => p.cat ?? 'Other')), ...(mine.length ? ['Yours'] : [])], [def, mine.length])
-  const shown = cat === 'Yours' ? [] : def.presets.filter((p) => cat === 'All' || (p.cat ?? 'Other') === cat)
+  // the instruments a sound pack becomes: their own sounds have a place here before there are any, saying how to get them
+  const ownSounds = def.id === 'drums' || def.id === 'sampler'
+  const cats = useMemo(() => ['All', ...(mine.length || ownSounds ? [MINE] : []), ...new Set(def.presets.map((p) => p.cat ?? 'Other'))], [def, mine.length, ownSounds])
+  const shown = cat === MINE ? [] : def.presets.filter((p) => cat === 'All' || (p.cat ?? 'Other') === cat)
   const pick = (p: { name: string; params: Record<string, number>; data?: unknown; cat?: string }) => {
     applyPreset(trackId, plugin.id, p)
     playExample(trackId, auditionKind(def.id, p.cat))
@@ -212,7 +216,22 @@ function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState
         ))}
       </div>
       <div className="preset-list">
-        {(cat === 'All' || cat === 'Yours' ? mine : []).map((it) => (
+        {cat === MINE && ownSounds ? (
+          <div className="own-sounds">
+            <p className="hint">{mine.length ? 'Your saved kits and the sounds you brought in. They are here in every song on this device.' : 'Nothing here yet. Pick a zip of sounds, and every folder in it becomes an instrument.'}</p>
+            <button
+              type="button"
+              className="btn small primary"
+              onClick={async () => {
+                const files = await pickFile(AUDIO_TYPES + ',.zip,application/zip,.sfz', true)
+                if (files.length) await importSoundPack(files)
+              }}
+            >
+              {mine.length ? 'Bring in more sounds…' : 'Bring in your sounds…'}
+            </button>
+          </div>
+        ) : null}
+        {(cat === 'All' || cat === MINE ? mine : []).map((it) => (
           <div key={it.id} className={`preset-item mine ${plugin.preset === it.name ? 'on' : ''}`}>
             <button type="button" className="preset-name" onClick={() => pick({ name: it.name, params: it.params ?? {}, data: it.data })}>
               {it.name}

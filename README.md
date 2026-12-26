@@ -250,8 +250,11 @@ track, so one person plays it while the other plays the screen.
 
 ## Drum kits
 
-Besides the synthesized kits there are four recorded ones (Rehearsal Room,
-Garage, Dead Seventies, Big Room Rock). **Kit from files…** in the Sound tab
+Besides the drum-machine kits there are hand percussion, big drums, found
+sounds, beatbox, 8-bit, digital and glitch kits (all synthesized, in
+`src/engine/instruments/drumhits.ts`), and four recorded ones (Rehearsal Room,
+Garage, Dead Seventies, Big Room Rock). The arrow beside a drum in the step
+grid gives that one drum the sound of any other kit. **Kit from files…** in the Sound tab
 makes a kit from your own WAV, MP3, FLAC or OGG files, or from a zip of them:
 files are matched to drums by their names (kick, snare, hat, tom…). Any single
 drum can be swapped from its row menu in the step grid. Free packs that work

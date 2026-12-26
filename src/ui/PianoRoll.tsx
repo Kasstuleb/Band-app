@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { host } from '../audio/host'
 import { shortcuts } from '../audio/keyboard'
 import { anyClip, quantizeNotes } from '../core/ops'
-import { barBeats, DRUM_NOTES, DRUM_VOICES, noteName, snapTo, uid } from '../core/time'
+import { barBeats, DRUM_NOTES, noteName, snapTo, uid } from '../core/time'
+import { drumNames } from '../core/drumkit'
 import type { MidiClip, Note, Track } from '../core/types'
 import { store, useProject } from '../state/store'
 import { ui } from '../state/ui'
@@ -234,7 +235,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
         { label: 'Down an octave', hint: '⇧↓', onClick: () => nudge(0, -12) },
         { label: 'Delete', icon: 'trash', hint: '⌫', danger: true, sep: true, onClick: deleteNotes },
       ]
-      openMenu(e, items, n === 1 ? (isDrum ? (DRUM_VOICES[DRUM_NOTES.indexOf(h.n.pitch)] ?? noteName(h.n.pitch)) : noteName(h.n.pitch)) : `${n} notes`)
+      openMenu(e, items, n === 1 ? (isDrum ? (drumNames(track.inst?.data, track.inst?.params)[DRUM_NOTES.indexOf(h.n.pitch)] ?? noteName(h.n.pitch)) : noteName(h.n.pitch)) : `${n} notes`)
       return
     }
     const at = beatAt(x)
@@ -354,6 +355,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     // keys
     g.fillStyle = col('--panel')
     g.fillRect(0, 0, KEY_W, H)
+    const drums = isDrum ? drumNames(track.inst?.data, track.inst?.params) : []
     for (let p = 127 - Math.floor(v.sy); p >= 0; p--) {
       const y = yOf(p)
       if (y > gridB) break
@@ -364,7 +366,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
         g.fillRect(0, y, KEY_W - 1, ROW - 1)
         if (di >= 0) {
           g.fillStyle = col('--text')
-          g.fillText(DRUM_VOICES[di].replace('Closed ', 'Cl ').replace('Open ', 'Op '), 4, y + ROW - 5, KEY_W - 6)
+          g.fillText(drums[di].replace('Closed ', 'Cl ').replace('Open ', 'Op '), 4, y + ROW - 5, KEY_W - 6)
         }
       } else {
         g.fillStyle = black ? '#15131a' : '#e9e4dc'

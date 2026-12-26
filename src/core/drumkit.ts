@@ -13,10 +13,33 @@ export interface DrumKitData {
 
 export const kitOf = (d: unknown): DrumKitData => (d && typeof d === 'object' ? (d as DrumKitData) : {})
 
-/** What the twelve drums of this kit are called. */
-export function drumNames(d: unknown): string[] {
-  const names = kitOf(d).names
-  return DRUM_VOICES.map((n, i) => names?.[DRUM_IDS[i]] || n)
+/** The sounds a synthesized drum can have: the drum machine's `char` setting, in order. */
+export const DRUM_CHARS = ['Deep analog', 'Punchy', 'Vintage box', 'Hand percussion', 'Big drums', 'Found sounds', '8-bit', 'Digital', 'Beatbox', 'Glitch']
+
+/** What the drums are called in the characters where a "Low Tom" is no tom at all. The first three are plain drum machines. */
+const CHAR_NAMES: Record<number, string[]> = {
+  3: ['Cajon', 'Cajon Slap', 'Hand Clap', 'Claves', 'Maraca', 'Guiro', 'Tumba', 'Conga', 'Bongo', 'Agogo', 'Rain Stick', 'Shekere'],
+  4: ['Taiko', 'Field Drum', 'Sticks', 'Taiko Rim', 'Finger Bell', 'Hand Cymbal', 'Giant Drum', 'Surdo', 'Shime', 'Anvil', 'Gong', 'Sleigh Bell'],
+  5: ['Cardboard', 'Newspaper', 'Book Slam', 'Pencil', 'Spray Can', 'Long Spray', 'Oil Drum', 'Bucket', 'Bottle', 'Wine Glass', 'Pot Lid', 'Keys'],
+  6: ['Kick', 'Snare', 'Clap', 'Blip', 'Closed Hat', 'Open Hat', 'Low Zap', 'Mid Zap', 'High Zap', 'Coin', 'Explosion', 'Static'],
+  7: ['Kick', 'Snare', 'Clang', 'Tick', 'Closed Hat', 'Open Hat', 'Low Tom', 'Mid Tom', 'High Tom', 'Bell', 'Cymbal', 'Tin Shaker'],
+  8: ['Boom', 'Pff', 'Finger Snap', 'Tongue', 'Ts', 'Tss', 'Chest Thump', 'Low Dum', 'High Dum', 'Lip Pop', 'Kshh', 'Shh'],
+  9: ['Thud', 'Static', 'Stutter', 'Tick', 'Needle', 'Buzz', 'Hum', 'Bleep', 'High Bleep', 'Ping', 'Swell', 'Crackle'],
+}
+
+/** The character one drum plays in: its own if it was given one, else the kit's. */
+export function drumChar(params: Record<string, number> | undefined, voice: number): number {
+  const own = Math.round(params?.[DRUM_IDS[voice] + '_src'] ?? 0)
+  return own > 0 ? own - 1 : Math.round(params?.char ?? 0)
+}
+
+/** What a drum is called in a character. */
+export const charDrumName = (char: number, voice: number): string => CHAR_NAMES[char]?.[voice] ?? DRUM_VOICES[voice]
+
+/** What the twelve drums of this kit are called: the name the kit gives, or that of the sound each one plays. */
+export function drumNames(d: unknown, params?: Record<string, number>): string[] {
+  const { names, samples } = kitOf(d)
+  return DRUM_VOICES.map((n, i) => names?.[DRUM_IDS[i]] || (samples?.[DRUM_IDS[i]] ? n : charDrumName(drumChar(params, i), i)))
 }
 
 /** Audio that ships with the app has an id that says where to fetch it: "kit-kick-24" is ./kits/kick-24.wav. */

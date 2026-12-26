@@ -1238,7 +1238,7 @@ p {
 .seq {
   --cell: 44px;
   --gap: 4px;
-  --label: 108px;
+  --label: 138px;
 }
 
 .chain {
@@ -1278,13 +1278,37 @@ p {
   gap: var(--gap);
 }
 
-.seq-label {
+.seq-head {
   position: sticky;
   left: 0;
   z-index: 2;
+  flex: none;
   width: var(--label);
   height: var(--cell);
-  padding: 0 10px;
+}
+
+.seq-more {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 34px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.seq-more:hover {
+  color: var(--text);
+}
+
+.seq-label {
+  width: 100%;
+  height: 100%;
+  padding: 0 32px 0 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   border-radius: 10px;
   background: var(--panel-2);
   text-align: left;
@@ -1425,6 +1449,13 @@ p {
   align-items: center;
 }
 
+.own-sounds {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 6px 12px 14px;
+}
+
 .preset-cat {
   color: var(--muted);
   font-size: 12px;
@@ -1440,7 +1471,9 @@ p {
 }
 
 .preset-actions .btn {
-  flex: 1;
+  flex: 1 1 auto;
+  padding: 0 4px;
+  font-size: 12px;
 }
 
 .sound-main {

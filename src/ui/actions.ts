@@ -721,6 +721,21 @@ export async function setDrumSample(trackId: ID, voice: number, file: Blob | nul
   })
 }
 
+/** Give one drum the sound of another kit: 0 is the kit's own, 1 and up the characters. A recording on it is taken off. */
+export function setDrumSource(trackId: ID, voice: number, src: number): void {
+  const id = DRUM_IDS[voice]
+  store.update((p) => {
+    const pl = p.tracks.find((t) => t.id === trackId)?.inst
+    if (!pl || pl.type !== 'drums') return
+    pl.params[id + '_src'] = src
+    const kit = kitOf(pl.data)
+    const samples = { ...(kit.samples ?? {}) }
+    const names = { ...(kit.names ?? {}) }
+    delete samples[id]
+    delete names[id]
+    pl.data = { samples, names }
+  })
+}
 
 /**
  * Bring in a sound pack: a zip (or a handful of files) of samples. Every folder in it becomes an instrument track:
