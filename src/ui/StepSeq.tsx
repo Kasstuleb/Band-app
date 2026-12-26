@@ -205,7 +205,7 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
     const recorded = !!kitOf(inst.data).samples?.[DRUM_IDS[v]]
     const choose = (src: number) => {
       setDrumSource(track.id, v, src)
-      host.noteOn(track.id, DRUM_NOTES[v], 104)
+      host.tapNote(track.id, DRUM_NOTES[v], 104)
       soundMenu(v, at)
     }
     const kitChar = Math.round(inst.params.char ?? 0)
@@ -396,9 +396,8 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
                 className="seq-label"
                 onPointerDown={(e) => {
                   if (e.button === 2) return
-                  host.noteOn(track.id, DRUM_NOTES[v], 104)
+                  host.tapNote(track.id, DRUM_NOTES[v], 104)
                 }}
-                onPointerUp={() => host.noteOff(track.id, DRUM_NOTES[v])}
                 onContextMenu={(e) => {
                   e.preventDefault()
                   openMenu(e, rowMenu(v, { clientX: e.clientX, clientY: e.clientY }), name)
@@ -440,7 +439,7 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
                     drag.current = { v, s, y0: e.clientY, base: wasOn ? vel : 100, wasOn, moved: false }
                     if (!wasOn) {
                       setVel(v, s, 100, `step:${v}:${s}`)
-                      if (ui.state.tapSound) host.noteOn(track.id, DRUM_NOTES[v], 100)
+                      if (ui.state.tapSound) host.tapNote(track.id, DRUM_NOTES[v], 100)
                     }
                   }}
                   onPointerMove={(e) => {

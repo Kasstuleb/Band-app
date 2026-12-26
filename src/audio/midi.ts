@@ -11,7 +11,7 @@ import { playableNote } from '../core/playable'
 import { host } from './host'
 
 /** The sustain pedal: which notes it holds, and on which track. */
-const pedal = new Pedal((track, note) => host.noteOffOn(track, note))
+const pedal = new Pedal((track, note) => host.noteOff(track, note))
 pedal.flipped = local.get('band.pedalFlip') === '1'
 if (pedal.flipped) ui.set({ pedalFlip: true })
 let seenAt = 0

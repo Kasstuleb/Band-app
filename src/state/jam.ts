@@ -123,6 +123,7 @@ class Jam {
       message: (line, m) => this.got(line, m as Msg),
       close: (line) => {
         if (!this.lines.delete(line)) return
+        host.jamHush()
         for (const set of this.owed.values()) set.delete(line)
         if (this.role === 'guest') {
           this.end()
@@ -195,6 +196,7 @@ class Jam {
     window.clearInterval(this.tick)
     this.timer = 0
     host.jam = null
+    host.jamHush()
     this.role = null
     this.sent = null
     this.wanted.clear()

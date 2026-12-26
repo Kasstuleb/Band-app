@@ -73,8 +73,7 @@ export function SamplerEditor({ track, plugin }: { track: Track; plugin: PluginS
   const play = (z: SamplerZone | undefined) => {
     if (!z) return
     const note = Math.min(z.hi, Math.max(z.lo, z.root))
-    host.noteOn(track.id, note, 100)
-    window.setTimeout(() => host.noteOff(track.id, note), 400)
+    host.tapNote(track.id, note, 100, 400)
   }
 
   /** One-key-each layout: every zone sits on a single key. */
