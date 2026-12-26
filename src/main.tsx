@@ -34,6 +34,7 @@ keepAwake()
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', skin === 'light' ? '#e9e5db' : '#0c0b0e')
   ui.set({ skin })
 }
+if (local.get('musi.surface') === 'strings') ui.set({ surface: 'strings' })
 if (local.get('band.example') === '0') ui.set({ example: false })
 if (local.get('band.tapSound') === '0') ui.set({ tapSound: false })
 initAutosave()

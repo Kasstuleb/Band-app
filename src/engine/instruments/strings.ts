@@ -43,6 +43,9 @@ class Strings extends Base implements PluginDSP {
   private note = new Int16Array(MAXV).fill(-1)
   private held = new Uint8Array(MAXV)
   private age = new Float64Array(MAXV)
+  /** how hard each key is pressed (1 = as played), and where the loudness has got to on its way there */
+  private press = new Float64Array(MAXV).fill(1)
+  private pressNow = new Float64Array(MAXV).fill(1)
   private ages = 0
   private s = new Float64Array(S_N)
   private m = new Float64Array(CTRL)
@@ -124,7 +127,17 @@ class Strings extends Base implements PluginDSP {
     this.note[k] = note
     this.held[k] = 1
     this.age[k] = ++this.ages
+    this.press[k] = 1
+    this.pressNow[k] = 1
     this.v[b + V_INC] = mtof(note + 12 * Math.round(this.p.oct) - 12) / this.sr
+  }
+  /** A finger slides along the string (the pitch follows) or a pen leans into it (it swells and sinks). */
+  touch(note: number, bend: number, press: number) {
+    for (let k = 0; k < MAXV; k++) {
+      if (this.note[k] !== note || !this.held[k]) continue
+      this.v[k * V_N + V_INC] = mtof(note + 12 * Math.round(this.p.oct) - 12 + bend) / this.sr
+      this.press[k] = press < 0 ? 0 : press > 1 ? 1 : press
+    }
   }
   noteOff(note: number) {
     for (let k = 0; k < MAXV; k++) if (this.note[k] === note) this.held[k] = 0
@@ -170,11 +183,13 @@ class Strings extends Base implements PluginDSP {
         any = true
         v[b + V_ENV] = e1
         const inc = v[b + V_INC] * vib
+        // pressure moves the loudness a step at a time, small enough not to be heard as steps
+        const pr = (this.pressNow[k] += (this.press[k] - this.pressNow[k]) * 0.12 * frac)
         const de = (e1 - e0) / n
         let e = e0
         // three sawtooth registers an octave apart, each band-limited at its step
         for (let r = 0; r < 3; r++) {
-          const g = r === 0 ? g16 : r === 1 ? g8 : g4
+          const g = (r === 0 ? g16 : r === 1 ? g8 : g4) * pr
           let ph = v[b + r]
           const dt = inc * (1 << r)
           if (g <= 0 || dt >= 0.45) {

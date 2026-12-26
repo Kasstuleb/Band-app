@@ -71,6 +71,9 @@ class Pluck extends Base implements PluginDSP {
   private pL = new Float64Array(MAXV)
   private pR = new Float64Array(MAXV)
   private quiet = new Uint8Array(MAXV)
+  /** as plucked: one cycle of the string in samples, and its seconds of ring; a slide works from these */
+  private per = new Float64Array(MAXV)
+  private ringT = new Float64Array(MAXV)
   private clock = 0
   private seed = 987654321
   private active = 0
@@ -126,6 +129,8 @@ class Pluck extends Base implements PluginDSP {
     let frac = period - lpDelay - len
     if (frac < 0.1) frac = 0.1
     const T = Math.min(14, Math.max(0.15, sh[1] * Math.pow(2, -(note - 60) / 30))) * p.decay
+    this.per[vi] = period
+    this.ringT[vi] = T
     this.len[vi] = len
     this.apC[vi] = (1 - frac) / (1 + frac)
     this.apX[vi] = 0
@@ -205,6 +210,27 @@ class Pluck extends Base implements PluginDSP {
   noteOff(n: number) {
     if (this.p.ring >= 0.5) return
     for (let i = 0; i < MAXV; i++) if (this.st[i] === 1 && this.note[i] === n) this.st[i] = 2
+  }
+
+  /** A finger slides along the string: it gets shorter or longer while it rings on. Pressing harder changes nothing once it is plucked. */
+  touch(n: number, bend: number) {
+    const sr = this.sr
+    const ratio = Math.pow(2, -bend / 12)
+    for (let i = 0; i < MAXV; i++) {
+      if ((this.st[i] !== 1 && this.st[i] !== 2) || this.note[i] !== n) continue
+      const period = Math.min(this.size - 4, Math.max(4, this.per[i] * ratio))
+      const c = this.lpC[i]
+      const lpDelay = (1 - c) / c
+      let len = Math.floor(period - lpDelay - 0.1)
+      if (len < 2) len = 2
+      let frac = period - lpDelay - len
+      if (frac < 0.1) frac = 0.1
+      this.len[i] = len
+      this.apC[i] = (1 - frac) / (1 + frac)
+      // the same seconds of ring, however many times a second the string now goes round
+      this.g[i] = Math.exp((-6.908 * period) / (sr * this.ringT[i]))
+      this.gRel[i] = Math.exp((-6.908 * period) / (sr * Math.max(0.02, this.p.rel)))
+    }
   }
 
   allOff() {

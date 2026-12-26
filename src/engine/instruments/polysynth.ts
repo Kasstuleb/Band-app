@@ -384,6 +384,11 @@ class PolySynth extends Base implements PluginDSP {
     }
   }
 
+  /** A finger slides along the string: the note's pitch follows it (through the glide, when there is one). */
+  touch(note: number, bend: number) {
+    for (const v of this.v) if (v.active && v.held && v.note === note) v.s[TARGET] = mtof(note + bend)
+  }
+
   allOff() {
     this.stack.length = 0
     for (const v of this.v) {

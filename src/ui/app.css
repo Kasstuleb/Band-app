@@ -4095,6 +4095,538 @@ input[type='range'].range {
   }
 }
 
+/* ---- strings: an instrument as strings and frets, for fingers and a pen ----
+   The board is ebony in both skins, as the piano keys are ivory and ebony in both: strings are bright things on a dark
+   ground. What each string is made of (.m-…) and which instrument the board belongs to (.k-…) decide the look. */
+.fb {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  --fb-ground: #161412;
+  --fb-head: #211e1b;
+  --fb-fret: linear-gradient(90deg, #3d3a36, #d9d5cb 45%, #6b6862);
+  --fb-nut: linear-gradient(90deg, #a8a08e, #f4eedf 40%, #cfc7b4);
+  --fb-ink: #efe8da;
+  /* which way the light falls across a string: down its width */
+  --across: 180deg;
+  --wind: 100deg;
+}
+.fb-board {
+  position: relative;
+  flex: 1;
+  min-height: 132px;
+  display: flex;
+  flex-direction: column;
+  margin: 0 8px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--fb-ground);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 12px 26px -18px rgba(255, 255, 255, 0.16);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+.fb-frets {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+/* the head end, where the open strings are, and the nut they run over */
+.fb-nut {
+  position: relative;
+  flex: 0 0 var(--nut);
+  background: var(--fb-head);
+}
+.fb-nut::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 7px;
+  background: var(--fb-nut);
+  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.5);
+}
+.fb-fret {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+/* a fret wire: a rounded strip of metal that catches the light */
+.fb-fret::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -1.5px;
+  width: 3px;
+  background: var(--fb-fret);
+  box-shadow: 1px 0 2px rgba(0, 0, 0, 0.45);
+}
+.fb-fret:last-child::after {
+  display: none;
+}
+/* the dots of a fingerboard, with the fret's number under them */
+.fb-pearl {
+  position: absolute;
+  left: 50%;
+  width: 13px;
+  height: 13px;
+  margin: -6.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f6f1e4, #a69f8f 70%);
+  opacity: 0.42;
+}
+.fb-fret b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  text-align: center;
+  font: 500 9.5px var(--mono);
+  color: var(--fb-ink);
+  opacity: 0.45;
+}
+.fb-row {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.fb-name {
+  position: relative;
+  z-index: 1;
+  margin-left: calc(var(--nut) / 2 - 15px);
+  width: 22px;
+  padding: 2px 0;
+  border-radius: 6px;
+  background: var(--fb-head);
+  color: var(--fb-ink);
+  opacity: 0.8;
+  font: 500 11px var(--mono);
+  text-align: center;
+}
+
+/* a string: a thin cylinder with the light on its upper side and its shadow on the board under it */
+.fb-wire {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: calc(var(--th, 2px) * var(--fat, 1));
+  margin-top: calc(var(--th, 2px) * var(--fat, 1) / -2);
+  border-radius: 2px;
+  background: var(--mat, #cfccc5);
+  box-shadow: 0 2.5px 3px rgba(0, 0, 0, 0.55);
+}
+/* pairs: two strings a little apart, as on a mandolin */
+.fb-wire.pair {
+  margin-top: calc(var(--th, 2px) * var(--fat, 1) / -2 - 3.5px);
+}
+.fb-wire.pair.two {
+  margin-top: calc(var(--th, 2px) * var(--fat, 1) / -2 + 3.5px);
+}
+.m-steel {
+  --mat: linear-gradient(var(--across), #ffffff, #d5d2cb 45%, #7b7872);
+}
+.m-nickel {
+  --mat: repeating-linear-gradient(var(--wind), rgba(0, 0, 0, 0) 0 1.5px, rgba(0, 0, 0, 0.3) 1.5px 2.5px), linear-gradient(var(--across), #f7f5ef, #b9b6af 45%, #605d58);
+}
+.m-silver {
+  --mat: repeating-linear-gradient(var(--wind), rgba(0, 0, 0, 0) 0 1.4px, rgba(0, 0, 0, 0.22) 1.4px 2.2px), linear-gradient(var(--across), #ffffff, #cfd0d2 45%, #74767a);
+}
+.m-bronze {
+  --mat: repeating-linear-gradient(var(--wind), rgba(0, 0, 0, 0) 0 1.5px, rgba(40, 20, 0, 0.32) 1.5px 2.5px), linear-gradient(var(--across), #fff0b8, #d9b451 45%, #8a6c22);
+}
+.m-nylon {
+  --mat: linear-gradient(var(--across), rgba(255, 255, 250, 0.98), rgba(236, 230, 212, 0.82) 50%, rgba(150, 143, 126, 0.8));
+}
+.m-flat {
+  --mat: repeating-linear-gradient(var(--wind), rgba(0, 0, 0, 0) 0 2.4px, rgba(0, 0, 0, 0.16) 2.4px 3px), linear-gradient(var(--across), #dedbd3, #9a978f 40%, #46433f);
+}
+.m-gut {
+  --mat: linear-gradient(var(--across), #efe7d0, #bdb49b 40%, #655e4c);
+}
+.m-red {
+  --mat: linear-gradient(var(--across), #ff7d8d, #e3002b 45%, #8a0019);
+}
+.m-blue {
+  --mat: linear-gradient(var(--across), #a9b8ff, #4762f2 45%, #1b2a8c);
+}
+/* strings of light, for the instruments that have no strings: the track's own colour, glowing */
+.m-light {
+  --mat: linear-gradient(var(--across), #fff, var(--c) 60%);
+}
+.fb-wire.m-light {
+  box-shadow: 0 0 10px 0 var(--c), 0 0 2px 0 var(--c);
+}
+
+/* a string that is held is lit in the track's colour */
+.held > .fb-wire {
+  box-shadow: 0 0 0 1px var(--c), 0 0 16px 2px var(--c);
+}
+/* plucked: it shakes, and for a moment it is a blur wider than itself */
+.ring > .fb-wire {
+  animation: fb-ring 0.55s ease-out;
+}
+.fb-wire::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  opacity: 0;
+}
+.ring > .fb-wire::after {
+  animation: fb-blur 0.7s ease-out;
+}
+@keyframes fb-ring {
+  0% { transform: translateY(-3px); }
+  14% { transform: translateY(3px); }
+  28% { transform: translateY(-2.2px); }
+  42% { transform: translateY(2.2px); }
+  58% { transform: translateY(-1.3px); }
+  76% { transform: translateY(1px); }
+  100% { transform: none; }
+}
+@keyframes fb-blur {
+  0% { opacity: 0.5; transform: scaleY(5); }
+  100% { opacity: 0; transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring > .fb-wire,
+  .ring > .fb-wire::after {
+    animation: none;
+  }
+}
+/* where the finger is on the string, and the note it has there */
+.fb-dot {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  transform: translateX(var(--x, 0));
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--c);
+  color: var(--on-c);
+  box-shadow: 0 0 0 2px var(--fb-ink), 0 3px 8px rgba(0, 0, 0, 0.5);
+  font: 700 11.5px var(--mono);
+  opacity: 0;
+}
+.held > .fb-dot {
+  opacity: 1;
+}
+
+/* a string that begins part of the way up the neck, at a peg of its own (a banjo's fifth) */
+.fb-row.short {
+  --start: calc(var(--nut) + (100% - var(--nut)) * var(--from) / var(--frets) - 3px);
+}
+.fb-row.short .fb-wire {
+  left: var(--start);
+}
+.fb-row.short .fb-name {
+  margin-left: calc(var(--start) - 34px);
+  background: var(--fb-ground);
+}
+.fb-row.short .fb-wire::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #a8a49b 70%);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* no frets: a smooth board with only the dots to go by */
+.fb.fretless .fb-fret::after {
+  width: 1px;
+  right: -0.5px;
+  background: rgba(239, 232, 218, 0.09);
+  box-shadow: none;
+}
+/* an electric guitar: blocks for dots, and a cooler, harder look */
+.k-electric .fb-pearl {
+  width: 46%;
+  height: 26%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 3px;
+  background: linear-gradient(135deg, #f6f1e4, #9f9888);
+  opacity: 0.3;
+}
+/* a bass: few, fat strings and heavy frets */
+.k-bass .fb-fret::after {
+  width: 4px;
+  right: -2px;
+}
+/* a banjo: a pale head of skin under steel strings, inside a hoop */
+.k-banjo {
+  --fb-ground: #ece4d2;
+  --fb-head: #ddd4bf;
+  --fb-ink: #2a211e;
+  --fb-fret: linear-gradient(90deg, #6e6a62, #b9b4a8 45%, #57534c);
+}
+.k-banjo .fb-board {
+  box-shadow: inset 0 0 0 3px #2a2623, inset 0 0 0 5px #b9b4a8, inset 0 0 30px rgba(120, 100, 60, 0.18);
+}
+.k-banjo .fb-wire {
+  box-shadow: 0 2px 2px rgba(40, 30, 10, 0.4), 0 0 0 0.5px rgba(40, 30, 10, 0.55);
+}
+.k-banjo .m-steel {
+  --mat: linear-gradient(var(--across), #a5a29b, #5d5a55 45%, #2c2a27);
+}
+.k-banjo .m-bronze {
+  --mat: repeating-linear-gradient(var(--wind), rgba(0, 0, 0, 0) 0 1.5px, rgba(40, 20, 0, 0.4) 1.5px 2.5px), linear-gradient(var(--across), #e6c35c, #a8841f 45%, #5e4810);
+}
+.k-banjo .held > .fb-wire {
+  box-shadow: 0 0 0 1.5px var(--c), 0 0 12px 1px var(--c);
+}
+.k-banjo .fb-pearl {
+  background: #2a2623;
+  opacity: 0.22;
+}
+.k-banjo .fb-dot {
+  box-shadow: 0 0 0 2px #2a2623, 0 3px 8px rgba(0, 0, 0, 0.3);
+}
+/* strings of light: no wood, no metal, a fine grid */
+.k-synth .fb-fret::after {
+  width: 1px;
+  right: -0.5px;
+  background: rgba(239, 232, 218, 0.16);
+  box-shadow: none;
+}
+.k-synth .fb-nut::after {
+  width: 2px;
+  background: var(--c);
+  box-shadow: 0 0 10px var(--c);
+}
+.k-synth .fb-pearl {
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  background: var(--fb-ink);
+}
+
+/* ---- a harp: a string for every note, low on the left, under the curve of its neck ---- */
+.fb-board.hp {
+  flex-direction: row;
+  --across: 90deg;
+  --wind: 10deg;
+}
+.hp-neck {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.hp-neck path {
+  fill: #2a2622;
+  stroke: #57514a;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.hp-col {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  pointer-events: none;
+}
+/* the soundboard the strings run into */
+.fb-board.hp::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26px;
+  background: var(--fb-head);
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+.hp-col .fb-wire {
+  left: 50%;
+  right: auto;
+  top: var(--top);
+  bottom: 24px;
+  width: var(--th);
+  height: auto;
+  margin: 0 0 0 calc(var(--th) / -2);
+  box-shadow: 2.5px 0 3px rgba(0, 0, 0, 0.5);
+}
+/* the pin each string hangs from */
+.hp-col .fb-wire::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #9a968d 70%);
+}
+.hp-col.held > .fb-wire {
+  box-shadow: 0 0 0 1px var(--c), 0 0 16px 2px var(--c);
+}
+.hp-col.ring > .fb-wire {
+  animation-name: hp-ring;
+}
+.hp-col.ring > .fb-wire::after {
+  animation-name: hp-blur;
+}
+@keyframes hp-ring {
+  0% { transform: translateX(-3px); }
+  14% { transform: translateX(3px); }
+  28% { transform: translateX(-2.2px); }
+  42% { transform: translateX(2.2px); }
+  58% { transform: translateX(-1.3px); }
+  76% { transform: translateX(1px); }
+  100% { transform: none; }
+}
+@keyframes hp-blur {
+  0% { opacity: 0.5; transform: scaleX(5); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+.hp-col .fb-dot {
+  left: 50%;
+  top: 0;
+  transform: translateY(var(--y, 0));
+}
+.hp-name {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  text-align: center;
+  font: 500 10px var(--mono);
+  color: var(--fb-ink);
+  opacity: 0.55;
+}
+.hp-name.root {
+  color: #ff6a7c;
+  opacity: 1;
+}
+.hp-name.fourth {
+  color: #93a5ff;
+  opacity: 1;
+}
+
+.fb-hint {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin: 0;
+  padding: 7px 14px 9px;
+  color: var(--muted);
+  font: 500 10.5px/1.5 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.fb-hint strong {
+  color: var(--text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.fb-hint span {
+  white-space: nowrap;
+}
+.fb-hint .fb-pen {
+  white-space: normal;
+}
+.surface-seg button {
+  min-height: 40px;
+}
+@media (max-width: 720px) {
+  /* a phone has no Pencil: its line shows only once a pen has touched the board */
+  .fb-hint .fb-pen:not(.seen) {
+    display: none;
+  }
+  .fb-hint {
+    gap: 0 14px;
+    padding: 5px 10px 7px;
+    font-size: 9.5px;
+  }
+  .fb-hint span {
+    white-space: normal;
+  }
+  .keys-panel > .fb {
+    flex: 1 0 auto;
+  }
+  .keys-panel > .fb .fb-board {
+    flex: 1 0 216px;
+  }
+}
+/* a phone on its side has no room to spare: the strings get what the lines of words would take */
+.app.short .keys-panel:has(.fb) > .midi-note,
+.app.short .fb-hint {
+  display: none;
+}
+.app.short .fb-board {
+  min-height: 0;
+  margin-bottom: 6px;
+}
+.app.short .fb-fret b,
+.app.short .hp-name {
+  display: none;
+}
+.app.short .fb-board.hp::after {
+  height: 8px;
+}
+.app.short .hp-col .fb-wire {
+  bottom: 6px;
+}
+
+/* the phone layout: the Keys tab is the whole screen there */
+.app.phone .fb-hint .fb-pen:not(.seen) {
+  display: none;
+}
+/* upright the strings are far apart, so they are drawn a little fatter; the switch gives way to the octave buttons */
+.app.phone.port .fb {
+  --fat: 1.35;
+}
+.app.phone.port .keys-panel > .toolbar:has(.surface-seg) {
+  gap: 4px;
+}
+.app.phone.port .surface-seg button {
+  padding: 0 9px;
+}
+@media (max-width: 380px) {
+  .app.phone.port .surface-seg button {
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  .app.phone.port .keys-panel > .toolbar:has(.surface-seg) .vibrato-ctl {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+}
+/* on its side there is no room to spare: the strings get what the lines of words would take */
+.app.phone.land .fb-hint {
+  display: none;
+}
+.app.phone.land .fb-board {
+  min-height: 0;
+  margin-bottom: 8px;
+}
+
 .move-end {
   display: flex;
   align-items: center;

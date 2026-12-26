@@ -292,6 +292,42 @@ their length; far from where they were sung, voices sound unnatural.
 - **A typing keyboard** plays everywhere, including one paired with an iPad.
   Keys go by their place on the keyboard, so any language setting works.
 
+## Strings, for fingers and a pen
+
+In the Keys tab, **Piano / Strings** turns the keys of any instrument into
+strings and frets, low string at the bottom. The choice is kept on the
+device.
+
+The strings follow the sound that is picked:
+
+| Sound | Strings |
+| --- | --- |
+| Nylon guitar | three pale nylon strings and three silver-wound ones |
+| Steel-string guitar | two plain steel strings and four bronze-wound ones |
+| Twelve-string, mandolin | strings in pairs (the mandolin has four pairs, tuned in fifths) |
+| Electric guitar | thin steel and nickel strings, block markers |
+| Bass guitar | four thick wound strings |
+| Upright bass | four thick strings and no frets |
+| Banjo | five strings on a pale head; the short fifth string starts at the fifth fret |
+| Harp | upright strings in the notes of the song's key, the key note red and the fourth blue, as on a real harp. Drag across for a glissando |
+| String Machine | four strings in fifths and no frets: a violin, or a cello when the sound is set an octave down |
+| Synths and everything else | six thin lit lines |
+
+- **Tap** a string to pluck it at that fret; the strip at the left is the
+  open string.
+- **Drag across** the strings to strum. The faster the drag, the louder. The
+  strings ring until the finger lifts.
+- **Slide along** a string and the note bends with the finger (Guitars and
+  Basses, String Machine, Synth, Sampler). A finger resting on a fret is in
+  tune. The other instruments step from fret to fret.
+- **Apple Pencil** (or any pen that reports pressure): the harder it presses,
+  the louder the pluck. On the String Machine and the Sampler a held note
+  swells and sinks with the pressure. With Vibrato on, the pen held upright
+  plays without it and laid flatter brings it in, up to the depth set.
+
+Slides, swells and the pen's vibrato are heard as you play; a recording
+keeps the note, how hard it was plucked and how long it was held.
+
 ## Playing a guitar or bass through the amps
 
 1. Plug the guitar or bass into an audio interface, and the interface into

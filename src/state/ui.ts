@@ -72,6 +72,8 @@ export interface UIState {
   duoTrack: string | null
   /** the second player's octave */
   octave2: number
+  /** what the Keys tab shows for an instrument: piano keys, or strings and frets to pluck, strum and slide on */
+  surface: 'keys' | 'strings'
   /** a MIDI keyboard pinned to one track, whatever is selected (null = it plays the selected track) */
   midiTrack: string | null
   /** a question for the user: text entry (value is a string) or yes/no (value is null) */
@@ -127,6 +129,7 @@ class UI {
     duo: false,
     duoTrack: null,
     octave2: 3,
+    surface: 'keys',
     midiTrack: null,
     prompt: null,
     panelH: 340,
