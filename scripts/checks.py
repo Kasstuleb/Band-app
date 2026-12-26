@@ -2632,6 +2632,29 @@ def small(browser, BASE, check):
         check(f'{name}: the start page shows "Empty song" without scrolling, and fits the width', b is not None and b['y'] >= 0 and b['y'] + b['height'] <= h and b['x'] >= 0 and b['x'] + b['width'] <= w and wide <= 0, json_s([b, wide]))
         ctx.close()
 
+    # the castle stands on the name, clear of the words above it and of the pictures beside it, at every size
+    castle = """(() => {
+      const box = s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] }
+      const texts = [...document.querySelectorAll('.gt-say p')].filter(e => getComputedStyle(e).display !== 'none').map(e => { const g = document.createRange(); g.selectNodeContents(e); return [...g.getClientRects()].map(r => [r.left, r.top, r.right, r.bottom]) }).flat()
+      const c = box('.gt-castle'), h = box('.start h1')
+      const hits = (a, b) => a && b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+      return { castle: c, name: h, words: texts.filter(t => hits(c, t)).length, carpet: hits(c, box('.gt-carpet')), figure: hits(c, box('.gt-hat')), rat: !!document.querySelector('.gt-castle .gt-rat'), w: innerWidth }
+    })()"""
+    for name, (w, h) in {'phone upright': (390, 780), 'small phone': (375, 667), 'smallest phone': (320, 568), 'phone sideways': (844, 390), 'tablet': (1180, 820), 'tablet upright': (820, 1180), 'desktop': (1440, 900), 'a short window': (1280, 640)}.items():
+        ctx = browser.new_context(viewport={'width': w, 'height': h}, has_touch=True)
+        page = ctx.new_page()
+        page.goto(BASE)
+        page.wait_for_selector('.start h1')
+        time.sleep(0.3)
+        c = page.evaluate(castle)
+        k = c['castle']
+        if name == 'a short window':
+            check(f'{name}: with no room above the name, the castle is not shown rather than squeezed', k is not None and k[2] - k[0] == 0, json_s(c))
+            ctx.close()
+            continue
+        check(f'{name}: the castle stands on the name, on the screen, clear of the words and the pictures', k is not None and c['rat'] and k[2] - k[0] >= 48 and k[0] >= 0 and k[2] <= c['w'] and k[1] >= 0 and k[3] > c['name'][1] and c['words'] == 0 and not c['carpet'] and not c['figure'], json_s(c))
+        ctx.close()
+
     # smaller phones: nothing is cut off, upright or on its side
     for name, (w, h) in {'small phone': (375, 667), 'small phone sideways': (667, 375), 'smallest phone': (320, 568), 'largest phone': (440, 956), 'largest phone sideways': (956, 440)}.items():
         ctx, page = song(w, h)

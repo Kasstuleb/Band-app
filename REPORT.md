@@ -916,3 +916,18 @@ What is rough or not proven:
 - On its side, a track's sends to buses sit on a second line of its mixer row.
 - Two players is not offered upright: two keyboards side by side need the width.
 - The MIDI line above the keys shows only once a keyboard is connected; the rest of it is in Settings.
+
+## The castle and the rat
+
+The start page has the castle from the author's own site standing on the "m" of the name, and the rat that lives in it
+looks out somewhere round it every few seconds (`src/ui/Castle.tsx`, art in `src/ui/art/castle.svg` and `rat.svg`,
+traced from the author's pictures into their own flat colours). With motion turned down in the system settings the rat
+sits still by the gate. The castle follows the size of the name and shrinks when the poster is short; in a window too
+short to leave 44 px above the name it is not shown.
+
+The rat is also the app icon everywhere: `public/icon.svg` and the PNGs made from it by `scripts/make_icons.py` (web
+app and home screen, the iPhone and iPad app, the Mac and Windows apps).
+
+- The web icon changes with the page. A home-screen icon already on an iPhone or iPad, and the installed Mac, Windows
+  and iPhone or iPad apps, keep the old icon until they are added or installed again.
+- Not seen on a real device: only in Chrome at iPad, Mac and iPhone sizes.

@@ -132,6 +132,47 @@
   color: var(--g-red);
   text-shadow: none;
 }
+/* The castle stands on the "m" of the name, and the rat that lives in it looks out now and then. Its size follows the
+   name, and gives way when the poster is short, so it never climbs into the words above it. */
+.gt-castle {
+  --castle-room: calc(clamp(430px, 66vh, 640px) - 0.62em - 210px);
+  position: absolute;
+  left: 0.433em;
+  bottom: 0.556em;
+  /* under 44px of room it is not shown at all, rather than squeezed against the words */
+  width: min(0.62em, 240px, var(--castle-room) * 1.276, max(0px, (var(--castle-room) - 44px) * 999));
+  transform: translateX(-50%);
+  line-height: 0;
+  letter-spacing: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.gt-castle-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  -webkit-user-drag: none;
+}
+.gt-rat {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 46%;
+  height: auto;
+  opacity: 0;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 5px 8px rgba(40, 20, 10, 0.2));
+  -webkit-user-drag: none;
+}
+/* with motion turned down, the rat sits still by the gate */
+@media (prefers-reduced-motion: reduce) {
+  .gt-rat {
+    left: 62%;
+    top: 58%;
+    opacity: 1;
+  }
+}
 .gt-say {
   position: absolute;
   z-index: 3;
@@ -346,6 +387,9 @@
   }
   .start.gt h1 {
     font-size: clamp(104px, 31vw, 260px);
+  }
+  .gt-castle {
+    --castle-room: calc(clamp(520px, 78vh, 700px) - 0.62em - 190px);
   }
   .gt-kicker {
     display: none;

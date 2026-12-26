@@ -1041,6 +1041,11 @@ html[data-phone='port'] .start.gt h1 {
   font-size: clamp(92px, 28vw, 128px);
 }
 
+html[data-phone='port'] .gt-castle {
+  --castle-room: calc(clamp(280px, 42dvh, 380px) - 0.62em - 138px);
+  width: clamp(48px, min(0.86em, var(--castle-room) * 1.276), 120px);
+}
+
 html[data-phone='port'] .gt-lede {
   font-size: 21px;
 }
@@ -1108,6 +1113,11 @@ html[data-phone='land'] .gt-note {
 
 html[data-phone='land'] .start.gt h1 {
   font-size: clamp(84px, 13vw, 116px);
+}
+
+html[data-phone='land'] .gt-castle {
+  --castle-room: calc(100dvh - 0.62em - 130px);
+  width: clamp(48px, min(0.86em, var(--castle-room) * 1.276), 120px);
 }
 
 html[data-phone='land'] .gt-carpet {

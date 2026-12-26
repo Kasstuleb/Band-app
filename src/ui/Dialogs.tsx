@@ -22,6 +22,7 @@ import { answerPrompt, askConfirm, ui, useUI } from '../state/ui'
 import { addInstrumentTrack, addPlainTrack, changeTrackInstrument, addAmpTrack, AUDIO_TYPES, importSoundPack, setSkin } from './actions'
 import { importStems } from './menu'
 import { Icon, IconBtn, Seg } from './controls'
+import { Castle } from './Castle'
 import carpetArt from './art/carpet.webp'
 import hatArt from './art/hat.webp'
 import thumbArt from './art/thumb.webp'
@@ -167,7 +168,10 @@ export function Start() {
               <path d="M356 118l28 0-9-8m9 8l-9 8" strokeWidth="1.8" />
             </svg>
           </div>
-          <h1>musi</h1>
+          <h1>
+            musi
+            <Castle />
+          </h1>
           <div className="gt-art gt-figs" aria-hidden="true">
             <img className="gt-hat" src={hatArt} alt="" />
             <span className="gt-inset">
