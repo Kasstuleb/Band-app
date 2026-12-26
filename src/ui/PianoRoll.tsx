@@ -10,11 +10,13 @@ import { ui } from '../state/ui'
 import { clipboard, deleteSelectedClip } from './actions'
 import { key, openMenu, type CtxItem } from './ContextMenu'
 import { Icon, IconBtn, Seg, useFrame } from './controls'
+import { useFold } from './fold'
 import { moveMusic } from './Move'
 
 const KEY_W = 58
 const RULER_H = 22
-const VEL_H = 62
+/** The height of the velocity lane. A phone on its side has so little height that the lane gives some to the notes. */
+const velH = () => (ui.state.phone === 'land' ? 40 : 62)
 /** The height of one note's row. Taller on a phone, where the note is found with a fingertip. */
 const ROW = ui.state.phone ? 24 : 17
 const GRIDS: [string, number][] = [
@@ -47,6 +49,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
   const wrap = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
   const [tool, setTool] = useState<'draw' | 'select'>('draw')
+  const fold = useFold()
   const [grid, setGrid] = useState(0.25)
   const [sel, setSel] = useState<Set<string>>(new Set())
   const view = useRef({ sx: 0, sy: 127 - 84, ppb: 72, w: 600, h: 300, dirty: true, lastLen: 0.25, lastVel: 100 })
@@ -79,7 +82,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
         lo = Math.min(lo, n.pitch)
         hi = Math.max(hi, n.pitch)
       }
-      const rows = Math.max(4, Math.floor((v.h - RULER_H - VEL_H) / ROW))
+      const rows = Math.max(4, Math.floor((v.h - RULER_H - velH()) / ROW))
       v.sy = Math.min(127 - rows + 1, Math.max(0, 127 - Math.round((lo + hi) / 2) - Math.floor(rows / 2)))
     } else if (isDrum) v.sy = 127 - 58
     v.sx = 0
@@ -223,7 +226,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     const r = cv.current!.getBoundingClientRect()
     const x = e.clientX - r.left
     const y = e.clientY - r.top
-    if (x < KEY_W || y < RULER_H || y >= view.current.h - VEL_H) return
+    if (x < KEY_W || y < RULER_H || y >= view.current.h - velH()) return
     const h = hit(x, y)
     const g = gridRef.current
     if (h) {
@@ -267,7 +270,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
   const pitchAt = (y: number) => 127 - view.current.sy - Math.floor((y - RULER_H) / ROW)
   const clampView = () => {
     const v = view.current
-    const rows = Math.floor((v.h - RULER_H - VEL_H) / ROW)
+    const rows = Math.floor((v.h - RULER_H - velH()) / ROW)
     v.sy = Math.min(Math.max(0, 128 - rows), Math.max(0, v.sy))
     v.sx = Math.max(0, v.sx)
     v.dirty = true
@@ -291,7 +294,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     const col = (n: string) => css.getPropertyValue(n).trim()
     const W = v.w
     const H = v.h
-    const gridB = H - VEL_H
+    const gridB = H - velH()
     g.fillStyle = col('--ink')
     g.fillRect(0, 0, W, H)
     // rows
@@ -354,7 +357,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     }
     // velocity lane
     g.fillStyle = col('--panel')
-    g.fillRect(KEY_W, gridB, W - KEY_W, VEL_H)
+    g.fillRect(KEY_W, gridB, W - KEY_W, velH())
     g.strokeStyle = col('--line-strong')
     g.beginPath()
     g.moveTo(0, gridB + 0.5)
@@ -363,7 +366,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     for (const n of cl.notes) {
       const x = xOf(n.start)
       if (x < KEY_W || x > W) continue
-      const h = (n.vel / 127) * (VEL_H - 10)
+      const h = (n.vel / 127) * (velH() - 10)
       g.fillStyle = sel.has(n.id) ? '#fff' : accent
       g.fillRect(x, H - h - 2, 5, h)
     }
@@ -393,7 +396,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
       }
     }
     g.fillStyle = col('--panel')
-    g.fillRect(0, gridB + 1, KEY_W, VEL_H)
+    g.fillRect(0, gridB + 1, KEY_W, velH())
     g.fillStyle = col('--muted')
     g.fillText('Velocity', 6, gridB + 16)
     // ruler
@@ -436,7 +439,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
 
   const setVelAt = (x: number, y: number) => {
     const v = view.current
-    const vel = Math.max(1, Math.min(127, Math.round(((v.h - 2 - y) / (VEL_H - 10)) * 127)))
+    const vel = Math.max(1, Math.min(127, Math.round(((v.h - 2 - y) / (velH() - 10)) * 127)))
     const s = selRef.current
     edit((c) => {
       for (const n of c.notes) {
@@ -466,7 +469,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
       gest.current = { k: 'pan', x0: x, y0: y, sx: v.sx, sy: v.sy }
       return
     }
-    const gridB = v.h - VEL_H
+    const gridB = v.h - velH()
     if (y < RULER_H) {
       if (!clipKey.startsWith('slot:')) host.seek(cl.start + Math.max(0, snapTo(beatAt(x), grid)))
       gest.current = { k: 'seek' }
@@ -630,7 +633,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
   if (!clip) return null
   return (
     <div className="pr">
-      <div className="toolbar">
+      <div className={`toolbar${fold.cls}`}>
         <Seg
           label="Tool"
           value={tool}
@@ -652,17 +655,17 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
         </label>
         <button
           type="button"
-          className="btn small"
+          className="btn small tb-x"
           title="Move note starts onto the grid (selected notes, or all)"
           onClick={() => edit((c) => quantizeNotes(c.notes, grid, sel.size ? sel : null))}
         >
           Quantize
         </button>
-        <button type="button" className="btn small" onClick={() => setSel(new Set(clip.notes.map((n) => n.id)))}>
+        <button type="button" className="btn small tb-x" onClick={() => setSel(new Set(clip.notes.map((n) => n.id)))}>
           Select all
         </button>
         {isDrum ? null : (
-          <span className="shift" role="group" aria-label={sel.size ? 'Move the selected notes up or down' : 'Move every note up or down'}>
+          <span className="shift tb-x" role="group" aria-label={sel.size ? 'Move the selected notes up or down' : 'Move every note up or down'}>
             <span className="shift-name">{sel.size ? 'Selected' : 'All notes'}</span>
             <button type="button" className="btn small" title="Down an octave (Alt + Shift + down)" aria-label="Down an octave" disabled={!clip.notes.length} onClick={() => shift(-12)}>
               −8ve
@@ -689,8 +692,9 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
         />
         <span className="grow" />
         <span className="hint">{clip.notes.length} {clip.notes.length === 1 ? 'note' : 'notes'}. Double-tap a note to delete it. Two fingers or the wheel to scroll.</span>
-        <IconBtn icon="minus" label="Zoom out" onClick={() => ((view.current.ppb = Math.max(12, view.current.ppb / 1.3)), clampView())} />
-        <IconBtn icon="plus" label="Zoom in" onClick={() => ((view.current.ppb = Math.min(400, view.current.ppb * 1.3)), clampView())} />
+        <IconBtn icon="minus" label="Zoom out" className="tb-xp" onClick={() => ((view.current.ppb = Math.max(12, view.current.ppb / 1.3)), clampView())} />
+        <IconBtn icon="plus" label="Zoom in" className="tb-xp" onClick={() => ((view.current.ppb = Math.min(400, view.current.ppb * 1.3)), clampView())} />
+        {fold.btn}
       </div>
       <div className="pr-body" ref={wrap}>
         <canvas

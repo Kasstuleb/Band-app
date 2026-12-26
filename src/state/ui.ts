@@ -17,6 +17,8 @@ export interface UIState {
   phone: Phone
   /** on a phone: the track headers are opened out to show mute, solo and record-enable */
   headOpen: boolean
+  /** on a phone the sound of a track is two screens: the list of sounds, and the controls of the one chosen */
+  soundPage: 'list' | 'knobs'
   view: View
   panel: Panel
   selTrack: string | null
@@ -104,6 +106,7 @@ class UI {
     started: false,
     phone: typeof window === 'undefined' ? false : phoneOf(window.innerWidth, window.innerHeight),
     headOpen: false,
+    soundPage: 'list',
     view: 'arrange',
     panel: 'editor',
     selTrack: null,

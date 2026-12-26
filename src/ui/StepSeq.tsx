@@ -13,6 +13,7 @@ import { pickFile } from '../state/files'
 import { addRegion, AUDIO_TYPES, clipboard, setDrumSample, setDrumSource, setTapSound } from './actions'
 import { Icon, IconBtn, Knob, useFrame } from './controls'
 import { DrummerPanel } from './Drummer'
+import { useFold } from './fold'
 import { key, openMenu, type CtxItem } from './ContextMenu'
 
 const LETTERS = 'ABCDEFGHIJKLMNOP'
@@ -56,6 +57,8 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
   const looping = useUI((s) => s.preview) === track.id
   /** the grid of steps, or the drummer that fills it for you */
   const [mode, setMode] = useState<'grid' | 'drummer'>('grid')
+  const fold = useFold()
+  const phone = useUI((s) => s.phone)
   const drag = useRef<{ v: number; s: number; y0: number; base: number; wasOn: boolean; moved: boolean } | null>(null)
 
   const edit = (fn: (t: Track) => void, key?: string) =>
@@ -259,7 +262,7 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
 
   return (
     <div className="seq" style={{ '--c': track.color } as CSSProperties}>
-      <div className="toolbar">
+      <div className={`toolbar${fold.cls}`}>
         <IconBtn
           icon={looping ? 'stop' : 'play'}
           label={looping ? 'Stop the pattern' : mode === 'drummer' && clip ? 'Hear the drummer’s part: every bar of the order, with its variation and fill' : 'Loop this pattern by itself'}
@@ -299,7 +302,7 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
             </button>
           ) : null}
         </div>
-        <label className="field">
+        <label className="field tb-x">
           <span>Steps</span>
           <select
             value={pat.steps}
@@ -322,14 +325,16 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
             ))}
           </select>
         </label>
-        <Knob def={SWING} value={track.swing} size={44} onChange={(v) => edit((t) => void (t.swing = v), 'swing')} onEnd={() => store.commit()} />
-        <button type="button" className="btn small" title="Empty this pattern" onClick={clearPattern}>
+        <span className="tb-w">
+          <Knob def={SWING} value={track.swing} size={44} onChange={(v) => edit((t) => void (t.swing = v), 'swing')} onEnd={() => store.commit()} />
+        </span>
+        <button type="button" className="btn small tb-x" title="Empty this pattern" onClick={clearPattern}>
           Clear
         </button>
-        <IconBtn icon="more" label="More for this pattern: copy, paste, delete" onClick={(e) => openMenu(e, patternMenu(), `Pattern ${LETTERS[idx]}`)} />
+        <IconBtn icon="more" label="More for this pattern: copy, paste, delete" className="tb-x" onClick={(e) => openMenu(e, patternMenu(), `Pattern ${LETTERS[idx]}`)} />
         <button
           type="button"
-          className={`btn small toggle ${tapSound ? 'on' : ''}`}
+          className={`btn small toggle tb-x ${tapSound ? 'on' : ''}`}
           aria-pressed={tapSound}
           title="On: a step plays its hit the moment you tap it. Off: you hear it only when the playhead gets there."
           onClick={() => setTapSound(!tapSound)}
@@ -338,7 +343,7 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
         </button>
         <span className="toolbar-sep" />
         {clip ? (
-          <div className="chain" aria-label="Pattern order for the selected region">
+          <div className="chain tb-x" aria-label="Pattern order for the selected region">
             <span className="hint">Plays</span>
             {(clip.chain.length ? clip.chain : [0]).map((ci, k) => (
               <button
@@ -371,12 +376,13 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
             ) : null}
           </div>
         ) : hasClip ? (
-          <span className="hint">Select a beat region to set the order its patterns play in.</span>
+          <span className="hint tb-x">Select a beat region to set the order its patterns play in.</span>
         ) : (
-          <button type="button" className="btn small primary" onClick={() => addRegion(track.id)}>
-            Put this beat on the timeline
+          <button type="button" className="btn small primary put-beat" onClick={() => addRegion(track.id)}>
+            {phone ? 'Put on timeline' : 'Put this beat on the timeline'}
           </button>
         )}
+        {fold.btn}
       </div>
       {mode === 'drummer' ? <DrummerPanel track={track} clipKey={clipKey} /> : null}
       <div className="seq-scroll" hidden={mode === 'drummer'}>

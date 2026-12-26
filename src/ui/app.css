@@ -4635,3 +4635,8 @@ input[type='range'].range {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* the rows of a context menu sit in a wrapper that has no box of its own (a phone gives it one: see phone.css) */
+.ctx-items {
+  display: contents;
+}
