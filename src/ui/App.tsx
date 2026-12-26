@@ -22,6 +22,7 @@ import { Launcher } from './Launcher'
 import { importMidiFile } from './menu'
 import { MenuBar } from './MenuBar'
 import { Mixer } from './Mixer'
+import { LoopsBack, PhoneTabs, PhoneTop, PhoneTransport, SongSheet, SoundSwitch } from './Phone'
 import { PianoRoll } from './PianoRoll'
 import { FxChain, SoundPanel } from './Sound'
 import { StepSeq } from './StepSeq'
@@ -32,6 +33,8 @@ export function App() {
   const started = useUI((s) => s.started)
   const view = useUI((s) => s.view)
   const skin = useUI((s) => s.skin)
+  const phone = useUI((s) => s.phone)
+  const panel = useUI((s) => s.panel)
   useEffect(() => {
     shortcuts.onDelete = deleteSelectedClip
     shortcuts.onDuplicate = duplicateSelectedClip
@@ -93,7 +96,11 @@ export function App() {
       ro.disconnect()
       window.removeEventListener('resize', fit)
     }
-  }, [started])
+  }, [started, !!phone])
+  // On a phone a song opens on its tracks: the editors are screens of their own there, a tab away.
+  useEffect(() => {
+    if (started && ui.state.phone) ui.set({ panel: null })
+  }, [started, !!phone])
   if (!started) {
     return (
       <>
@@ -103,28 +110,64 @@ export function App() {
       </>
     )
   }
+  const shell = {
+    onContextMenu: (e: React.MouseEvent) => {
+      // like a desktop app: no browser menu, except where text is being typed
+      const el = e.target as HTMLElement
+      if (!(el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) e.preventDefault()
+    },
+    onDragOver: (e: React.DragEvent) => {
+      if (e.dataTransfer.types.includes('Files')) e.preventDefault()
+    },
+    onDrop: (e: React.DragEvent) => {
+      const all = [...e.dataTransfer.files]
+      const midi = all.filter((f) => /\.(mid|midi)$/i.test(f.name))
+      const files = all.filter((f) => !midi.includes(f) && (f.type.startsWith('audio/') || /\.(wav|mp3|m4a|aac|ogg|flac|aif|aiff)$/i.test(f.name)))
+      if (!files.length && !midi.length) return
+      e.preventDefault()
+      midi.forEach((f) => void importMidiFile(f, f.name))
+      const lane = (e.target as HTMLElement).closest?.('[data-lane]') as HTMLElement | null
+      files.forEach((f) => void importAudioFile(f, f.name, lane?.dataset.lane))
+    },
+  }
+  if (phone) {
+    // One thing at a time. The tracks (or the mixer, or the clips) stay where they are underneath, so the timeline
+    // is where it was left; a screen opened from a tab lies over them.
+    return (
+      <div className={`app phone ${phone} ${panel ? 'covered' : ''}`} {...shell}>
+        <PhoneTop />
+        <main className="main" key={'main-' + skin}>
+          {view === 'mixer' ? <Mixer /> : view === 'launcher' ? <Launcher /> : <Arrange />}
+        </main>
+        {panel ? (
+          <section className={`pscreen p-${panel}`} key={'screen-' + skin} aria-label={panel === 'fx' ? 'Effects' : panel[0].toUpperCase() + panel.slice(1)}>
+            {panel === 'sound' || panel === 'fx' ? <SoundSwitch /> : panel === 'loops' ? <LoopsBack /> : null}
+            <div className="bottom-body">
+              <PanelBody panel={panel} />
+            </div>
+          </section>
+        ) : null}
+        <PhoneTransport />
+        <PhoneTabs />
+        <VibratoBloom />
+        <Dialogs
+          extra={
+            <>
+              <ExtraDialogs />
+              <SongSheet />
+            </>
+          }
+        />
+        <ContextMenuHost />
+        <TooltipHost />
+      </div>
+    )
+  }
   return (
     <div
       className="app"
       ref={frame}
-      onContextMenu={(e) => {
-        // like a desktop app: no browser menu, except where text is being typed
-        const el = e.target as HTMLElement
-        if (!(el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) e.preventDefault()
-      }}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('Files')) e.preventDefault()
-      }}
-      onDrop={(e) => {
-        const all = [...e.dataTransfer.files]
-        const midi = all.filter((f) => /\.(mid|midi)$/i.test(f.name))
-        const files = all.filter((f) => !midi.includes(f) && (f.type.startsWith('audio/') || /\.(wav|mp3|m4a|aac|ogg|flac|aif|aiff)$/i.test(f.name)))
-        if (!files.length && !midi.length) return
-        e.preventDefault()
-        midi.forEach((f) => void importMidiFile(f, f.name))
-        const lane = (e.target as HTMLElement).closest?.('[data-lane]') as HTMLElement | null
-        files.forEach((f) => void importAudioFile(f, f.name, lane?.dataset.lane))
-      }}
+      {...shell}
     >
       {/* one row of the page, whether or not the menu bar is showing */}
       <div className="chrome">
@@ -152,31 +195,34 @@ const TABS: { id: Exclude<Panel, null>; label: string; icon: string }[] = [
   { id: 'loops', label: 'Loops', icon: 'loop' },
 ]
 
-function Bottom() {
-  const panel = useUI((s) => s.panel)
-  const height = useUI((s) => s.panelH)
+/** What an open panel shows: the editor that fits the selection, the sound, the effects, the keys or the loops. */
+function PanelBody({ panel }: { panel: Exclude<Panel, null> }) {
   const selTrack = useUI((s) => s.selTrack)
   const selClip = useUI((s) => s.selClip)
   const track = useProject((p) => p.tracks.find((t) => t.id === selTrack))
   const clip = useProject((p) => anyClip(p, selClip)?.clip ?? null)
+  if (panel === 'editor') {
+    if (track && clip && clip.kind === 'midi') return <PianoRoll clipKey={selClip!} track={track} />
+    if (track && track.inst?.type === 'drums' && (!clip || clip.kind === 'pattern')) return <StepSeq track={track} clipKey={clip ? selClip : null} />
+    if (track && clip && clip.kind === 'audio') return <AudioEditor clipKey={selClip!} track={track} />
+    return <EmptyEditor track={track ?? null} />
+  }
+  if (panel === 'sound') return track ? <SoundPanel track={track} /> : <div className="empty">Select a track to shape its sound.</div>
+  if (panel === 'fx') {
+    if (selTrack === 'master') return <FxChain trackId="master" color="#f1ece4" name="the whole song" />
+    return track ? <FxChain trackId={track.id} color={track.color} name={track.name} /> : <div className="empty">Select a track to add effects.</div>
+  }
+  if (panel === 'keys') return <Keys track={track} />
+  return <Loops />
+}
+
+function Bottom() {
+  const panel = useUI((s) => s.panel)
+  const height = useUI((s) => s.panelH)
   const drag = useRef<{ y: number; h: number } | null>(null)
   const hasFx = effects().length > 0
   const tabs = TABS.filter((t) => t.id !== 'fx' || hasFx)
   const open = panel !== null
-
-  let body = null
-  if (panel === 'editor') {
-    if (track && clip && clip.kind === 'midi') body = <PianoRoll clipKey={selClip!} track={track} />
-    else if (track && track.inst?.type === 'drums' && (!clip || clip.kind === 'pattern')) body = <StepSeq track={track} clipKey={clip ? selClip : null} />
-    else if (track && clip && clip.kind === 'audio') body = <AudioEditor clipKey={selClip!} track={track} />
-    else body = <EmptyEditor track={track ?? null} />
-  } else if (panel === 'sound') {
-    body = track ? <SoundPanel track={track} /> : <div className="empty">Select a track to shape its sound.</div>
-  } else if (panel === 'fx') {
-    if (selTrack === 'master') body = <FxChain trackId="master" color="#f1ece4" name="the whole song" />
-    else body = track ? <FxChain trackId={track.id} color={track.color} name={track.name} /> : <div className="empty">Select a track to add effects.</div>
-  } else if (panel === 'keys') body = <Keys track={track} />
-  else if (panel === 'loops') body = <Loops />
 
   return (
     <section className={`bottom ${open ? '' : 'closed'}`} style={{ height: open ? height : undefined }} aria-label="Editors">
@@ -202,7 +248,11 @@ function Bottom() {
         <span className="grow grip" aria-hidden="true" />
         <IconBtn icon={open ? 'down' : 'up'} label={open ? 'Hide the editors' : 'Show the editors'} onClick={() => ui.set({ panel: open ? null : 'editor' })} />
       </div>
-      {open ? <div className="bottom-body">{body}</div> : null}
+      {panel ? (
+        <div className="bottom-body">
+          <PanelBody panel={panel} />
+        </div>
+      ) : null}
     </section>
   )
 }

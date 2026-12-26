@@ -12,21 +12,25 @@ import { ui, useUI } from '../state/ui'
 import { addRegion, cutClipAt, deleteSelectedClip, duplicateSelectedClip, rippleDeleteSelectedClip, selectClip, selectTrack, sendSelectedToLauncher, setTool, setTrackVol, splitAtPlayhead, trimSelectedClip } from './actions'
 import { toggleAutoWrite } from './autowrite'
 import { AutoHead, AutoLaneView, toggleAutomation } from './Automation'
-import { openMenu, useLongPress } from './ContextMenu'
+import { openMenu, useLongPress, type CtxItem } from './ContextMenu'
 import { clipMenu, laneMenu, trackMenu, tracksMenu } from './menus'
 import { Fader, Icon, IconBtn, Meter, useDoubleTap, useFrame } from './controls'
 
-/** Width of the track header column. */
+/** Width of the track header column. On a phone the headers are a narrow strip of names until they are opened out. */
 function headWidth() {
-  return window.innerWidth < 720 ? 150 : 248
+  const { phone, headOpen } = ui.state
+  return phone ? (headOpen ? 190 : 92) : window.innerWidth < 720 ? 150 : 248
 }
 function useHeadW(): number {
   const [w, setW] = useState(headWidth)
+  const phone = useUI((s) => s.phone)
+  const headOpen = useUI((s) => s.headOpen)
   useEffect(() => {
     const f = () => setW(headWidth())
+    f()
     window.addEventListener('resize', f)
     return () => window.removeEventListener('resize', f)
-  }, [])
+  }, [phone, headOpen])
   return w
 }
 const ROW_H = 78
@@ -59,6 +63,8 @@ export function Arrange() {
   const zoom = useUI((s) => s.zoom)
   const selTrack = useUI((s) => s.selTrack)
   const selClip = useUI((s) => s.selClip)
+  const phone = useUI((s) => s.phone)
+  const headOpen = useUI((s) => s.headOpen)
   const autoLane = useUI((s) => s.autoLane)
   const recording = useUI((s) => s.recording)
   const HEAD_W = useHeadW()
@@ -177,8 +183,8 @@ export function Arrange() {
   }
 
   return (
-    <div className="arr">
-      <ArrToolbar />
+    <div className={`arr ${phone && !headOpen ? 'narrow' : ''}`}>
+      {phone ? <PhoneToolbar /> : <ArrToolbar />}
       <div
         className="arr-scroll"
         ref={scroll}
@@ -193,9 +199,16 @@ export function Arrange() {
         <div className="arr-grid" style={{ width: HEAD_W + total * zoom, '--head': HEAD_W + 'px' } as CSSProperties}>
           <div className="arr-row ruler-row">
             <div className="arr-corner">
-              <button type="button" className="btn small" onClick={() => ui.set({ dialog: 'addTrack' })}>
-                + Add track
-              </button>
+              {phone ? (
+                <>
+                  <IconBtn icon="plus" label="Add a track" onClick={() => ui.set({ dialog: 'addTrack' })} />
+                  <IconBtn icon={headOpen ? 'left' : 'right'} label={headOpen ? 'Hide the track controls' : 'Show the track controls: mute, solo, record-enable'} on={headOpen} onClick={() => ui.set({ headOpen: !headOpen })} />
+                </>
+              ) : (
+                <button type="button" className="btn small" onClick={() => ui.set({ dialog: 'addTrack' })}>
+                  + Add track
+                </button>
+              )}
             </div>
             <Ruler total={total} zoom={zoom} bar={bar} />
           </div>
@@ -316,6 +329,71 @@ function ArrToolbar() {
       </label>
       <IconBtn icon="minus" label="Zoom out" onClick={() => ui.set({ zoom: Math.max(6, zoom / 1.3) })} />
       <IconBtn icon="plus" label="Zoom in" onClick={() => ui.set({ zoom: Math.min(160, zoom * 1.3) })} />
+    </div>
+  )
+}
+
+/**
+ * The timeline's bar on a phone: the two tools, split, the region's own menu (or a new region), the loops, and one
+ * menu for what is set once and left alone (automation, snap, zoom, the clips).
+ */
+function PhoneToolbar() {
+  const selClip = useUI((s) => s.selClip)
+  const selTrack = useUI((s) => s.selTrack)
+  const tool = useUI((s) => s.tool)
+  const clip = useProject((p) => findClip(p, selClip)?.clip ?? null)
+  const track = useProject((p) => p.tracks.find((t) => t.id === selTrack))
+  const under = (e: React.MouseEvent) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return { clientX: r.left, clientY: r.bottom + 4 }
+  }
+  const snapMenu = (at: { clientX: number; clientY: number }) =>
+    openMenu(
+      at,
+      SNAPS.map(([l, v]) => ({ label: l, checked: ui.state.snap === v, onClick: () => ui.set({ snap: v }) })),
+      'Snap to',
+    )
+  const more = (at: { clientX: number; clientY: number }): CtxItem[] => {
+    const s = ui.state
+    return [
+      { label: 'Track controls: mute, solo, record', checked: s.headOpen, onClick: () => ui.set({ headOpen: !s.headOpen }) },
+      { label: 'Automation', icon: 'auto', checked: !!(selTrack && s.autoLane[selTrack]), disabled: !track, sep: true, onClick: () => track && toggleAutomation(track.id) },
+      { label: 'Record moves while the song plays', checked: s.autoWrite, onClick: () => toggleAutoWrite() },
+      { label: `Snap: ${SNAPS.find(([, v]) => v === s.snap)?.[0] ?? 'Off'}`, icon: 'magnet', sep: true, onClick: () => snapMenu(at) },
+      { label: 'Zoom in', icon: 'plus', onClick: () => ui.set({ zoom: Math.min(160, ui.state.zoom * 1.5) }) },
+      { label: 'Zoom out', icon: 'minus', onClick: () => ui.set({ zoom: Math.max(6, ui.state.zoom / 1.5) }) },
+      { label: 'Clips: launch loops live', icon: 'grid', sep: true, onClick: () => ui.set({ view: 'launcher', panel: null }) },
+    ]
+  }
+  return (
+    <div className="toolbar ptools">
+      <div className="tools" role="group" aria-label="Tool">
+        <IconBtn icon="pointer" label="Pointer: select, drag and resize regions" on={tool === 'select'} onClick={() => setTool('select')} />
+        <IconBtn icon="scissors" label="Scissors: tap a region to cut it there" on={tool === 'cut'} onClick={() => setTool('cut')} />
+      </div>
+      <IconBtn icon="split" label="Split at the playhead" onClick={() => splitAtPlayhead()} />
+      {clip && track ? (
+        <button type="button" className="btn small pregion" style={{ '--c': track.color } as CSSProperties} aria-label={`Region ${clip.name}: edit, copy, loop, delete`} onClick={(e) => openMenu(under(e), clipMenu(clip.id, track.id), clip.name)}>
+          <span>{clip.name || 'Region'}</span>
+          <Icon n="more" size={18} />
+        </button>
+      ) : (
+        <button type="button" className="btn small" disabled={!track || track.kind !== 'inst'} onClick={() => track && addRegion(track.id)} title="Add an empty region at the playhead">
+          + Region
+        </button>
+      )}
+      <span className="grow" />
+      <button type="button" className="btn small" title="Ready-made loops to add to the song" onClick={() => ui.set({ panel: 'loops' })}>
+        Loops
+      </button>
+      <IconBtn
+        icon="more"
+        label="More: track controls, automation, snap, zoom, clips"
+        onClick={(e) => {
+          const at = under(e)
+          openMenu(at, more(at), 'Timeline')
+        }}
+      />
     </div>
   )
 }
@@ -531,6 +609,12 @@ const TrackRow = memo(function TrackRow({ track, index, zoom, bpm, selected, sel
             <Fader horizontal label={`${track.name} volume`} value={gainToFader(track.vol)} onChange={(v) => setTrackVol(track.id, v)} onEnd={() => store.commit()} />
             <Meter index={index + 1} horizontal />
           </div>
+        </div>
+        {/* on a phone's narrow header, in place of the buttons: what is on */}
+        <div className="track-flags" aria-hidden="true">
+          {track.mute ? <span className="flag mute">M</span> : null}
+          {track.solo ? <span className="flag solo">S</span> : null}
+          {track.arm ? <span className="flag arm" /> : null}
         </div>
         {autoLane ? <AutoHead track={track} lane={autoLane} /> : null}
       </div>

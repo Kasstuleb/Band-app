@@ -45,7 +45,7 @@ export function MidiLine() {
     return () => window.clearInterval(iv)
   }, [details])
   return (
-    <p className="midi-note" role="status">
+    <p className="midi-note" role="status" data-midi={state === 'on' && inputs.length ? 'live' : state}>
       {state === 'on' && inputs.length ? <span className={`midi-dot ${live ? 'live' : ''}`} aria-hidden="true" /> : null}
       <span>{st.text}</span>
       {st.action ? (
@@ -95,6 +95,8 @@ function surface(track: Track) {
 function Surface({ track, octave }: { track: Track; octave: number }) {
   const { drums, pads } = surface(track)
   const inst = track.inst
+  // a phone held upright is tall and narrow: two short keyboards, one octave above the other, instead of one very tall one
+  const stacked = useUI((s) => s.phone === 'port' && !s.duo)
   if (inst?.type === 'sampler' && !zonesOf(inst.data).length) {
     return (
       <div className="empty actions">
@@ -119,7 +121,16 @@ function Surface({ track, octave }: { track: Track; octave: number }) {
       </div>
     )
   }
-  return drums ? <Pads trackId={track.id} pads={pads} /> : <Piano trackId={track.id} octave={octave} />
+  if (drums) return <Pads trackId={track.id} pads={pads} />
+  if (stacked) {
+    return (
+      <div className="piano-stack">
+        <Piano trackId={track.id} octave={Math.min(7, octave + 1)} />
+        <Piano trackId={track.id} octave={octave} />
+      </div>
+    )
+  }
+  return <Piano trackId={track.id} octave={octave} />
 }
 
 function OctaveButtons({ octave, set, from }: { octave: number; set: (o: number) => void; from?: string }) {
@@ -224,7 +235,7 @@ export function Keys({ track }: { track: Track | undefined }) {
   const duoBtn = (
     <button
       type="button"
-      className={`btn small toggle ${duo ? 'on' : ''}`}
+      className={`btn small toggle duo-btn ${duo ? 'on' : ''}`}
       aria-pressed={duo}
       title="Two keyboards or pad sets side by side, each on its own track. Record takes down both."
       onClick={() => {

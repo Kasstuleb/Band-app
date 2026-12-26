@@ -23,6 +23,7 @@ export function Launcher() {
   const sig = useProject((p) => p.sigNum + '/' + p.sigDen)
   const selClip = useUI((s) => s.selClip)
   const recording = useUI((s) => s.recording)
+  const phone = useUI((s) => s.phone)
   const [live, setLive] = useState<Record<string, number>>({})
   const seen = useRef('')
   useFrame(() => {
@@ -62,6 +63,11 @@ export function Launcher() {
   return (
     <div className="launcher">
       <div className="toolbar">
+        {phone ? (
+          <button type="button" className="btn small" title="Back to the timeline" onClick={() => ui.set({ view: 'arrange' })}>
+            <Icon n="left" size={16} /> Timeline
+          </button>
+        ) : null}
         <button type="button" className="btn small" onClick={stopAll} disabled={!Object.keys(live).length}>
           <Icon n="stop" size={16} /> Stop all clips
         </button>

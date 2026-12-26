@@ -3,9 +3,20 @@ import type { Scope } from '../core/transpose'
 
 export type View = 'arrange' | 'mixer' | 'launcher'
 export type Panel = 'editor' | 'sound' | 'fx' | 'keys' | 'loops' | null
+/** A phone-sized screen, held upright or on its side. On one, a single thing fills the screen at a time. */
+export type Phone = false | 'port' | 'land'
+
+/** Whether this screen is a phone's: its short side is no longer than the largest phone's. */
+export function phoneOf(w: number, h: number): Phone {
+  return Math.min(w, h) > 460 ? false : w > h ? 'land' : 'port'
+}
 
 export interface UIState {
   started: boolean
+  /** the screen is a phone's (see Phone.tsx for the layout it gets) */
+  phone: Phone
+  /** on a phone: the track headers are opened out to show mute, solo and record-enable */
+  headOpen: boolean
   view: View
   panel: Panel
   selTrack: string | null
@@ -16,7 +27,7 @@ export interface UIState {
   snap: number
   /** what a tap on a region does in the timeline: select and drag it, or cut it there */
   tool: 'select' | 'cut'
-  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades' | 'move' | 'fxpick' | 'jam' | 'stems'
+  dialog: null | 'new' | 'open' | 'settings' | 'export' | 'addTrack' | 'instrument' | 'help' | 'fades' | 'move' | 'fxpick' | 'jam' | 'stems' | 'song'
   /** what "Move up or down" is about when it opens */
   moveScope: Scope
   /** where the effect being picked will go: the track (or 'master') and the place in its chain */
@@ -91,6 +102,8 @@ type Listener = () => void
 class UI {
   state: UIState = {
     started: false,
+    phone: typeof window === 'undefined' ? false : phoneOf(window.innerWidth, window.innerHeight),
+    headOpen: false,
     view: 'arrange',
     panel: 'editor',
     selTrack: null,

@@ -25,6 +25,8 @@ export function Mixer() {
   const master = useProject((p) => p.master)
   const sel = useUI((s) => s.selTrack)
   const buses = tracks.filter((t) => t.kind === 'bus')
+  // a phone on its side has no height for upright strips: each track is a row there, its fader lying down
+  const flat = useUI((s) => s.phone === 'land')
   const gr = useRef<HTMLDivElement>(null)
   useFrame(() => {
     if (gr.current) gr.current.style.transform = `scaleY(${Math.min(1, (1 - host.gr) * 2.5).toFixed(3)})`
@@ -59,9 +61,9 @@ export function Mixer() {
         >
           Limiter
         </button>
-        <div className="strip-fader">
-          <Fader label="Master volume" value={gainToFader(master.vol)} onChange={(v) => store.update((p) => void (p.master.vol = faderToGain(v)), { key: 'vol:master' })} onEnd={() => store.commit()} />
-          <Meter index={0} />
+        <div className={`strip-fader ${flat ? 'flat' : ''}`}>
+          <Fader horizontal={flat} label="Master volume" value={gainToFader(master.vol)} onChange={(v) => store.update((p) => void (p.master.vol = faderToGain(v)), { key: 'vol:master' })} onEnd={() => store.commit()} />
+          <Meter index={0} horizontal={flat} />
           <div className="gr" title="Limiter gain reduction">
             <div ref={gr} className="gr-bar" />
           </div>
@@ -81,6 +83,7 @@ function Strip({ track, index, selected, buses }: { track: Track; index: number;
       },
       { key, undo },
     )
+  const flat = useUI((s) => s.phone === 'land')
   return (
     <div
       className={`strip ${selected ? 'sel' : ''} ${track.kind}`}
@@ -146,9 +149,9 @@ function Strip({ track, index, selected, buses }: { track: Track; index: number;
         </label>
       ) : null}
       <Knob def={PAN} size={44} value={track.pan} color={track.color} onChange={(v) => setTrackPan(track.id, Math.abs(v) < 0.04 ? 0 : v)} onEnd={() => store.commit()} />
-      <div className="strip-fader">
-        <Fader label={`${track.name} volume`} value={gainToFader(track.vol)} onChange={(v) => setTrackVol(track.id, v)} onEnd={() => store.commit()} />
-        <Meter index={index + 1} />
+      <div className={`strip-fader ${flat ? 'flat' : ''}`}>
+        <Fader horizontal={flat} label={`${track.name} volume`} value={gainToFader(track.vol)} onChange={(v) => setTrackVol(track.id, v)} onEnd={() => store.commit()} />
+        <Meter index={index + 1} horizontal={flat} />
       </div>
       <div className="strip-db">{dbText(track.vol)} dB</div>
       <div className="strip-btns">

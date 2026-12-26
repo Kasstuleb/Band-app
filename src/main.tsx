@@ -18,9 +18,11 @@ import { watchUpdates } from './state/update'
 import { ui } from './state/ui'
 import { App } from './ui/App'
 import { Lock } from './ui/Lock'
+import { watchPhone } from './ui/Phone'
 import './ui/app.css'
 import './ui/skin.css'
 import './ui/poster.css'
+import './ui/phone.css'
 import '@fontsource-variable/archivo/index.css'
 
 initKeyboard()
@@ -37,6 +39,7 @@ keepAwake()
 if (local.get('musi.surface') === 'strings') ui.set({ surface: 'strings' })
 if (local.get('band.example') === '0') ui.set({ example: false })
 if (local.get('band.tapSound') === '0') ui.set({ tapSound: false })
+watchPhone()
 initAutosave()
 void loadLibrary()
 void initDesktop()
