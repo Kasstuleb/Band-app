@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { packKeys } from '../src/audio/packs'
 import { newPlugin } from '../src/core/factory'
 import { audioRefs, laterVersion, matchFiles, readCatalog, readPack, readSounds, renameAudio, toPcm, type PackInfo } from '../src/core/pack'
-import { installPack, keepAll, packBlob, packHas, packOf, readShelf } from '../src/state/packs'
+import { askShelf, installPack, keepAll, packBlob, packHas, packOf, readShelf } from '../src/state/packs'
 
 const text = (o: object = {}) => JSON.stringify({ musiPack: 1, id: 'fun', name: 'Fun', version: 'a', files: { Dog: 'sounds/dog.flac', Cat: 'sounds/cat.flac' }, ...o })
 const info = readPack(text())!
@@ -117,6 +117,31 @@ describe('packs from the shelf on the web', () => {
     web({})
     await readShelf('https://nowhere.test/packs/')
     expect(packOf('winds')!.version).toBe('6')
+  })
+
+  it('a shelf that could not be read when the app opened is asked again when the network is back, and then left alone', async () => {
+    const on = new Map<string, () => void>()
+    const ears = { addEventListener: (n: string, f: () => void) => void on.set(n, f), removeEventListener: (n: string) => void on.delete(n) }
+    vi.stubGlobal('window', ears)
+    vi.stubGlobal('document', { ...ears, visibilityState: 'visible' })
+    const rest = () => new Promise((r) => setTimeout(r, 20))
+    try {
+      web({})
+      askShelf('https://y.test/packs/')
+      await rest()
+      expect([...on.keys()].sort()).toEqual(['online', 'visibilitychange'])
+      const asked = web({ 'https://y.test/packs/catalog.json': catalog('7').replaceAll('x.test', 'y.test'), 'https://y.test/packs/winds/musi-pack.json': pack('7', { a: 'a.flac' }) })
+      // looking away and back at once is no reason to ask again
+      on.get('visibilitychange')!()
+      await rest()
+      expect(asked.length).toBe(0)
+      on.get('online')!()
+      await rest()
+      expect(packOf('winds')!.version).toBe('7')
+      expect(on.size).toBe(0)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

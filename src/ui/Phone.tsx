@@ -3,7 +3,7 @@ import { host } from '../audio/host'
 import { typedNumber } from '../core/time'
 import { store, useHistory, useProject } from '../state/store'
 import { phoneOf, ui, useUI, type UIState } from '../state/ui'
-import { goHome, selectTrack } from './actions'
+import { goHome, selectTrack, setTempo } from './actions'
 import { MAC, key, openMenu, type CtxItem } from './ContextMenu'
 import { Icon, IconBtn, Seg } from './controls'
 import { Dialog } from './Dialogs'
@@ -181,7 +181,7 @@ export function SongSheet() {
   const jamOn = useUI((s) => s.jam)
   const taps = useRef<number[]>([])
   if (!open) return null
-  const setBpm = (n: number) => store.update((p) => void (p.bpm = Math.round(Math.min(300, Math.max(30, n)) * 10) / 10), { key: 'bpm' })
+  const setBpm = (n: number) => void setTempo(n, 'bpm')
   const flag = (label: string, on: boolean, title: string, flip: () => void) => (
     <button type="button" className={`btn toggle ${on ? 'on' : ''}`} aria-pressed={on} title={title} onClick={flip}>
       {label}

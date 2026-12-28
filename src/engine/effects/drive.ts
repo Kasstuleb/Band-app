@@ -285,22 +285,48 @@ const CAB_CURVES: [Parameters<Biquad['set']>[0], number, number, number][][] = [
   [['hp', 38, 0.9, 0], ['peak', 70, 1.4, 5], ['peak', 250, 0.9, -3], ['peak', 2200, 1, 4], ['lp', 4200, 0.8, 0], ['lp', 5200, 0.7, 0]],
 ]
 
+/** Take over everything a chain of filters remembers from another one just like it. */
+function copyState(to: object, from: object) {
+  const a = to as Record<string, unknown>
+  const b = from as Record<string, unknown>
+  for (const k of Object.keys(b)) {
+    const v = b[k]
+    if (v instanceof Float64Array || v instanceof Float32Array) (a[k] as Float64Array).set(v)
+    else if (v && typeof v === 'object') copyState(a[k] as object, v)
+    else a[k] = v
+  }
+}
+
+/** Everything one side of the amp remembers. */
+class AmpSide {
+  hp = new Biquad()
+  voice = new Biquad()
+  dc1 = new OnePole()
+  dc2 = new OnePole()
+  tone = [new Biquad(), new Biquad(), new Biquad(), new Biquad()]
+  cab = [new Biquad(), new Biquad(), new Biquad(), new Biquad(), new Biquad(), new Biquad()]
+  top = new OnePole()
+  sh = [new Shaper(), new Shaper(), new Shaper()]
+  constructor(sr: number) {
+    this.dc1.setFreq(35, sr)
+    this.dc2.setFreq(35, sr)
+  }
+}
+
 /**
  * Amp: tight high-pass, a voicing filter, one or two saturating gain stages,
  * a bass / middle / treble / presence tone stack, a soft power stage, then
- * the cabinet. Mono in, the same signal on both sides out (as a real amp is).
+ * the cabinet. A stereo sound goes through a pair of the same amp, one for
+ * each side; the same sound on both sides (a guitar, a microphone) needs only
+ * the one, and costs half.
  */
 class Amp extends Base implements PluginDSP {
   private sr: number
-  private m = new Float32Array(128)
-  private hp = new Biquad()
-  private voice = new Biquad()
-  private dc1 = new OnePole()
-  private dc2 = new OnePole()
-  private tone = [new Biquad(), new Biquad(), new Biquad(), new Biquad()]
-  private cab = [new Biquad(), new Biquad(), new Biquad(), new Biquad(), new Biquad(), new Biquad()]
-  private top = new OnePole()
-  private sh = [new Shaper(), new Shaper(), new Shaper()]
+  private left: AmpSide
+  private right: AmpSide
+  /** both sides are running: from the first difference between them until they have been the same for a second */
+  private stereo = false
+  private same = 0
   /** [gain 1, bias 1, gain 2, bias 2, output] */
   private c = new Float64Array(5)
   private two = false
@@ -308,30 +334,34 @@ class Amp extends Base implements PluginDSP {
   constructor(sr: number) {
     super(ampParams)
     this.sr = sr
-    this.dc1.setFreq(35, sr)
-    this.dc2.setFreq(35, sr)
+    this.left = new AmpSide(sr)
+    this.right = new AmpSide(sr)
   }
   private update() {
+    this.tune(this.left)
+    this.tune(this.right)
+  }
+  private tune(s: AmpSide) {
     const p = this.p
     const sr = this.sr
     const c = this.c
     this.dirty = false
     const model = Math.round(p.model)
     const g = p.gain
-    this.hp.set('hp', [70, 100, 130, 35, 90, 85, 150, 30, 60, 110, 40, 32][model] ?? 80, 0.707, 0, sr)
+    s.hp.set('hp', [70, 100, 130, 35, 90, 85, 150, 30, 60, 110, 40, 32][model] ?? 80, 0.707, 0, sr)
     // what each amp does to the guitar before it is overdriven: this is most of its character
-    if (model === 0) this.voice.set('hs', 3000, 0.7, 3, sr)
-    else if (model === 1) this.voice.set('peak', 800, 0.7, 5, sr)
-    else if (model === 2) this.voice.set('peak', 750, 0.8, 9, sr)
-    else if (model === 3) this.voice.set('ls', 90, 0.7, 3, sr)
-    else if (model === 4) this.voice.set('peak', 500, 0.6, 6, sr) // tweed: thick low mids, breaks up early
-    else if (model === 5) this.voice.set('hs', 2200, 0.7, 7, sr) // top boost: bright and glassy
-    else if (model === 6) this.voice.set('peak', 1100, 0.9, 10, sr) // modern: a tight, hard upper middle
-    else if (model === 7) this.voice.set('peak', 250, 0.7, -2, sr) // solid-state bass: flat and clean
-    else if (model === 8) this.voice.set('hs', 2500, 0.7, -4, sr) // jazz combo: the top taken off, nothing added
-    else if (model === 9) this.voice.set('peak', 1500, 0.6, 6, sr) // seventies stack: an open, shouting upper middle
-    else if (model === 10) this.voice.set('peak', 700, 0.8, 6, sr) // driven bass stack: grind in the middle
-    else this.voice.set('hs', 2800, 0.7, 5, sr) // modern bass: bright and clear
+    if (model === 0) s.voice.set('hs', 3000, 0.7, 3, sr)
+    else if (model === 1) s.voice.set('peak', 800, 0.7, 5, sr)
+    else if (model === 2) s.voice.set('peak', 750, 0.8, 9, sr)
+    else if (model === 3) s.voice.set('ls', 90, 0.7, 3, sr)
+    else if (model === 4) s.voice.set('peak', 500, 0.6, 6, sr) // tweed: thick low mids, breaks up early
+    else if (model === 5) s.voice.set('hs', 2200, 0.7, 7, sr) // top boost: bright and glassy
+    else if (model === 6) s.voice.set('peak', 1100, 0.9, 10, sr) // modern: a tight, hard upper middle
+    else if (model === 7) s.voice.set('peak', 250, 0.7, -2, sr) // solid-state bass: flat and clean
+    else if (model === 8) s.voice.set('hs', 2500, 0.7, -4, sr) // jazz combo: the top taken off, nothing added
+    else if (model === 9) s.voice.set('peak', 1500, 0.6, 6, sr) // seventies stack: an open, shouting upper middle
+    else if (model === 10) s.voice.set('peak', 700, 0.8, 6, sr) // driven bass stack: grind in the middle
+    else s.voice.set('hs', 2800, 0.7, 5, sr) // modern bass: bright and clear
     const bassAmp = model === 3 || model === 7 || model === 10 || model === 11
     c[0] = [1 + g * 6, 2 + g * g * 40, 4 + g * g * 150, 1 + g * g * 14, 1.5 + g * g * 26, 1.5 + g * g * 22, 6 + g * g * 260, 1 + g * 3, 1 + g * 3, 2 + g * g * 70, 2 + g * g * 45, 1 + g * 4][model] ?? 1
     c[1] = [0.05, 0.12, 0.1, 0.08, 0.2, 0.06, 0.05, 0, 0.03, 0.15, 0.12, 0][model] ?? 0
@@ -340,49 +370,55 @@ class Amp extends Base implements PluginDSP {
     this.two = model === 1 || model === 2 || model === 5 || model === 6 || model === 9 || model === 10
     const comp = [1.6 / (1 + g * 1.5), 0.9 / (1 + g), 0.7 / (1 + g * 0.6), 1.5 / (1 + g * 1.5), 1.2 / (1 + g * 1.4), 1.0 / (1 + g), 0.6 / (1 + g * 0.5), 1.7 / (1 + g), 1.9 / (1 + g), 0.75 / (1 + g * 0.7), 0.9 / (1 + g), 1.7 / (1 + g)][model] ?? 1
     c[4] = p.master * p.master * 1.6 * comp
-    this.tone[0].set('ls', bassAmp ? 90 : model === 6 ? 110 : 130, 0.7, (p.bass - 0.5) * 24, sr)
+    s.tone[0].set('ls', bassAmp ? 90 : model === 6 ? 110 : 130, 0.7, (p.bass - 0.5) * 24, sr)
     // the modern amp's middle control sits lower and cuts deeper: the scooped sound
-    this.tone[1].set('peak', bassAmp ? 500 : model === 6 ? 550 : 650, model === 6 ? 1 : 0.7, (p.mid - 0.5) * (model === 6 ? 28 : 20), sr)
-    this.tone[2].set('hs', 3200, 0.7, (p.treble - 0.5) * 24, sr)
-    this.tone[3].set('peak', 4200, 0.9, p.presence * 8, sr)
-    this.top.setFreq(model === 2 || model === 6 ? 6500 : model === 4 ? 7000 : model === 8 ? 5000 : 9000, sr)
+    s.tone[1].set('peak', bassAmp ? 500 : model === 6 ? 550 : 650, model === 6 ? 1 : 0.7, (p.mid - 0.5) * (model === 6 ? 28 : 20), sr)
+    s.tone[2].set('hs', 3200, 0.7, (p.treble - 0.5) * 24, sr)
+    s.tone[3].set('peak', 4200, 0.9, p.presence * 8, sr)
+    s.top.setFreq(model === 2 || model === 6 ? 6500 : model === 4 ? 7000 : model === 8 ? 5000 : 9000, sr)
     const cab = CAB_OF[Math.round(p.cab)] ?? -1
     this.cabOn = cab >= 0
-    if (this.cabOn) CAB_CURVES[cab].forEach((b, i) => this.cab[i].set(b[0], b[1], b[2], b[3], sr))
+    if (this.cabOn) CAB_CURVES[cab].forEach((b, i) => s.cab[i].set(b[0], b[1], b[2], b[3], sr))
   }
   process(L: Float32Array, R: Float32Array, from: number, to: number) {
     if (this.dirty) this.update()
-    const n = to - from
-    const m = this.m
+    let i = from
+    while (i < to && L[i] === R[i]) i++
+    if (i < to) {
+      // until now one side stood for both: the other goes on from where it is
+      if (!this.stereo) copyState(this.right, this.left)
+      this.stereo = true
+      this.same = 0
+    } else if (this.stereo && (this.same += to - from) > this.sr) this.stereo = false
+    this.run(this.left, L, from, to)
+    if (this.stereo) this.run(this.right, R, from, to)
+    else for (i = from; i < to; i++) R[i] = L[i]
+  }
+  private run(s: AmpSide, m: Float32Array, from: number, to: number) {
     const c = this.c
-    for (let i = 0; i < n; i++) m[i] = (L[from + i] + R[from + i]) * 0.5
-    this.hp.run(m, 0, n)
-    this.voice.run(m, 0, n)
+    s.hp.run(m, from, to)
+    s.voice.run(m, from, to)
     W[0] = c[0]
     W[1] = c[1]
     W[2] = 1
-    shape(m, 0, n, this.sh[0], 0)
-    this.dc1.hp(m, 0, n)
+    shape(m, from, to, s.sh[0], 0)
+    s.dc1.hp(m, from, to)
     if (this.two) {
       W[0] = c[2]
       W[1] = c[3]
-      shape(m, 0, n, this.sh[1], 0)
-      this.dc2.hp(m, 0, n)
+      shape(m, from, to, s.sh[1], 0)
+      s.dc2.hp(m, from, to)
     }
-    for (let k = 0; k < 4; k++) if (!this.tone[k].flat) this.tone[k].run(m, 0, n)
+    for (let k = 0; k < 4; k++) if (!s.tone[k].flat) s.tone[k].run(m, from, to)
     // power stage: a little more squash
     W[0] = 1.3
     W[1] = 0
     W[2] = 0.85
-    shape(m, 0, n, this.sh[2], 0)
-    this.top.lp(m, 0, n)
-    if (this.cabOn) for (let k = 0; k < 6; k++) this.cab[k].run(m, 0, n)
+    shape(m, from, to, s.sh[2], 0)
+    s.top.lp(m, from, to)
+    if (this.cabOn) for (let k = 0; k < 6; k++) s.cab[k].run(m, from, to)
     const out = c[4]
-    for (let i = 0; i < n; i++) {
-      const x = m[i] * out
-      L[from + i] = x
-      R[from + i] = x
-    }
+    for (let i = from; i < to; i++) m[i] *= out
   }
 }
 

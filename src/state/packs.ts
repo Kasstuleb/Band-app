@@ -52,13 +52,40 @@ export function packsReady(): Promise<void> {
       }
       tell()
       const shelf = shelfUrl()
-      // with no network there is nothing to ask: the shelf is read when the network is back
-      if (shelf && offline()) window.addEventListener('online', () => void readShelf(shelf), { once: true })
-      else if (shelf) void readShelf(shelf)
+      if (shelf) askShelf(shelf)
     })()
   }
   return ready
 }
+
+/** Read the shelf, and when that does not work (no network, or a bad one) again when the network or the player comes back. */
+export function askShelf(shelf: string) {
+  let asked = 0
+  let busy = false
+  const again = () => {
+    // coming back to the app many times in a row is not a reason to ask as often
+    if (busy || document.visibilityState === 'hidden' || Date.now() - asked < 15000) return
+    void ask()
+  }
+  const online = () => {
+    asked = 0
+    again()
+  }
+  const listen = (on: boolean) => {
+    const f = on ? 'addEventListener' : 'removeEventListener'
+    window[f]('online', online)
+    document[f]('visibilitychange', again)
+  }
+  const ask = async () => {
+    busy = true
+    asked = Date.now()
+    const ok = !offline() && (await readShelf(shelf))
+    busy = false
+    listen(!ok)
+  }
+  void ask()
+}
+
 export const packOf = (id: string): PackInfo | undefined => packs[id]
 export function onPacks(l: () => void) {
   listeners.add(l)
@@ -128,13 +155,14 @@ export async function adopt(info: PackInfo, base: string): Promise<boolean> {
   return true
 }
 
-/** Ask the shelf what packs there are, and adopt the free ones that are for the app's own instruments. */
-export async function readShelf(shelf: string): Promise<void> {
+/** Ask the shelf what packs there are, and adopt the free ones that are for the app's own instruments. False when not all of it could be read. */
+export async function readShelf(shelf: string): Promise<boolean> {
   const cat = await text(shelf + CATALOG_FILE)
   const list = cat ? readCatalog(cat) : null
-  if (!list) return
+  if (!list) return false
   shelfList = list
   tell()
+  let all = true
   for (const e of list) {
     if (e.kind !== 'instrument') continue
     const base = e.access === 'free' ? shelf + e.path : await unlock(e).catch(() => null)
@@ -144,9 +172,11 @@ export async function readShelf(shelf: string): Promise<void> {
     if (old && old.base === base && old.version === e.version) continue
     if (old && laterVersion(old.version, e.version)) continue
     const t = await text(base + PACK_FILE)
+    if (!t) all = false
     const info = t ? readPack(t) : null
     if (info && info.id === e.id) await adopt({ ...info, by: info.by ?? e.by, licence: info.licence ?? e.licence, about: info.about ?? e.about }, base)
   }
+  return all
 }
 
 let busy: Record<string, number> = {}

@@ -5,7 +5,7 @@
  * The engine owns a copy of the song and sequences it itself. Every render
  * block is split at event boundaries, so timing is sample-accurate.
  */
-import { DRUM_NOTES, MAX_SWING, STEP, faderToGain } from '../core/time'
+import { DRUM_NOTES, MAX_SWING, STEP, faderToGain, loopPhase } from '../core/time'
 import type { AudioClip, AutoLane, Clip, ID, Note, Pattern, PluginState, Send } from '../core/types'
 import { Limiter, TAU } from './dsp/dsp'
 import { fromNorm, type AudioData, type PluginDef, type PluginDSP } from './plugin'
@@ -68,7 +68,7 @@ export type ToEngine =
   /** `guest`: played by someone on another device; it is heard here but never recorded here */
   | { t: 'noteOn'; id: ID; note: number; vel: number; guest?: boolean }
   | { t: 'noteOff'; id: ID; note: number; guest?: boolean }
-  /** a held note bent (in semitones) or pressed harder or softer (0..1) by the hand playing it; heard, never recorded */
+  /** a held note bent (in semitones) or pressed harder or softer (0..1) by the hand playing it */
   | { t: 'touch'; id: ID; note: number; bend: number; press: number }
   /**
    * A note at an exact moment: `frame` counts audio frames on the engine's clock
@@ -89,6 +89,8 @@ export type ToEngine =
 export type FromEngine =
   | { t: 'tick'; beat: number; playing: boolean; rec: boolean; peaks: Float32Array; gr: number; launch: Record<ID, number> }
   | { t: 'recNote'; id: ID; note: number; vel: number; beat: number; on: boolean }
+  /** a held note was bent or pressed by the hand that plays it, while recording */
+  | { t: 'recTouch'; id: ID; note: number; beat: number; bend: number; press: number }
   | { t: 'recAudio'; id: ID; ch: Float32Array[]; n: number; beat: number; first: boolean }
   | { t: 'recEnd'; id: ID }
   /** while recording: a track switched to a launched clip (slot >= 0) or stopped it (slot -1) at this beat */
@@ -146,6 +148,8 @@ class RTrack {
   live: number[] = []
   /** bends and pressure for held notes, packed [note, bend, press] */
   touch: number[] = []
+  /** notes of the song that are sounding and were bent or pressed when they were recorded: which moment comes next */
+  hands: { note: number; hand: number[]; i: number; beat: number; end: number }[] = []
   /** notes waiting for their moment: [frame, 1 on / 0 off, note, velocity, ...] */
   sched: number[] = []
   /** pending note-offs, packed [note, beat] */
@@ -233,6 +237,9 @@ export class Engine {
   /** frames rendered so far: the clock that notes with a moment of their own are timed against (the worklet sets it to the audio clock) */
   clock = 0
   private tickEvery: number
+  /** frames since each of the two inputs last gave anything but perfect silence */
+  private quietL = Infinity
+  private quietR = Infinity
 
   constructor(sr: number, post: (m: FromEngine, transfer?: Transferable[]) => void = () => {}) {
     this.sr = sr
@@ -284,7 +291,7 @@ export class Engine {
         tr.kind = m.kind
         const prev = tr.inst
         tr.inst = m.inst ? this.syncPlugin(tr.inst, m.inst) : null
-        if (prev && prev !== tr.inst) tr.offs.length = 0
+        if (prev && prev !== tr.inst) tr.offs.length = tr.hands.length = 0
         const old = tr.fx
         tr.fx = m.fx.map((st) => this.syncPlugin(old.find((f) => f.id === st.id) ?? null, st)).filter((x): x is Inst => !!x)
         tr.vol = m.vol
@@ -427,7 +434,7 @@ export class Engine {
       }
       case 'panic':
         for (const tr of this.order) {
-          tr.offs.length = 0
+          tr.offs.length = tr.hands.length = 0
           tr.live.length = 0
           tr.touch.length = 0
           tr.inst?.dsp.allOff?.()
@@ -522,6 +529,8 @@ export class Engine {
 
   /** Render n frames (n <= BLOCK) into outL/outR. inL/inR is the live input, if any. */
   process(outL: Float32Array, outR: Float32Array, inL: Float32Array | null, inR: Float32Array | null, n: number) {
+    this.quietL = heard(inL, n) ? 0 : this.quietL + n
+    this.quietR = heard(inR, n) ? 0 : this.quietR + n
     let done = 0
     while (done < n) {
       let seg = n - done
@@ -812,9 +821,12 @@ export class Engine {
     const dsp = tr.inst?.dsp
     const touch = tr.touch
     if (!dsp) {
-      touch.length = 0
+      touch.length = tr.hands.length = 0
       return
     }
+    if (touch.length && dsp.touch && this.rec && this.playing && tr.arm)
+      for (let i = 0; i < touch.length; i += 3) this.post({ t: 'recTouch', id: tr.id, note: touch[i], beat: this.win[0], bend: touch[i + 1], press: touch[i + 2] })
+    if (tr.hands.length) this.moveHands(tr)
     const n = this.nEv
     if (n === 0) {
       if (touch.length) this.applyTouch(tr, dsp)
@@ -856,6 +868,28 @@ export class Engine {
     touch.length = 0
   }
 
+  /** Notes of the song that were bent or pressed when they were recorded are bent and pressed again, each in its time. */
+  private moveHands(tr: RTrack) {
+    const to = this.win[1]
+    const hands = tr.hands
+    for (let k = hands.length - 1; k >= 0; k--) {
+      const h = hands[k]
+      const list = h.hand
+      let last = -1
+      for (; h.i < list.length; h.i += 3) {
+        // the way a note ends (a fall) goes with its end, wherever that is now
+        if (list[h.i + 2] < 0) break
+        if (h.beat + list[h.i] >= (to < h.end ? to : h.end)) break
+        last = h.i
+      }
+      if (last >= 0) tr.touch.push(h.note, list[last + 1], list[last + 2])
+      if (h.end >= to) continue
+      const e = list.length - 3
+      if (list[e + 2] < 0) tr.touch.push(h.note, list[e + 1], list[e + 2])
+      hands.splice(k, 1)
+    }
+  }
+
   /** A queued clip launch (or stop) falls inside this segment: switch sources at that point. */
   private switchLaunch(tr: RTrack, seg: number) {
     const q = tr.queued!
@@ -870,7 +904,7 @@ export class Engine {
     this.win[1] = at
     this.collect(tr, since, atIdx)
     for (let i = 0; i < tr.offs.length; i += 2) this.pushEv(atIdx - since, 0, tr.offs[i], 0)
-    tr.offs.length = 0
+    tr.offs.length = tr.hands.length = 0
     tr.launch = q.slot >= 0 ? { slot: q.slot, start: q.at } : null
     tr.queued = null
     if (this.rec) this.post({ t: 'launched', id: tr.id, slot: q.slot >= 0 ? q.slot : -1, beat: at })
@@ -907,6 +941,7 @@ export class Engine {
       // a drum hit is over within a step, whatever is done to its pattern
       else if (offs[i + 1] - now > STEP) offs[i + 1] = now
     }
+    for (const h of tr.hands) h.end = this.endOf(tr, h.note, now)
   }
 
   /** The beat at which the note of this pitch that is under the playhead ends, or -1 when there is none. */
@@ -933,7 +968,7 @@ export class Engine {
   private flushOffs(tr: RTrack) {
     const dsp = tr.inst?.dsp
     if (dsp?.noteOff) for (let i = 0; i < tr.offs.length; i += 2) dsp.noteOff(tr.offs[i])
-    tr.offs.length = 0
+    tr.offs.length = tr.hands.length = 0
   }
 
   /**
@@ -1001,6 +1036,7 @@ export class Engine {
             if (off > end) off = end
             if (off < beat + minLen) off = beat + minLen
             offs.push(nt.pitch, off)
+            if (nt.hand?.length) tr.hands.push({ note: nt.pitch, hand: nt.hand, i: 0, beat, end: off })
           }
           if (loop <= 0) break
         }
@@ -1014,15 +1050,19 @@ export class Engine {
       for (let j = 0; j < nChain; j++) cycle += (pats[chain.length ? chain[j] : 0]?.steps ?? 0) * STEP
       if (cycle <= 0) continue
       const sw = tr.swing
-      for (let k = Math.floor((l0 > 0 ? l0 : 0) / cycle); k * cycle < l1; k++) {
+      // a region that was cut in the middle of a pattern begins that far into it
+      const ph = la ? 0 : (c.phase ?? 0)
+      const p0 = l0 + ph
+      const p1 = l1 + ph
+      for (let k = Math.floor((p0 > 0 ? p0 : 0) / cycle); k * cycle < p1; k++) {
         let pb = k * cycle
         for (let j = 0; j < nChain; j++) {
           const pat = pats[chain.length ? chain[j] : 0]
           if (!pat) continue
           const plen = pat.steps * STEP
-          if (pb < l1 && pb + plen + MAX_SWING > l0) {
-            const x0 = l0 - pb
-            const x1 = l1 - pb
+          if (pb < p1 && pb + plen + MAX_SWING > p0) {
+            const x0 = p0 - pb
+            const x1 = p1 - pb
             let from = Math.floor((x0 - MAX_SWING) / STEP)
             if (from < 0) from = 0
             let to = Math.ceil(x1 / STEP)
@@ -1030,7 +1070,7 @@ export class Engine {
             for (let st = from; st <= to; st++) {
               const t = st * STEP + (st & 1 ? sw * MAX_SWING : 0)
               if (t < x0 || t >= x1) continue
-              const beat = origin + pb + t
+              const beat = origin - ph + pb + t
               if (beat >= hardEnd - EPS) continue
               const idx = Math.round((beat - anchor) * spb)
               if (idx < iLo || idx >= iHi) continue
@@ -1075,8 +1115,11 @@ export class Engine {
     // once a recording has begun it runs on without a gap, also when the loop jumps back to before the place it began
     const recNow = this.rec && this.playing && tr.arm && (tr.recL !== null || b0 >= this.recStart - 1e-6)
     if (!tr.monitor && !recNow) return
-    const r = inR ?? inL
     const mode = tr.input
+    // Safari hands over a microphone as two inputs of which the second is perfectly silent. A real second input always
+    // has a little noise, so one that has given nothing at all for a second is not there: the other one is the sound.
+    const only = !inR || (this.quietR > this.sr && this.quietL <= this.sr) ? inL : this.quietL > this.sr && this.quietR <= this.sr ? inR : null
+    const r = inR ?? inL
     if (recNow && !tr.recL) {
       tr.recL = new Float32Array(REC_CHUNK)
       tr.recR = mode === 3 ? new Float32Array(REC_CHUNK) : null
@@ -1087,12 +1130,14 @@ export class Engine {
     for (let i = 0; i < seg; i++) {
       let l: number
       let rr: number
-      if (mode === 3) {
+      if (mode === 1) l = rr = inL[off + i]
+      else if (mode === 2) l = rr = r[off + i]
+      else if (only) l = rr = only[off + i]
+      else {
         l = inL[off + i]
         rr = r[off + i]
-      } else {
         // the mono mix is the average of the two inputs: a mono microphone arrives on both, and a plain sum would double it
-        l = rr = mode === 1 ? inL[off + i] : mode === 2 ? r[off + i] : inR ? (inL[off + i] + inR[off + i]) * 0.5 : inL[off + i]
+        if (mode !== 3) l = rr = (l + rr) * 0.5
       }
       if (tr.monitor) {
         tr.L[off + i] += l
@@ -1172,6 +1217,7 @@ export class Engine {
     const g = c.gain
     const fi = c.fadeIn * sr
     const fo = c.fadeOut * sr
+    const ph = loopS > 0 && !looped ? Math.round(loopPhase(c) * sr) % loopS : 0
     // each time round after the first, the step from the end of the repeat back to its beginning is smoothed over 5 ms
     const seam = loopS > 0 ? Math.min(loopS, Math.round(0.005 * sr)) : 0
     const last = offS + loopS - 1
@@ -1179,7 +1225,7 @@ export class Engine {
     const s1 = seam ? (last < c1.length ? c1[last] : 0) - (offS < c1.length ? c1[offS] : 0) : 0
     for (; i < end; i++, t++) {
       if (!looped && t >= lenS) break
-      const q = loopS > 0 ? t % loopS : t
+      const q = loopS > 0 ? (t + ph) % loopS : t
       const p = offS + q
       if (p >= c0.length) {
         if (loopS > 0) continue
@@ -1194,7 +1240,7 @@ export class Engine {
       }
       let a0 = c0[p]
       let a1 = c1[p]
-      if (q < seam && t >= loopS) {
+      if (q < seam && t + ph >= loopS) {
         const w = 1 - q / seam
         a0 += s0 * w * w
         a1 += s1 * w * w
@@ -1248,6 +1294,11 @@ export class Engine {
 }
 
 const HALF_PI = Math.PI / 2
+/** Is there anything at all in this stretch of an input? */
+function heard(b: Float32Array | null, n: number): boolean {
+  if (b) for (let i = 0; i < n; i++) if (b[i] !== 0) return true
+  return false
+}
 /** The track a loop from the library is heard on before it is used (the host makes it; it is not in the song). */
 export const AUDITION_ID = '__audition'
 

@@ -1,7 +1,8 @@
 /** Edit operations. Each one mutates a draft project inside store.update(). */
+import { cutTakes } from './takes'
 import { newPattern, newPlugin, patternClip } from './factory'
-import { barBeats, beatsToSec, clipBeats, clipTempo, DRUM_NOTES, patternBeats, secToBeats, STEP, stepBeat, uid } from './time'
-import type { Clip, ID, MidiClip, Note, PluginState, Project, Track } from './types'
+import { barBeats, beatsToSec, clipBeats, clipTempo, DRUM_NOTES, loopPhase, patternBeats, secToBeats, STEP, stepBeat, uid } from './time'
+import type { AudioClip, Clip, ID, MidiClip, Note, Pattern, PatternClip, PluginState, Project, Track } from './types'
 
 export function findClip(p: Project, clipId: ID | null): { track: Track; clip: Clip; index: number } | null {
   if (!clipId) return null
@@ -83,6 +84,53 @@ export function unroll(c: MidiClip) {
   c.loop = 0
 }
 
+/** Let a region of patterns begin this many beats into the round of its patterns: with the one that plays there, and as far into it. */
+function enterChain(c: PatternClip, patterns: Pattern[], beats: number) {
+  const chain = c.chain.length ? c.chain : [0]
+  const long = (i: number) => (patterns[i] ? patternBeats(patterns[i]) : 0)
+  const cycle = chain.reduce((a, i) => a + long(i), 0)
+  if (cycle <= 0) return
+  let t = ((beats % cycle) + cycle) % cycle
+  if (cycle - t < 1e-6) t = 0
+  let k = 0
+  while (k < chain.length - 1 && t >= long(chain[k]) - 1e-6) t -= long(chain[k++])
+  c.chain = [...chain.slice(k), ...chain.slice(0, k)]
+  if (t > 1e-6) c.phase = t
+  else delete c.phase
+}
+
+/**
+ * Let what a region plays begin this many seconds later (or earlier): further into the file, or into the rounds when it
+ * repeats. The rounds are counted on, not folded into the first, so that how far the start went can still be told.
+ */
+export function enterAudio(c: { offset: number; loop?: number; phase?: number }, sec: number) {
+  if (c.loop) c.phase = (c.phase ?? 0) + sec
+  else c.offset += sec
+}
+
+/** Switch the repeating of a region on (all of it repeats when it is drawn out longer) or off (it plays on from where it begins). */
+export function setRepeat(c: MidiClip | AudioClip, on: boolean) {
+  if (c.kind === 'audio') {
+    if (!on) c.offset += loopPhase(c)
+    delete c.phase
+  }
+  c.loop = on ? c.len : 0
+}
+
+/** Move the start of a recording to a beat, from where it was in `was`: later cuts from its front, earlier brings back what lies before it. */
+export function trimStart(c: AudioClip, was: AudioClip, to: number, bpm: number) {
+  const tempo = clipTempo(was, bpm)
+  let sec = beatsToSec(to - was.start, tempo)
+  // there is nothing before the beginning of the file
+  if (!was.loop) sec = Math.max(sec, -was.offset)
+  c.start = was.start + secToBeats(sec, tempo)
+  c.len = was.len - sec
+  c.offset = was.offset
+  c.phase = was.phase
+  enterAudio(c, sec)
+  if (!c.phase) delete c.phase
+}
+
 /** Split a region at a beat. Returns the id of the right-hand part. */
 export function splitClip(p: Project, clipId: ID, beat: number): ID | null {
   const f = findClip(p, clipId)
@@ -108,35 +156,19 @@ export function splitClip(p: Project, clipId: ID, beat: number): ID | null {
     right.len = len - at
     c.len = at
   } else if (c.kind === 'pattern' && right.kind === 'pattern') {
-    // rotate the chain so the right half continues where the left stopped
-    const chain = c.chain.length ? c.chain : [0]
-    let cycle = 0
-    for (const ci of chain) cycle += f.track.patterns[ci] ? patternBeats(f.track.patterns[ci]) : 0
-    if (cycle > 0) {
-      let t = at % cycle
-      let k = 0
-      while (k < chain.length) {
-        const pl = f.track.patterns[chain[k]] ? patternBeats(f.track.patterns[chain[k]]) : 0
-        if (t < pl - 1e-6) break
-        t -= pl
-        k++
-      }
-      right.chain = [...chain.slice(k % chain.length), ...chain.slice(0, k % chain.length)]
-    }
+    enterChain(right, f.track.patterns, (c.phase ?? 0) + at)
     right.len = len - at
     c.len = at
   } else if (c.kind === 'audio' && right.kind === 'audio') {
+    const was = JSON.parse(JSON.stringify(c)) as AudioClip
     const sec = beatsToSec(at, clipTempo(c, p.bpm))
-    right.offset = c.offset + (c.loop > 0 ? sec % c.loop : sec)
+    enterAudio(right, sec)
     right.len = c.len - sec
     right.fadeIn = 0.005
     c.len = sec
     c.fadeOut = 0.005
-    // each half is now its own piece of one take
-    delete c.takes
-    delete c.take
-    delete right.takes
-    delete right.take
+    // each half keeps its own half of every take, so the best of each can be picked
+    cutTakes(was, c, right, beat, p.bpm)
   }
   f.track.clips.push(right)
   return right.id
@@ -277,6 +309,12 @@ export function duplicateTrack(p: Project, id: ID): ID | null {
   return copy.id
 }
 
+/** Automation of an effect that is no longer on the track moves nothing: it goes with the effect. */
+export function dropLanes(t: Track) {
+  const here = new Set(['mix', t.inst?.id, ...t.fx.map((f) => f.id)])
+  if (t.auto.some((l) => !here.has(l.target.split(':')[0]))) t.auto = t.auto.filter((l) => here.has(l.target.split(':')[0]))
+}
+
 /** Move a track one place up or down. Buses stay below the other tracks. */
 export function moveTrack(p: Project, id: ID, dir: -1 | 1): boolean {
   const i = p.tracks.findIndex((t) => t.id === id)
@@ -335,7 +373,7 @@ export function patternToMidi(t: Track, c: Clip): Clip {
   if (c.kind !== 'pattern') return c
   const notes: Note[] = []
   const chain = c.chain.length ? c.chain : [0]
-  let at = 0
+  let at = -(c.phase ?? 0)
   for (let k = 0; at < c.len - 1e-6 && k < 4096; k++) {
     const pat = t.patterns[chain[k % chain.length]]
     if (!pat) break
@@ -343,7 +381,7 @@ export function patternToMidi(t: Track, c: Clip): Clip {
       for (let s = 0; s < pat.steps; s++) {
         const vel = pat.lanes[v][s]
         const b = at + stepBeat(s, t.swing)
-        if (vel > 0 && b < c.len - 1e-6) notes.push({ id: uid(), start: b, len: STEP * 0.5, pitch: DRUM_NOTES[v] ?? 36, vel })
+        if (vel > 0 && b > -1e-6 && b < c.len - 1e-6) notes.push({ id: uid(), start: b, len: STEP * 0.5, pitch: DRUM_NOTES[v] ?? 36, vel })
       }
     }
     at += patternBeats(pat)

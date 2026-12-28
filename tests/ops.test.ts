@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TEMPLATES, drawPattern, newPlugin, newTrack } from '../src/core/factory'
-import { changeInstrument, compatible, duplicateClip, duplicateTrack, findClip, moveTrack, nudgeClip, pasteClip, quantizeNotes, rippleDelete, shiftClipTrack, splitAt, splitClip, trimClip } from '../src/core/ops'
+import { changeInstrument, compatible, dropLanes, duplicateClip, duplicateTrack, findClip, moveTrack, nudgeClip, pasteClip, quantizeNotes, rippleDelete, shiftClipTrack, splitAt, splitClip, trimClip } from '../src/core/ops'
 import { barBeats, faderToGain, formatPos, gainToFader, stepBeat } from '../src/core/time'
 import { encodeWav } from '../src/core/wav'
 import { instTrack, midiClip, newProject, note, patternClip } from './helpers'
@@ -295,5 +295,20 @@ describe('cutting and moving regions', () => {
     expect(shiftClipTrack(p, id, 1)).toBe(b.id)
     expect(findClip(p, id)!.track.id).toBe(b.id)
     expect(shiftClipTrack(p, id, 1)).toBeNull()
+  })
+})
+
+describe('automation of an effect', () => {
+  it('goes with the effect when it is taken off the track, and only that', () => {
+    const t = instTrack('polysynth', undefined, 'Keys', 0)
+    const [a, b] = [newPlugin('tapedelay'), newPlugin('fuzz')]
+    t.fx = [a, b]
+    const lane = (target: string) => ({ id: target, target, on: true, points: [{ t: 0, v: 0.5 }] })
+    t.auto = [lane('mix:vol'), lane(`${t.inst!.id}:cutoff`), lane(`${a.id}:mix`), lane(`${b.id}:mix`)]
+    dropLanes(t)
+    expect(t.auto.length).toBe(4)
+    t.fx = [b]
+    dropLanes(t)
+    expect(t.auto.map((l) => l.target)).toEqual(['mix:vol', `${t.inst!.id}:cutoff`, `${b.id}:mix`])
   })
 })

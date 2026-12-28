@@ -30,7 +30,7 @@ const GRIDS: [string, number][] = [
 ]
 const BLACK = [false, true, false, true, false, false, true, false, true, false, true, false]
 /** Copied notes, with times measured from the first one. Shared by every region. */
-let copiedNotes: { start: number; len: number; pitch: number; vel: number }[] = []
+let copiedNotes: Omit<Note, 'id'>[] = []
 
 type Gesture =
   | { k: 'move' | 'resize'; x0: number; y0: number; orig: Map<string, Note>; anchor: string; moved: boolean; created: boolean; key: string }
@@ -162,7 +162,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     const ns = chosen()
     if (!ns.length) return false
     const t0 = Math.min(...ns.map((n) => n.start))
-    copiedNotes = ns.map((n) => ({ start: n.start - t0, len: n.len, pitch: n.pitch, vel: n.vel }))
+    copiedNotes = ns.map((n) => ({ start: n.start - t0, len: n.len, pitch: n.pitch, vel: n.vel, ...(n.hand ? { hand: n.hand } : {}) }))
     clipboard.kind = 'notes'
     ui.toast(`Copied ${ns.length} note${ns.length === 1 ? '' : 's'}`)
     return true
@@ -178,7 +178,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     }
     const g = gridRef.current
     t = Math.max(0, Math.floor(t / g + 1e-6) * g)
-    const made: Note[] = copiedNotes.map((n) => ({ id: uid(), start: t! + n.start, len: n.len, pitch: n.pitch, vel: n.vel })).filter((n) => n.start < c.len)
+    const made: Note[] = copiedNotes.map((n) => ({ id: uid(), start: t! + n.start, len: n.len, pitch: n.pitch, vel: n.vel, ...(n.hand ? { hand: n.hand } : {}) })).filter((n) => n.start < c.len)
     if (!made.length) return false
     edit((x) => {
       x.notes.push(...made)
@@ -288,6 +288,10 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
         { label: 'Move onto the grid', sep: true, onClick: () => edit((c) => quantizeNotes(c.notes, g, selRef.current)) },
         { label: 'Up an octave', hint: '⇧↑', onClick: () => nudge(0, 12) },
         { label: 'Down an octave', hint: '⇧↓', onClick: () => nudge(0, -12) },
+        // what a finger, a pen or the pitch wheel did while the note was recorded
+        ...(cl.notes.some((x) => selRef.current.has(x.id) && x.hand)
+          ? [{ label: 'Take out slides and swells', onClick: () => edit((c) => c.notes.forEach((x) => void (selRef.current.has(x.id) && delete x.hand))) }]
+          : []),
         { label: 'Delete', icon: 'trash', hint: '⌫', danger: true, sep: true, onClick: deleteNotes },
       ]
       openMenu(e, items, n === 1 ? (isDrum ? (rowNames()[rowNotes.indexOf(h.n.pitch)] ?? noteName(h.n.pitch)) : noteName(h.n.pitch)) : `${n} notes`)
@@ -381,6 +385,24 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
       if (selected) {
         g.strokeStyle = '#fff'
         g.lineWidth = 2
+        g.stroke()
+        g.lineWidth = 1
+      }
+      // a slide or a bend that was played: the way the pitch went
+      const hand = n.hand
+      if (hand && hand.some((v, i) => i % 3 === 1 && v !== 0)) {
+        g.strokeStyle = col('--text')
+        g.lineWidth = 1.5
+        g.beginPath()
+        let at = y + ROW / 2 - 0.5
+        g.moveTo(x, at)
+        for (let i = 0; i < hand.length && hand[i] < n.len; i += 3) {
+          if (hand[i + 2] < 0) continue
+          g.lineTo(x + hand[i] * v.ppb, at)
+          at = y + (0.5 - hand[i + 1]) * ROW - 0.5
+          g.lineTo(x + hand[i] * v.ppb, at)
+        }
+        g.lineTo(x + w, at)
         g.stroke()
         g.lineWidth = 1
       }

@@ -60,7 +60,7 @@ export function trackNotes(t: Track): { start: number; len: number; pitch: numbe
         if (c.loop <= 0) break
       }
     } else if (c.kind === 'pattern') {
-      let at = 0
+      let at = -(c.phase ?? 0)
       const chain = c.chain.length ? c.chain : [0]
       for (let k = 0; at < c.len - 1e-6 && k < 4096; k++) {
         const p = t.patterns[chain[k % chain.length]]
@@ -70,7 +70,7 @@ export function trackNotes(t: Track): { start: number; len: number; pitch: numbe
             const vel = p.lanes[v][s]
             if (!vel) continue
             const b = at + stepBeat(s, t.swing)
-            if (b < c.len - 1e-6) out.push({ start: c.start + b, len: 0.12, pitch: DRUM_NOTES[v] ?? 36, vel })
+            if (b > -1e-6 && b < c.len - 1e-6) out.push({ start: c.start + b, len: 0.12, pitch: DRUM_NOTES[v] ?? 36, vel })
           }
         }
         at += patternBeats(p)

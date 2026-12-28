@@ -7,8 +7,10 @@
  * always played, lower numbers only come in as "Complexity" goes up. That is
  * all a style is, so adding one is adding a few lines here.
  */
+import { defaults } from '../engine/plugin'
+import { getPlugin } from '../engine/registry'
 import { newPattern } from './factory'
-import { barBeats, STEP, uid } from './time'
+import { STEP, uid } from './time'
 import type { Pattern, Project, Track } from './types'
 
 export interface DrummerSettings {
@@ -49,6 +51,8 @@ export interface DrummerStyle {
   softRim?: boolean
   /** where it is found: a band's drummer, quiet playing, programmed beats, or rhythms from elsewhere */
   group: DrummerGroup
+  /** steps to a beat, when that is not four: six where a beat falls into three (6/8) */
+  beat?: number
   /** the kit it sounds right on (a preset of the drum machine); the drummer puts it on unless the player chose a kit */
   kit: string
 }
@@ -92,6 +96,74 @@ export const DRUMMER_STYLES: DrummerStyle[] = [
 
 export const drummerStyle = (id: string) => DRUMMER_STYLES.find((s) => s.id === id) ?? DRUMMER_STYLES[0]
 
+/** The bar the drummer writes in. */
+export interface Meter {
+  num: number
+  den: number
+}
+
+const COMMON: Meter = { num: 4, den: 4 }
+
+/** Counted in beats that fall into three, as 6/8 is in two of them. */
+export const inThrees = (m: Meter) => m.den >= 8 && m.num >= 6 && m.num % 3 === 0
+
+/** Steps in a bar. */
+export const meterSteps = (m: Meter) => (m.num * 16) / m.den
+
+/**
+ * The meter that one pattern holds in a song: a bar of it, or, where a bar is too short for a groove or longer than a
+ * pattern can be, a few bars together or an even part of one. So the patterns always come round with the bars.
+ */
+export function patternMeter(p: { sigNum: number; sigDen: number }): Meter {
+  let num = p.sigNum
+  for (let k = 2; meterSteps({ num, den: p.sigDen }) < 8; k++) num = p.sigNum * k
+  for (let k = 2; meterSteps({ num, den: p.sigDen }) > 32 && k <= p.sigNum; k++) if (p.sigNum % k === 0) num = p.sigNum / k
+  return { num, den: p.sigDen }
+}
+
+/** Where the four steps of a beat fall when the beat has six: long and short, as in a shuffle. */
+const THREES = [0, 2, 4, 5]
+
+/** A beat of four steps played as one of six. A voice that keeps time (hats, shaker, cymbals: `time`), with the beat and the "and" both played, plays every eighth, or every step. */
+function toThrees(cell: string, time: boolean): string {
+  const out = ['.', '.', '.', '.', '.', '.']
+  for (let i = 0; i < 4; i++) if (cell[i] !== '.') out[THREES[i]] = cell[i]
+  if (time && cell[0] !== '.' && cell[2] !== '.') {
+    if (out[2] === '.') out[2] = cell[2]
+    if (cell[1] !== '.' && cell[3] !== '.') out[1] = out[3] = cell[1] < cell[3] ? cell[1] : cell[3]
+  }
+  return out.join('')
+}
+
+/**
+ * A style in another meter. The styles are written in four; cutting that short after three beats, or after a beat and
+ * a half, left a bar that did not count as three-four or six-eight. So whole beats are chosen instead: the first, the
+ * ones with the snare, and the last, which leads on. `answer` takes the second half of the bar where that is the same
+ * groove with other kicks, for the variation. Meters it has no better idea for repeat the bar of four, as they did.
+ */
+export function styleIn(style: DrummerStyle, m: Meter, answer = false): DrummerStyle {
+  const threes = inThrees(m)
+  if (!threes && !(m.num === 3 && m.den === 4)) return style
+  const cell = (row: string, i: number) => row.slice(i * 4, i * 4 + 4)
+  // how strongly the snare (or what stands in for it) comes on a beat
+  const back = (i: number) => {
+    const at = (row: string | undefined) => (row && row[i * 4] !== '.' ? Number(row[i * 4]) : 0)
+    return Math.max(at(style.g.s), at(style.g.c)) || at(style.g.r) / 2
+  }
+  let beats: number[]
+  if (!threes) beats = back(2) > Math.max(back(1), back(3)) ? [0, 1, 2] : [0, 1, 3]
+  else {
+    const hit = [1, 2, 3].reduce((a, i) => (back(i) > back(a) ? i : a), 1)
+    const two = answer && hit === 1 && back(3) >= back(1) && style.g.k?.[8] === '9' ? [2, 3] : [0, hit]
+    const n = m.num / 3
+    beats = n === 2 ? two : n === 3 ? [0, 1, 3] : Array.from({ length: n }, (_, i) => i % 4)
+  }
+  const g: Record<string, string> = {}
+  for (const [k, row] of Object.entries(style.g)) g[k] = beats.map((i) => (threes ? toThrees(cell(row, i), 'hoabyg'.includes(k)) : cell(row, i))).join('')
+  // three to a beat is a swing already
+  return { ...style, g, ...(threes ? { swing: 0, beat: 6 } : {}) }
+}
+
 /** A repeatable random number in 0..1 from a few integers. */
 function rnd(seed: number, a: number, b: number, c = 0): number {
   let x = (Math.imul(seed | 0, 374761393) + Math.imul(a | 0, 668265263) + Math.imul(b | 0, 2246822519) + Math.imul(c | 0, 3266489917)) | 0
@@ -129,7 +201,7 @@ export function drummerBar(style: DrummerStyle, s: DrummerSettings, steps: numbe
     if (lane === undefined) continue
     if (lane === 1 && rim) lane = 3
     for (let i = 0; i < steps; i++) {
-      const ch = row[i % 16]
+      const ch = row[i % row.length]
       if (ch === '.' || ch === undefined) continue
       const n = (9 - Number(ch)) / 8 // 9 -> 0 (always) ... 1 -> 1 (only at full complexity)
       const was = need[lane][i]
@@ -171,8 +243,8 @@ export function drummerBar(style: DrummerStyle, s: DrummerSettings, steps: numbe
     for (let i = 0; i < steps; i++) {
       if (!on[lane][i]) continue
       const n = need[lane][i] ?? 0
-      const beat = i % 4 === 0
-      const eighth = i % 4 === 2
+      const beat = i % (style.beat ?? 4) === 0
+      const eighth = !beat && i % 2 === 0
       let vel: number
       if (ghosts[lane][i]) vel = 18 + 34 * s.loudness
       else if (lane === 4 || lane === 11) vel = base * (beat ? 0.86 : eighth ? 0.66 : 0.5) // hats and shaker lean on the beat
@@ -187,9 +259,9 @@ export function drummerBar(style: DrummerStyle, s: DrummerSettings, steps: numbe
 }
 
 /** Replace the end of a bar with a fill: a run round the snare and toms that grows towards the next bar. */
-export function drummerFill(lanes: number[][], s: DrummerSettings, steps: number): number[][] {
+export function drummerFill(lanes: number[][], s: DrummerSettings, steps: number, beat = 4): number[][] {
   const out = lanes.map((l) => l.slice())
-  const len = Math.min(steps, s.fills > 0.7 ? 8 : s.complexity < 0.25 ? 2 : 4)
+  const len = Math.min(steps, s.fills > 0.7 ? (steps < beat * 3 ? Math.max(6, beat) : beat * 2) : s.complexity < 0.25 ? 2 : beat)
   const from = steps - len
   const base = SOFTEST + 8 + (127 - SOFTEST - 8) * s.loudness
   for (let i = from; i < steps; i++) for (const lane of [1, 2, 3, 4, 5, 6, 7, 8, 11]) out[lane][i] = 0
@@ -202,7 +274,7 @@ export function drummerFill(lanes: number[][], s: DrummerSettings, steps: number
     // down the drums: snare, high tom, mid tom, low tom
     const lane = len <= 2 ? 1 : where < 0.34 ? 1 : where < 0.56 ? 8 : where < 0.78 ? 7 : 6
     out[lane][i] = clampVel(base * (0.7 + 0.3 * where) + (rnd(s.seed, 55, k) - 0.5) * 8)
-    if (i % 4 === 0) out[0][i] = clampVel(base * 0.9)
+    if (i % beat === 0) out[0][i] = clampVel(base * 0.9)
   }
   return out
 }
@@ -231,13 +303,14 @@ export function drummerChain(bars: number, fills: number): number[] {
 }
 
 /** The four patterns of a drummer part and the order they play in over a region of `bars` bars. */
-export function drummerPart(s: DrummerSettings, steps = 16, bars = 8): { patterns: number[][][]; chain: number[]; swing: number } {
-  const style = drummerStyle(s.style)
+export function drummerPart(s: DrummerSettings, meter: Meter = COMMON, bars = 8): { patterns: number[][][]; chain: number[]; swing: number } {
+  const steps = meterSteps(meter)
+  const style = styleIn(drummerStyle(s.style), meter)
   const main = drummerBar(style, s, steps, 1)
-  const alt = drummerBar(style, { ...s, complexity: Math.min(1, s.complexity + 0.12) }, steps, 2)
+  const alt = drummerBar(styleIn(drummerStyle(s.style), meter, true), { ...s, complexity: Math.min(1, s.complexity + 0.12) }, steps, 2)
   // the variation leans into the next bar: a kick just before it
   if (s.complexity > 0.4 && !alt[0][steps - 1] && !alt[0][steps - 2]) alt[0][steps - 1] = clampVel((SOFTEST + (124 - SOFTEST) * s.loudness) * 0.8)
-  const fill = s.fills > 0.05 ? drummerFill(alt, s, steps) : alt.map((l) => l.slice())
+  const fill = s.fills > 0.05 ? drummerFill(alt, s, steps, style.beat) : alt.map((l) => l.slice())
   const land = main.map((l) => l.slice())
   if (s.fills > 0.05 && s.loudness > 0.25) {
     // after a fill the groove comes back with a crash
@@ -245,6 +318,19 @@ export function drummerPart(s: DrummerSettings, steps = 16, bars = 8): { pattern
     land[4][0] = 0
   }
   return { patterns: [main, alt, fill, land], chain: drummerChain(bars, s.fills), swing: style.swing }
+}
+
+/** The kit a new drum machine comes with. */
+const FIRST_KIT = 'Deep Analog Kit'
+
+/** A track still has the kit it came with, or the one the drummer put on, just as it was: not one the player picked, and not one they turned a knob of. */
+export function kitIsDrummers(t: Track): boolean {
+  const def = getPlugin('drums')
+  const kit = def?.presets.find((k) => k.name === (t.drummer?.kit ?? FIRST_KIT))
+  if (!def || !kit || t.inst?.type !== 'drums' || t.inst.preset !== kit.name) return false
+  const base: Record<string, number> = { ...defaults(def), ...kit.params }
+  const now = t.inst.params
+  return Object.keys(base).every((k) => Math.abs((now[k] ?? base[k]) - base[k]) < 1e-6) && JSON.stringify(t.inst.data ?? null) === JSON.stringify(kit.data ?? null)
 }
 
 /**
@@ -255,11 +341,12 @@ export function drummerPart(s: DrummerSettings, steps = 16, bars = 8): { pattern
  */
 export function applyDrummer(p: Project, t: Track, s: DrummerSettings, regionId?: string | null): string | null {
   if (t.kind !== 'inst' || t.inst?.type !== 'drums') return null
-  const steps = Math.max(8, Math.min(32, Math.round(barBeats(p) / STEP)))
-  const bar = barBeats(p)
+  const meter = patternMeter(p)
+  const steps = meterSteps(meter)
+  const bar = steps * STEP
   const had = t.clips.find((c) => c.id === regionId && c.kind === 'pattern') ?? t.clips.find((c) => c.kind === 'pattern')
   // the order is written for the region it will play in, so a four-bar beat gets its fill too
-  const part = drummerPart(s, steps, had ? Math.max(1, Math.round(had.len / bar)) : 8)
+  const part = drummerPart(s, meter, had ? Math.max(1, Math.round(had.len / bar)) : 8)
   const names = ['A', 'B', 'C', 'D']
   for (let i = 0; i < 4; i++) {
     let pat: Pattern | undefined = t.patterns[i]

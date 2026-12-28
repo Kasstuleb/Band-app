@@ -1,4 +1,4 @@
-import { goHome, recordMenu } from './actions'
+import { goHome, recordMenu, setTempo } from './actions'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { host } from '../audio/host'
 import { formatPos, typedNumber } from '../core/time'
@@ -83,9 +83,8 @@ function Tempo() {
   const taps = useRef<number[]>([])
   useEffect(() => setTxt(String(bpm)), [bpm])
   const commit = (v: string) => {
-    const n = Math.min(300, Math.max(30, typedNumber(v) || bpm))
-    store.update((p) => void (p.bpm = Math.round(n * 10) / 10))
-    setTxt(String(Math.round(n * 10) / 10))
+    setTempo(typedNumber(v) || bpm)
+    setTxt(String(store.project.bpm))
   }
   return (
     <div className="tempo">

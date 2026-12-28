@@ -1,12 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { audioClip, midiClip, newProject, newTrack, note } from '../src/core/factory'
 import { splitClip } from '../src/core/ops'
-import { landAudio, landNotes, pickTake, setNoteTake, setTake, splitTakes } from '../src/core/takes'
+import { landAudio, landNotes, landPlayed, pickTake, setNoteTake, setTake, splitTakes } from '../src/core/takes'
 import { transpose } from '../src/core/transpose'
+import type { AudioClip, Track } from '../src/core/types'
 import { Engine, projectMessages, type FromEngine } from '../src/engine/engine'
 
 /** The loop over bars 2 and 3 (beats 4 to 12) came round this many times. */
 const round = (n: number) => Array.from({ length: n }, () => ({ from: 12, to: 4 }))
+
+/** Three passes of a loop over beats 4 to 12 at 120 bpm: two whole ones of four seconds, and one stopped after two and a half. The first plays. */
+function looped() {
+  const p = newProject()
+  p.bpm = 120
+  const t = newTrack('audio', 'Voice', 0)
+  const c = audioClip(4, 'a', 4, 'Take')
+  c.takes = splitTakes(10.5, 0, 4, round(2), 120)
+  c.take = 0
+  t.clips = [c]
+  p.tracks = [t]
+  return { p, t, c }
+}
 
 describe('takes from a loop recording', () => {
   it('a recording that went round the loop is cut into one take for each pass', () => {
@@ -49,20 +63,53 @@ describe('takes from a loop recording', () => {
     expect(c.take).toBe(0)
   })
 
-  it('a split region is two plain regions: neither half can jump to another take', () => {
-    const p = newProject()
-    const t = newTrack('audio', 'Voice', 0)
-    const c = audioClip(4, 'a', 4, 'Take')
-    c.takes = splitTakes(10.5, 0, 4, round(2), 120)
-    c.take = 0
-    t.clips = [c]
-    p.tracks = [t]
-    p.bpm = 120
+  it('split: each half has its own half of every take, so the best of both can be picked', () => {
+    const { p, t, c } = looped()
     const rid = splitClip(p, c.id, 6)
-    const right = t.clips.find((x) => x.id === rid)
-    expect(t.clips.length).toBe(2)
-    expect(t.clips[0].kind === 'audio' && t.clips[0].takes).toBeUndefined()
-    expect(right && right.kind === 'audio' && right.takes).toBeUndefined()
+    const right = t.clips.find((x) => x.id === rid)!
+    if (right.kind !== 'audio') throw new Error()
+    const lie = (x: AudioClip) => [x.start, +x.offset.toFixed(3), +x.len.toFixed(3)]
+    expect([lie(c), lie(right)]).toEqual([
+      [4, 0, 1],
+      [6, 1, 3],
+    ])
+    // the first bar from the third pass, the rest from the second
+    setTake(c, 2, 120)
+    setTake(right, 1, 120)
+    expect([lie(c), lie(right)]).toEqual([
+      [4, 8, 1],
+      [6, 5, 3],
+    ])
+  })
+
+  it('split past the end of a take: it is not a take of what lies after it', () => {
+    const { p, t, c } = looped()
+    // the third pass was stopped at beat 9
+    const id = splitClip(p, c.id, 10)
+    const right = t.clips.find((x) => x.id === id)!
+    if (right.kind !== 'audio') throw new Error()
+    expect([c.takes!.length, right.takes!.length]).toEqual([3, 2])
+    // and where only one is left there is nothing to pick
+    const { p: q, t: u, c: d } = looped()
+    d.takes = d.takes!.slice(1)
+    d.take = 0
+    d.offset = 4
+    const id2 = splitClip(q, d.id, 10)
+    const alone = u.clips.find((x) => x.id === id2)!
+    expect(alone.kind === 'audio' && [alone.takes, alone.take]).toEqual([undefined, undefined])
+  })
+
+  it('fades belong to the take they were made on', () => {
+    const { c } = looped()
+    c.fadeIn = 1
+    c.fadeOut = 0.5
+    setTake(c, 1, 120)
+    expect([c.fadeIn, c.fadeOut]).toEqual([0.005, 0.005])
+    c.fadeOut = 0.25
+    setTake(c, 0, 120)
+    expect([c.fadeIn, c.fadeOut]).toEqual([1, 0.5])
+    setTake(c, 1, 120)
+    expect(c.fadeOut).toBe(0.25)
   })
 })
 
@@ -173,15 +220,76 @@ describe('recording over something that is there', () => {
     expect(a.audioId).toBe('three')
   })
 
+  /** What is heard on a track: file, first and last beat, and where in the file it begins, in the order it lies. */
+  const heard = (t: Track) =>
+    t.clips
+      .map((c) => (c.kind === 'audio' ? ([c.audioId, c.start, +(c.start + c.len * 2).toFixed(3), +c.offset.toFixed(3), c.takes?.length ?? 1] as const) : (['', 0, 0, 0, 0] as const)))
+      .sort((x, y) => x[1] - y[1])
+
   it('as takes: a recording somewhere else on the track, or one that only brushes a region, stands on its own', () => {
     const { p, t } = song()
     landAudio(p, t, rec(0, 4, 'one'), 'takes')
     const far = rec(16, 4, 'two')
     expect(landAudio(p, t, far, 'takes').takes).toBe(1)
-    // begins in the last half second of an eight-beat region and runs on for four seconds
-    const next = rec(7, 4, 'three')
+    // begins a sixteenth before the end of an eight-beat region and runs on for four seconds
+    const next = rec(7.75, 4, 'three')
     expect(landAudio(p, t, next, 'takes')).toEqual({ id: next.id, takes: 1 })
     expect(t.clips.length).toBe(3)
+  })
+
+  it('as takes, over two regions: each gets its own part of the new recording, and only that is heard', () => {
+    const { p, t } = song()
+    landAudio(p, t, rec(0, 4, 'one'), 'takes') // beats 0 to 8
+    landAudio(p, t, rec(8, 4, 'two'), 'takes') // beats 8 to 16
+    const r = landAudio(p, t, rec(0, 8, 'new'), 'takes')
+    expect(heard(t)).toEqual([
+      ['new', 0, 8, 0.02, 2],
+      ['new', 8, 16, 4.02, 2],
+    ])
+    expect(r.takes).toBe(2)
+    // and each can go back to what it was by itself
+    const second = t.clips.find((c) => c.start === 8)!
+    if (second.kind === 'audio') setTake(second, 0, 120)
+    expect(heard(t)).toEqual([
+      ['new', 0, 8, 0.02, 2],
+      ['two', 8, 16, 0.02, 2],
+    ])
+  })
+
+  it('as takes, over a few bars in the middle of a long one: the rest of it is still heard', () => {
+    const { p, t } = song()
+    landAudio(p, t, rec(0, 16, 'one'), 'takes') // beats 0 to 32
+    const r = landAudio(p, t, rec(8, 4, 'new'), 'takes') // beats 8 to 16
+    expect(heard(t)).toEqual([
+      ['one', 0, 8, 0.02, 1],
+      ['new', 8, 16, 0.02, 2],
+      ['one', 16, 32, 8.02, 1],
+    ])
+    const mid = t.clips.find((c) => c.id === r.id)!
+    expect(mid.start).toBe(8)
+    if (mid.kind === 'audio') setTake(mid, 0, 120)
+    expect(heard(t)[1]).toEqual(['one', 8, 16, 4.02, 2])
+    // from the beginning of one, but only a little of it
+    const { p: q, t: u } = song()
+    landAudio(q, u, rec(0, 16, 'one'), 'takes')
+    landAudio(q, u, rec(0, 4, 'new'), 'takes')
+    expect(heard(u)).toEqual([
+      ['new', 0, 8, 0.02, 2],
+      ['one', 8, 32, 4.02, 1],
+    ])
+  })
+
+  it('as takes, from inside one region into the next', () => {
+    const { p, t } = song()
+    landAudio(p, t, rec(0, 4, 'one'), 'takes')
+    landAudio(p, t, rec(12, 6, 'two'), 'takes') // beats 12 to 24
+    landAudio(p, t, rec(4, 6, 'new'), 'takes') // beats 4 to 16
+    expect(heard(t)).toEqual([
+      ['one', 0, 4, 0.02, 1],
+      ['new', 4, 12, 0.02, 2],
+      ['new', 12, 16, 4.02, 2],
+      ['two', 16, 24, 2.02, 1],
+    ])
   })
 
   it('as takes: the passes of a loop recording all join the region they were played over', () => {
@@ -377,6 +485,45 @@ describe('regions of notes with takes', () => {
     setNoteTake(r, 0)
     expect(lie(c)).toEqual([[60, 1, 1]])
     expect(lie(r)).toEqual([[61, 1, 1]])
+  })
+
+  it('more than eight passes: every one of them is kept', () => {
+    const { c } = withTakes()
+    for (let i = 0; i < 12; i++) landNotes(c, [note(2, 1, 80 + i)], 0, 8, 'takes')
+    expect(c.takes!.length).toBe(14)
+    setNoteTake(c, 0)
+    expect(c.notes.map((n) => n.pitch)).toEqual([60, 61])
+  })
+
+  it('played over two regions: each note is a take of the region it was played over', () => {
+    const t = newTrack('inst', 'Keys', 0)
+    const a = midiClip(0, 8, [note(1, 1, 60)])
+    const b = midiClip(8, 8, [note(1, 1, 61)])
+    t.clips = [a, b]
+    // the first note of the second region is struck a hair early, and the last one rings on past its end
+    const r = landPlayed(t, [note(2, 1, 70), note(7.95, 1, 71), note(14, 3, 72)], 0, 17, 'takes', 4)
+    expect(r!.takes).toBe(2)
+    expect(t.clips).toHaveLength(2)
+    expect(lie(a)).toEqual([[70, 2, 1]])
+    expect([a.len, b.len]).toEqual([8, 12])
+    expect(b.notes.map((n) => [n.pitch, +n.start.toFixed(3), +n.len.toFixed(3)])).toEqual([
+      [71, 0, 0.95],
+      [72, 6, 3],
+    ])
+    setNoteTake(b, 0)
+    expect(lie(b)).toEqual([[61, 1, 1]])
+  })
+
+  it('played on past the end of a region: it grows, but not over the next one, and a chord held into that is not cut', () => {
+    const t = newTrack('inst', 'Keys', 0)
+    const a = midiClip(0, 4, [])
+    const b = midiClip(6, 4, [note(0, 1, 61)])
+    t.clips = [a, b]
+    landPlayed(t, [note(1, 1, 70), note(4.5, 1, 71)], 0, 6, 'takes', 4)
+    expect([a.len, t.clips.length, lie(b)]).toEqual([6, 2, [[61, 0, 1]]])
+    landPlayed(t, [note(5, 4, 72)], 0, 9, 'layer', 4)
+    expect(a.len).toBe(9)
+    expect(a.notes.map((n) => n.pitch)).toEqual([70, 71, 72])
   })
 
   it('moved up in pitch: the take that is not playing goes along', () => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { host } from '../audio/host'
-import { anyClip } from '../core/ops'
-import { barBeats, beatsToSec, clipTempo, secToBeats } from '../core/time'
+import { anyClip, setRepeat } from '../core/ops'
+import { barBeats, beatsToSec, clipTempo, loopPhase, secToBeats } from '../core/time'
 import type { AudioClip, Track } from '../core/types'
 import { P } from '../engine/plugin'
 import { store, useProject } from '../state/store'
@@ -152,7 +152,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
     if (host.playing && !clipKey.startsWith('slot:')) {
       let t = beatsToSec(host.now() - cl.start, clipTempo(cl, store.project.bpm))
       if (t >= 0 && t <= cl.len) {
-        if (cl.loop > 0) t %= cl.loop
+        if (cl.loop > 0) t = (t + loopPhase(cl)) % cl.loop
         g.fillStyle = col('--play')
         g.fillRect(xOf(cl.offset + t, w), 0, 2, h)
       }
@@ -192,7 +192,7 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
           Normalize
         </button>
         <IconBtn icon="split" label="Split at playhead" onClick={splitSelectedClip} />
-        <IconBtn icon="loop" label="Loop this region when stretched" className="tb-x" on={clip.loop > 0} onClick={() => edit((c) => void (c.loop = c.loop > 0 ? 0 : c.len))} />
+        <IconBtn icon="loop" label="Loop this region when stretched" className="tb-x" on={clip.loop > 0} onClick={() => edit((c) => setRepeat(c, c.loop <= 0))} />
         <span className="shift tb-x" role="group" aria-label="Pitch of this recording">
           <span className="shift-name">Pitch</span>
           <IconBtn icon="down" label="Down a half step" disabled={(clip.semis ?? 0) <= -AUDIO_REACH} onClick={() => moveMusic('region', { semis: -1 }, clipKey, true)} />

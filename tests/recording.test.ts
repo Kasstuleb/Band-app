@@ -300,6 +300,94 @@ describe('recording, from the button to the region', () => {
   })
 })
 
+describe('slides, bends and swells', () => {
+  const keys = () => {
+    const t = notesTrack()
+    t.inst = { ...t.inst!, type: 'polysynth' }
+    return t
+  }
+  it('are recorded with the note they were made on, and the fall it was left with', async () => {
+    open([keys()])
+    const id = store.project.tracks[0].id
+    await host.record()
+    beats(1)
+    host.noteOn(id, 60, 100)
+    beats(1)
+    host.touch(id, 60, 1.5, 1)
+    beats(0.5)
+    host.touch(id, 60, 0, 0.5)
+    beats(0.5)
+    // a flick arrives in the same moment as the end of the note
+    host.touch(id, 60, 0, -1)
+    host.noteOff(id, 60)
+    beats(1)
+    // nothing is being held: this belongs to no note
+    host.touch(id, 60, 2, 1)
+    beats(1)
+    await stop()
+    const h = midi()[0].notes[0].hand!
+    expect(h.map((x) => +x.toFixed(1))).toEqual([1, 1.5, 1, 1.5, 0, 0.5, 2, 0, -1])
+    expect(midi()[0].notes.length).toBe(1)
+  })
+  it('a plain note has none, and what is played without Record leaves nothing behind', async () => {
+    open([keys()])
+    const id = store.project.tracks[0].id
+    await host.record()
+    host.noteOn(id, 60, 100)
+    beats(1)
+    host.noteOff(id, 60)
+    await stop()
+    expect('hand' in midi()[0].notes[0]).toBe(false)
+  })
+  it('are heard when the song plays: the pitch goes where the finger took it', async () => {
+    open([keys()])
+    const id = store.project.tracks[0].id
+    const p = store.project
+    const c = midiClip(0, 8, [{ ...note(0, 6, 69), hand: [2, 12, 1] }])
+    store.update((d) => void (d.tracks[0].clips = [c]))
+    expect(p.tracks[0].id).toBe(id)
+    host.play()
+    const crossings = (sec: number) => {
+      let n = 0
+      let was = 0
+      for (let k = Math.round((sec * SR) / N); k > 0; k--) {
+        engine.process(L, R, null, null, N)
+        for (const x of L) {
+          if (was <= 0 && x > 0) n++
+          was = x
+        }
+      }
+      return n / sec
+    }
+    crossings(0.2)
+    const before = crossings(0.6)
+    crossings(0.4)
+    const after = crossings(0.6)
+    expect(after / before).toBeGreaterThan(1.7)
+  })
+})
+
+describe('how late things are heard', () => {
+  it('a note is moved by the way out to the ear only, not by the way in of an open microphone or its trim', async () => {
+    open([notesTrack()])
+    Object.assign(host.ctx!, { outputLatency: 0.05 })
+    inner.stream = { getAudioTracks: () => [{ getSettings: () => ({ latency: 0.1 }) }] }
+    host.latencyMs = 40
+    expect(host.latency()).toBeCloseTo(0.19, 5)
+    await host.record()
+    beats(1)
+    host.noteOn(store.project.tracks[0].id, 60, 100)
+    beats(1)
+    host.noteOff(store.project.tracks[0].id, 60)
+    await stop()
+    host.latencyMs = 0
+    inner.stream = null
+    // a twentieth of a second is a tenth of a beat at 120
+    expect(midi()[0].notes[0].start).toBeCloseTo(0.9, 1)
+    expect(Math.abs(midi()[0].notes[0].start - 0.9)).toBeLessThan(0.02)
+  })
+})
+
 describe('opening the microphone', () => {
   const mic = (state: 'live' | 'ended') => {
     const track = { readyState: state, label: 'Mic', stop() {}, getSettings: () => ({}) }
@@ -308,7 +396,7 @@ describe('opening the microphone', () => {
   const wire = (getUserMedia: () => Promise<unknown>) => {
     vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
     const node = { connect() {}, disconnect() {} }
-    Object.assign(host.ctx!, { createMediaStreamSource: () => node, createAnalyser: () => node })
+    Object.assign(host.ctx!, { createMediaStreamSource: () => node, createAnalyser: () => ({ ...node }), createChannelSplitter: () => node })
   }
   const refused = (name: string) => () => Promise.reject(Object.assign(new Error(name), { name }))
 
@@ -321,6 +409,23 @@ describe('opening the microphone', () => {
     inner.stream = mic('ended')
     expect(await host.enableInput()).toBe(true)
     expect(asked).toBe(1)
+  })
+
+  it('says when only the first of the two inputs gives any sound', async () => {
+    const node = { connect() {}, disconnect() {} }
+    const sides = [0.2, 0]
+    let made = 0
+    wire(async () => mic('live'))
+    Object.assign(host.ctx!, { createAnalyser: () => ({ ...node, ...((v) => ({ getFloatTimeDomainData: (b: Float32Array) => b.fill(sides[v]) }))(made++) }) })
+    inner.stream = mic('ended')
+    await host.enableInput()
+    expect(host.oneInput()).toBe(false)
+    // the light shows the louder of the two, not half of it
+    expect(host.inputLevel()).toBeCloseTo(0.2, 5)
+    expect(host.oneInput()).toBe(true)
+    sides[1] = 0.001
+    host.inputLevel()
+    expect(host.oneInput()).toBe(false)
   })
 
   it('says why it could not be opened', async () => {

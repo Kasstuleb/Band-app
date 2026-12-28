@@ -9,7 +9,7 @@
  * ("the root", "the fifth", "the chord, strummed") rather than as fixed
  * pitches, which is what lets them move to any key.
  */
-import { DRUMMER_DEFAULT, drummerPart, drummerStyle, type DrummerSettings } from './drummer'
+import { DRUMMER_DEFAULT, drummerPart, drummerStyle, meterSteps, patternMeter, type DrummerSettings, type Meter } from './drummer'
 import { instTrack, midiClip, newPattern, note, patternClip } from './factory'
 import { barBeats, DRUM_NOTES, MAX_SWING, STEP } from './time'
 import type { ID, Project, Track } from './types'
@@ -477,12 +477,12 @@ export function loopNotes(l: Loop, key: SongKey = KEY_DEFAULT): LoopNote[] {
 }
 
 /** A drum loop as patterns for the step grid and the order they play in. */
-export function loopDrums(l: Loop, steps = 16): { patterns: number[][][]; chain: number[]; swing: number; steps: number } | null {
+export function loopDrums(l: Loop, meter?: Meter): { patterns: number[][][]; chain: number[]; swing: number; steps: number } | null {
   if (!l.drummer) return null
-  const part = drummerPart(l.drummer, steps)
+  const part = drummerPart(l.drummer, meter)
   // four bars that go round: the groove, a variation, the groove, and a bar that ends in a fill
   const chain = l.bars >= 4 ? [0, 1, 0, 2] : l.bars === 2 ? [0, 1] : [0]
-  return { patterns: part.patterns, chain, swing: part.swing, steps }
+  return { patterns: part.patterns, chain, swing: part.swing, steps: part.patterns[0][0].length }
 }
 
 // ------------------------------------------------------------------ into the song
@@ -497,6 +497,9 @@ function roomAt(t: Track, at: number, len: number, bar: number): number {
 }
 
 const TRACK_VOL: Record<LoopKind, number> = { drums: 0.85, bass: 0.8, chords: 0.5, melody: 0.6 }
+
+/** The drummer was given the same things to play: which kit it is on does not matter. */
+const samePart = (a: DrummerSettings, b: DrummerSettings) => a.style === b.style && a.complexity === b.complexity && a.loudness === b.loudness && a.fills === b.fills && a.seed === b.seed
 
 const emptyBeat = (t: Track) => !t.clips.some((c) => c.kind === 'pattern') && t.patterns.every((p) => p.lanes.every((lane) => lane.every((v) => !v)))
 
@@ -542,10 +545,11 @@ export function addLoop(p: Project, l: Loop, at: number, trackId?: ID | null, fr
   }
   const start = roomAt(t, Math.max(0, Math.floor(at / bar + 1e-6) * bar), len, bar)
   let clipId: ID
-  if (l.kind === 'drums' && l.drummer && (emptyBeat(t) || (t.drummer && t.drummer.style === l.drummer.style && JSON.stringify(t.drummer) === JSON.stringify(l.drummer)))) {
+  if (l.kind === 'drums' && l.drummer && (emptyBeat(t) || (t.drummer && samePart(t.drummer, l.drummer)))) {
     // on a drum track with no beat of its own the loop becomes patterns, to be changed in the grid or by the drummer
-    const steps = Math.max(8, Math.min(32, Math.round(bar / STEP)))
-    const d = loopDrums(l, steps)!
+    const meter = patternMeter(p)
+    const steps = meterSteps(meter)
+    const d = loopDrums(l, meter)!
     const names = ['A', 'B', 'C', 'D']
     for (let i = 0; i < 4; i++) {
       if (!t.patterns[i]) t.patterns[i] = newPattern(names[i], steps)
@@ -553,7 +557,9 @@ export function addLoop(p: Project, l: Loop, at: number, trackId?: ID | null, fr
       t.patterns[i].lanes = d.patterns[i]
     }
     t.swing = d.swing
-    t.drummer = { ...l.drummer }
+    // the kit a loop brought is the drummer's: another style may bring its own, as long as nobody chose or changed it
+    const kit = made ? l.preset : t.drummer?.kit
+    t.drummer = { ...l.drummer, ...(kit ? { kit } : {}), ...(t.drummer?.autoKit === false ? { autoKit: false } : {}) }
     const c = patternClip(start, len, d.chain, l.name)
     t.clips.push(c)
     clipId = c.id

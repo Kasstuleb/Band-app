@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { host } from '../audio/host'
 import { midiSupported } from '../audio/midi'
 import { newPlugin } from '../core/factory'
-import { findPlugin, fxList } from '../core/ops'
+import { dropLanes, findPlugin, fxList } from '../core/ops'
 import { VibratoButton } from './Vibrato'
 import { nearestNote } from '../core/pitch'
 import type { ID, PluginState, Track } from '../core/types'
@@ -447,7 +447,9 @@ function DrumEffects({ track }: { track: Track }) {
     else
       store.update((p) => {
         const t = p.tracks.find((x) => x.id === track.id)
-        if (t) t.fx = []
+        if (!t) return
+        t.fx = []
+        dropLanes(t)
       })
     playExample(track.id, 'drums')
   }
@@ -517,6 +519,8 @@ function AudioInput({ track }: { track: Track }) {
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
   const [lat, setLat] = useState(host.latencyMs)
   const bar = useRef<HTMLSpanElement>(null)
+  /** only the first input gives any sound */
+  const [one, setOne] = useState(false)
   const set = (fn: (t: Track) => void) =>
     store.update(
       (p) => {
@@ -545,6 +549,7 @@ function AudioInput({ track }: { track: Track }) {
     const el = bar.current
     if (!el) return
     const lvl = host.inputLevel()
+    if (host.oneInput() !== one) setOne(!one)
     const db = lvl > 0.00001 ? 20 * Math.log10(lvl) : -100
     el.style.width = `${Math.max(0, Math.min(100, ((db + 60) / 60) * 100))}%`
     el.style.background = lvl > 0.97 ? 'var(--rec)' : '#7ddc6e'
@@ -591,6 +596,11 @@ function AudioInput({ track }: { track: Track }) {
           </select>
         </label>
       </div>
+      {inputOn && one && track.input >= 2 ? (
+        <p className="hint" role="status">
+          Nothing arrives at input 2. Either nothing is plugged in there, or this browser passes on only the first input of the interface, as Safari does on an iPad, iPhone and Mac. Plug into input 1{track.input === 2 ? ' and pick it here' : ''}.
+        </p>
+      ) : null}
       {inputOn ? <Tuner /> : null}
       {inputOn ? (
         <div className="form-row in-level" role="img" aria-label="Input level">
@@ -690,6 +700,8 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
     store.update((p) => {
       const l = fxList(p, trackId)
       if (l) fn(l)
+      const t = p.tracks.find((x) => x.id === trackId)
+      if (t) dropLanes(t)
     })
   const add = (type: string) => {
     const [pl] = tuneToSong([newPlugin(type)], store.project.key)

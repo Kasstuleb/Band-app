@@ -1,6 +1,6 @@
 import { getPlugin } from '../src/engine/registry'
 import { describe, expect, it } from 'vitest'
-import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_GROUPS, DRUMMER_STYLES, drummerBar, drummerChain, drummerPart, drummerStyle, type DrummerSettings } from '../src/core/drummer'
+import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_GROUPS, DRUMMER_STYLES, drummerBar, drummerChain, drummerPart, drummerStyle, kitIsDrummers, type DrummerSettings } from '../src/core/drummer'
 import { instTrack, midiClip, newProject, patternClip } from '../src/core/factory'
 
 const hits = (lanes: number[][], lane?: number) => (lane === undefined ? lanes : [lanes[lane]]).reduce((a, l) => a + l.filter((v) => v > 0).length, 0)
@@ -183,6 +183,67 @@ describe('the drummer', () => {
     expect(d.patterns[0].lanes[0].length).toBe(12)
     expect(d.clips[0].len).toBe(24)
   })
+  /** Which steps of a voice are played: x or a dot. */
+  const row = (lane: number[]) => lane.map((v) => (v ? 'x' : '.')).join('')
+
+  it('three-four is a bar of three: the last beat leads on into the next bar', () => {
+    const { patterns } = drummerPart(S({ style: 'rock', complexity: 0.3 }), { num: 3, den: 4 })
+    expect(row(patterns[0][0])).toBe('x...........')
+    expect(row(patterns[0][1])).toBe('....x...x...')
+    expect(row(patterns[0][4])).toBe('x.x.x.x.x.x.')
+    // where the snare lands once a bar it still does, on the last beat
+    expect(row(drummerPart(S({ style: 'halftime', complexity: 0 }), { num: 3, den: 4 }).patterns[0][1])).toBe('........x...')
+  })
+
+  it('six-eight is two beats of three eighths, with the snare on the second, in every style and at every setting', () => {
+    const m = { num: 6, den: 8 }
+    const rock = drummerPart(S({ style: 'rock', complexity: 0 }), m)
+    expect(row(rock.patterns[0][0])).toBe('x...........')
+    expect(row(rock.patterns[0][1])).toBe('......x.....')
+    expect(row(rock.patterns[0][4])).toBe('x.x.x.x.x.x.')
+    for (const st of DRUMMER_STYLES)
+      for (const complexity of [0, 0.5, 1]) {
+        const part = drummerPart(S({ style: st.id, complexity, loudness: 0.6 }), m)
+        // three to a beat swings by itself
+        expect(part.swing, st.id).toBe(0)
+        for (const i of [0, 1]) {
+          const at = (s: number) => part.patterns[i].reduce((a, l) => a + (l[s] ? 1 : 0), 0)
+          expect(at(0), `${st.id} ${complexity} ${i}`).toBeGreaterThan(0)
+          if (complexity > 0) expect(at(6), `${st.id} ${complexity} ${i}`).toBeGreaterThan(0)
+        }
+      }
+    // the fill is the last beat, and longer with fills turned up
+    const from = (lanes: number[][]) => Math.min(...[1, 6, 7, 8].flatMap((l) => lanes[l].flatMap((v, i) => (v && !(l === 1 && i === 0) ? [i] : []))))
+    expect(from(drummerPart(S({ complexity: 0.6, fills: 0.5 }), m).patterns[2])).toBe(6)
+    expect(drummerPart(S({}), { num: 12, den: 8 }).patterns[0][0].length).toBe(24)
+  })
+
+  it('a bar too short or too long for one pattern: the patterns still come round with the bars', () => {
+    for (const [sigNum, sigDen, steps] of [[4, 4, 16], [3, 8, 12], [2, 8, 8], [3, 16, 9], [5, 4, 20], [7, 8, 14], [9, 4, 12], [12, 4, 24], [12, 2, 32], [7, 2, 8]]) {
+      const p = newProject()
+      p.sigNum = sigNum
+      p.sigDen = sigDen
+      const d = instTrack('drums', 'Club Punch Kit', 'Drums', 0)
+      p.tracks = [d]
+      applyDrummer(p, d, S({ style: 'rock' }))
+      expect(d.patterns[0].steps, `${sigNum}/${sigDen}`).toBe(steps)
+      const bar = (sigNum * 16) / sigDen
+      expect(Math.min(bar % steps, steps % bar), `${sigNum}/${sigDen}`).toBe(0)
+    }
+  })
+
+  it('the kit is the drummer’s to change until the player picks one or turns a knob of it', () => {
+    const d = instTrack('drums', undefined, 'Drums', 0)
+    expect(kitIsDrummers(d)).toBe(true)
+    const knob = Object.keys(d.inst!.params)[0]
+    d.inst!.params[knob] += 0.1
+    expect(kitIsDrummers(d)).toBe(false)
+    const own = instTrack('drums', 'Club Punch Kit', 'Drums', 0)
+    expect(kitIsDrummers(own)).toBe(false)
+    own.drummer = S({ kit: 'Club Punch Kit' })
+    expect(kitIsDrummers(own)).toBe(true)
+  })
+
   it('has quiet styles as well as loud ones, each with a kit that exists, and plays softly when asked to', () => {
     const kits = new Set(getPlugin('drums')!.presets.map((k) => k.name))
     for (const st of DRUMMER_STYLES) {

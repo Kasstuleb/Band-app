@@ -5,8 +5,9 @@
  */
 import { Capture, writePlayed } from '../core/capture'
 import { follows, isStretched, playProject, playTrack, stretchesNeeded } from '../core/follow'
-import { eraseNotes, landAudio, landNotes, pickTake, setTake, splitTakes, type Wrap } from '../core/takes'
+import { landAudio, landPlayed, pickTake, setTake, splitTakes, type Wrap } from '../core/takes'
 import { audioClip, instTrack, midiClip, note } from '../core/factory'
+import { addHand, cutHand } from '../core/hand'
 import { isOnboardMic, isTabletMic, takeGain } from '../core/level'
 import { KEY_DEFAULT, loopBeats, loopNotes, type Loop, type LoopNote } from '../core/loops'
 import { detectPitch } from '../core/pitch'
@@ -26,10 +27,18 @@ import { store } from '../state/store'
 import { local } from '../state/claude'
 import { ui } from '../state/ui'
 
+/** A key that is down while recording: when it was struck, how hard, and what the hand has done to the note since. */
+interface OpenNote {
+  beat: number
+  vel: number
+  hand: number[]
+}
+const played = (pitch: number, o: OpenNote, len: number): Note => ({ id: uid(), start: o.beat, len, pitch, vel: o.vel, ...(o.hand.length ? { hand: o.hand } : {}) })
+
 /** Notes being recorded on one track: those of the pass that is running, and the passes of the loop before it. */
 interface RecNotes {
   passes: { notes: Note[]; from: number; to: number }[]
-  open: Map<number, { beat: number; vel: number }>
+  open: Map<number, OpenNote>
   notes: Note[]
 }
 export interface RecAudio {
@@ -102,7 +111,10 @@ class Host {
   private capture = new Capture()
   private stream: MediaStream | null = null
   private src: MediaStreamAudioSourceNode | null = null
-  private meter: AnalyserNode | null = null
+  /** one for each of the two inputs */
+  private meter: AnalyserNode[] | null = null
+  /** which of the two inputs have given any sound at all since the input was opened */
+  private inputSeen = [false, false]
   private meterBuf: Float32Array<ArrayBuffer> | null = null
   private tuneBuf: Float32Array<ArrayBuffer> | null = null
   /** notes sounded by a tap, "track:note" -> the timer that ends them */
@@ -932,7 +944,7 @@ class Host {
       }
       const id = deviceId ?? local.get('band.input') ?? undefined
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, ...(id ? { deviceId: { ideal: id } } : {}) },
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, ...(id ? { deviceId: { ideal: id } } : {}) },
       })
       this.src?.disconnect()
       this.stream?.getTracks().forEach((t) => t.stop())
@@ -940,12 +952,18 @@ class Host {
       this.src = this.ctx!.createMediaStreamSource(stream)
       this.src.connect(this.node!)
       // a tap for the level light: it goes nowhere, so it is never heard
-      this.meter = this.ctx!.createAnalyser()
-      // long enough for the tuner to see several cycles of a bass's lowest string
-      this.meter.fftSize = 8192
+      const split = this.ctx!.createChannelSplitter(2)
+      this.src.connect(split)
+      this.meter = [0, 1].map((c) => {
+        const m = this.ctx!.createAnalyser()
+        // long enough for the tuner to see several cycles of a bass's lowest string
+        m.fftSize = 8192
+        split.connect(m, c)
+        return m
+      })
+      this.inputSeen = [false, false]
       this.meterBuf = new Float32Array(1024)
       this.tuneBuf = new Float32Array(8192)
-      this.src.connect(this.meter)
       if (deviceId) local.set('band.input', deviceId)
       ui.set({ inputOn: true })
       return true
@@ -989,13 +1007,24 @@ class Host {
     const m = this.meter
     const buf = this.meterBuf
     if (!m || !buf) return 0
-    m.getFloatTimeDomainData(buf)
     let pk = 0
-    for (let i = 0; i < buf.length; i++) {
-      const a = buf[i] < 0 ? -buf[i] : buf[i]
-      if (a > pk) pk = a
-    }
+    m.forEach((side, c) => {
+      side.getFloatTimeDomainData(buf)
+      for (let i = 0; i < buf.length; i++) {
+        const a = buf[i] < 0 ? -buf[i] : buf[i]
+        if (a > 0) this.inputSeen[c] = true
+        if (a > pk) pk = a
+      }
+    })
     return pk
+  }
+
+  /**
+   * Sound arrives at the first input and none at all at the second: a microphone, or a browser that passes on only one
+   * input of an interface (Safari does). Known once the level has been looked at for a moment.
+   */
+  oneInput(): boolean {
+    return this.inputSeen[0] && !this.inputSeen[1]
   }
 
   /** The pitch in Hz of the note coming in at the input, or 0 when there is no clear note. For the tuner. */
@@ -1003,7 +1032,10 @@ class Host {
     const m = this.meter
     const buf = this.tuneBuf
     if (!m || !buf || !this.ctx) return 0
-    m.getFloatTimeDomainData(buf)
+    m[0].getFloatTimeDomainData(buf)
+    const other = new Float32Array(buf.length)
+    m[1].getFloatTimeDomainData(other)
+    for (let i = 0; i < buf.length; i++) buf[i] += other[i]
     return detectPitch(buf, this.ctx.sampleRate)
   }
 
@@ -1012,11 +1044,17 @@ class Host {
     return this.stream?.getAudioTracks()[0]?.label ?? ''
   }
 
-  /** Estimated round-trip latency in seconds, used to line recordings up with what was heard. */
+  /** How long the song takes to reach the ear, in seconds. Notes are played along to what is heard, so they are this late. */
+  private heardLate(): number {
+    const ctx = this.ctx
+    return ctx ? (ctx as AudioContext & { outputLatency?: number }).outputLatency || ctx.baseLatency || 0 : 0
+  }
+
+  /** Estimated round-trip latency in seconds, used to line recordings of sound up with what was heard. */
   latency(): number {
     const ctx = this.ctx
     if (!ctx) return 0
-    const out = (ctx as AudioContext & { outputLatency?: number }).outputLatency || ctx.baseLatency || 0
+    const out = this.heardLate()
     const settings = this.stream?.getAudioTracks()[0]?.getSettings() as (MediaTrackSettings & { latency?: number }) | undefined
     return out + (settings?.latency ?? 0) + this.latencyMs / 1000
   }
@@ -1067,16 +1105,29 @@ class Host {
         let r = this.recNotes.get(m.id)
         if (!r) this.recNotes.set(m.id, (r = { passes: [], open: new Map(), notes: [] }))
         const p = store.project
-        const beat = m.beat - secToBeats(this.latency(), p.bpm)
+        // (the way in through a microphone, and the trim for it, are no business of a note)
+        const beat = m.beat - secToBeats(this.heardLate(), p.bpm)
         // the note of this key that is still open ends here: it was let go, or struck again while the pedal held it
         const o = r.open.get(m.note)
         if (o) {
           r.open.delete(m.note)
           let len = beat - o.beat
           if (len <= 0) len = p.loop.on ? Math.max(0.05, p.loop.end - o.beat) : 0.1
-          r.notes.push({ id: uid(), start: o.beat, len: Math.max(0.03, len), pitch: m.note, vel: o.vel })
+          r.notes.push(played(m.note, o, Math.max(0.03, len)))
         }
-        if (m.on) r.open.set(m.note, { beat, vel: m.vel })
+        if (m.on) r.open.set(m.note, { beat, vel: m.vel, hand: [] })
+        break
+      }
+      case 'recTouch': {
+        const r = this.recNotes.get(m.id)
+        const beat = m.beat - secToBeats(this.heardLate(), store.project.bpm)
+        const o = r?.open.get(m.note)
+        if (o) addHand(o.hand, beat - o.beat, m.bend, m.press)
+        else if (m.press < 0) {
+          // a flick as the finger leaves arrives together with the end of the note
+          const n = r?.notes.findLast((x) => x.pitch === m.note && beat - x.start - x.len < 0.1)
+          if (n) addHand((n.hand ??= []), n.len, m.bend, m.press)
+        }
         break
       }
       case 'recAudio': {
@@ -1121,7 +1172,7 @@ class Host {
   /** The song jumps while notes are being recorded: the stretch before is a pass of its own, and keys still held end with it. */
   private endPass(at: number, to: number) {
     for (const r of this.recNotes.values()) {
-      for (const [pitch, o] of r.open) r.notes.push({ id: uid(), start: o.beat, len: Math.max(0.05, at - o.beat), pitch, vel: o.vel })
+      for (const [pitch, o] of r.open) r.notes.push(played(pitch, o, Math.max(0.05, at - o.beat)))
       r.open.clear()
       r.passes.push({ notes: r.notes, from: this.passFrom, to: at })
       r.notes = []
@@ -1150,32 +1201,24 @@ class Host {
     store.update((p) => {
       const bar = barBeats(p)
       for (const [id, r] of rec) {
-        for (const [pitch, o] of r.open) r.notes.push({ id: uid(), start: o.beat, len: Math.max(0.1, endBeat - o.beat), pitch, vel: o.vel })
+        for (const [pitch, o] of r.open) r.notes.push(played(pitch, o, Math.max(0.1, endBeat - o.beat)))
         const t = p.tracks.find((x) => x.id === id)
         if (!t) continue
         // the passes of a loop, in the order they were played
-        for (const { notes: played, from, to } of [...r.passes, { notes: r.notes, from: this.passFrom, to: Math.max(endBeat, this.passFrom) }]) {
+        for (const { notes: all, from, to } of [...r.passes, { notes: r.notes, from: this.passFrom, to: Math.max(endBeat, this.passFrom) }]) {
           // what was played and let go while it counted in is not part of it, except a first note struck a hair early
-          const notes = played.filter((n) => n.start + n.len > from + 1e-6 || n.start > from - 0.25)
+          const notes = all.filter((n) => n.start + n.len > from + 1e-6 || n.start > from - 0.25)
           if (!notes.length) continue
           for (const n of notes) {
             if (n.start >= from) continue
             n.len = Math.max(0.1, n.start + n.len - from)
+            cutHand(n, from - n.start)
             n.start = from
           }
-          const first = Math.min(...notes.map((n) => n.start))
-          const last = Math.max(...notes.map((n) => n.start + n.len))
-          let clip = t.clips.find((c) => c.kind === 'midi' && c.start <= first + 1e-6 && c.start + c.len > first)
-          if (!clip || clip.kind !== 'midi') {
-            const cs = floorTo(first, bar)
-            clip = midiClip(cs, Math.max(bar, Math.ceil((last - cs) / bar - 1e-6) * bar), [], 'Take')
-            t.clips.push(clip)
-          } else if (last > clip.start + clip.len) clip.len = Math.ceil((last - clip.start) / bar - 1e-6) * bar
-          const at = clip.start
-          // begun before a region and played on into it: there too the new notes take the place of the old
-          if (over === 'replace') for (const c of t.clips) if (c !== clip && c.kind === 'midi' && c.start < Math.max(to, last) && c.start + c.len > from) eraseNotes(c, from, Math.max(to, last))
-          most = Math.max(most, landNotes(clip, notes.map((n) => ({ ...n, start: n.start - at })), from, Math.max(to, last), over))
-          if (ui.state.selTrack === id) ui.set({ selClip: clip.id })
+          const landed = landPlayed(t, notes, from, to, over, bar)
+          if (!landed) continue
+          most = Math.max(most, landed.takes)
+          if (ui.state.selTrack === id) ui.set({ selClip: landed.id })
         }
       }
     })
@@ -1244,7 +1287,7 @@ class Host {
         // onto the track: as a take of what lies there, in its place, or over it (core/takes.ts)
         const landed = landAudio(p, t, c, ui.state.recOver)
         made = landed.id
-        stacked = landed.takes > (c.takes?.length ?? 1) ? landed.takes : 0
+        stacked = landed.takes > Math.max(1, takes.length) ? landed.takes : 0
       })
       if (stacked) {
         if (ui.state.selTrack === trackId) ui.set({ selClip: made })

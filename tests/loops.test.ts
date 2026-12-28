@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { instTrack, newProject } from '../src/core/factory'
+import { kitIsDrummers } from '../src/core/drummer'
 import { addLoop, degree, KEY_DEFAULT, LOOPS, LOOP_SETS, loopBeats, loopById, loopDrums, loopMinor, loopNotes, type Loop } from '../src/core/loops'
 import { DRUM_NOTES } from '../src/core/time'
 import { getPlugin } from '../src/engine/registry'
@@ -223,6 +224,8 @@ describe('putting loops into the song', () => {
     expect([r.track, r.newTrack]).toEqual([drums.id, false])
     expect(drums.clips.map((c) => [c.kind, c.len, c.kind === 'pattern' && c.chain])).toEqual([['pattern', 16, [0, 1, 0, 2]]])
     expect(drums.drummer?.style).toBe('motown')
+    // the kit was on the track before the loop: it is the player's
+    expect(kitIsDrummers(drums)).toBe(false)
     expect(drums.patterns[0].lanes[1].filter((v) => v > 0).length).toBe(4)
     // the same loop again: another region over the same patterns
     const again = addLoop(p, the('sunday-soul-drums'), 0)!
@@ -238,6 +241,8 @@ describe('putting loops into the song', () => {
     expect(fresh.newTrack).toBe(true)
     const t = p.tracks.find((x) => x.id === fresh.track)!
     expect([t.inst?.preset, t.clips[0].kind, t.swing]).toEqual(['Tight Dance Kit', 'pattern', 0])
+    // that kit came with the loop, so another style may bring its own
+    expect(kitIsDrummers(t)).toBe(true)
     // but a drum machine nobody has used yet takes the first drum loop, and keeps its own kit
     const q = newProject()
     const unused = instTrack('drums', 'Vintage Rhythm Box', 'Drums', 0)
