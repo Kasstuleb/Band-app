@@ -24,7 +24,8 @@ export async function importMidiFile(file: Blob, fileName = '') {
       ui.toast('No notes found in that MIDI file')
       return
     }
-    const empty = !store.project.tracks.some((t) => t.clips.length > 0 || t.slots.some(Boolean))
+    // (a recording that is running keeps the tempo it was begun in)
+    const empty = !host.recording && !store.project.tracks.some((t) => t.clips.length > 0 || t.slots.some(Boolean))
     store.update((p) => {
       if (empty) {
         p.bpm = song.bpm

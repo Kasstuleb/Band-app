@@ -25,7 +25,42 @@ function recordMono(input: number): number {
   return Math.max(...msgs.flatMap((m) => (m.t === 'recAudio' ? m.ch.map((c) => peak(c.subarray(0, m.n))) : [])))
 }
 
+/** Record a second of an interface or microphone that comes as two inputs; `right` is what the second one gives. */
+function recordTwo(input: number, left: number, right: number, monitor = false) {
+  const p = newProject()
+  p.metro = false
+  p.master.limiter = false
+  const t = newTrack('audio', 'Voice')
+  t.arm = true
+  t.monitor = monitor
+  t.input = input
+  p.tracks = [t]
+  const msgs: FromEngine[] = []
+  const e = new Engine(SR, (m) => msgs.push(m))
+  for (const m of projectMessages(p)) e.handle(m)
+  e.handle({ t: 'play', beat: 0, rec: true, countIn: 0 })
+  const oL = new Float32Array(BLOCK)
+  const oR = new Float32Array(BLOCK)
+  for (let i = 0; i < SR; i += BLOCK) e.process(oL, oR, new Float32Array(BLOCK).fill(left), new Float32Array(BLOCK).fill(right), BLOCK)
+  e.handle({ t: 'stop' })
+  return { rec: msgs.flatMap((m) => (m.t === 'recAudio' ? [m.ch.map((c) => peak(c.subarray(0, m.n)))] : []))[0], heard: [peak(oL), peak(oR)] }
+}
+
 describe('recording level', () => {
+  it('Safari’s microphone, two inputs of which the second is perfectly silent: full level, and on both sides', () => {
+    expect(recordTwo(0, 0.1, 0).rec[0]).toBeCloseTo(0.1, 5)
+    expect(recordTwo(0, 0, 0.1).rec[0]).toBeCloseTo(0.1, 5)
+    const st = recordTwo(3, 0.1, 0, true)
+    expect(st.rec.map((x) => +x.toFixed(4))).toEqual([0.1, 0.1])
+    expect(st.heard[1]).toBeCloseTo(st.heard[0], 5)
+  })
+
+  it('two real inputs: mixed to their average, or kept apart in stereo, also when one has only its noise', () => {
+    expect(recordTwo(0, 0.1, 0.2).rec[0]).toBeCloseTo(0.15, 5)
+    expect(recordTwo(3, 0.1, 0.00001).rec[1]).toBeLessThan(0.001)
+    expect(recordTwo(2, 0.1, 0.2).rec[0]).toBeCloseTo(0.2, 5)
+  })
+
   it('a microphone with one channel is recorded at full level, whichever input is picked', () => {
     for (const input of [0, 1, 2, 3]) expect(recordMono(input)).toBeCloseTo(0.1, 5)
   })

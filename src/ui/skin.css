@@ -654,9 +654,15 @@ h1, h2, .dialog h2, .strip-name, .start h1, .song-name {
 @media (min-width: 1151px) and (max-width: 1320px) {
   .topbar { gap: 3px; padding-left: 8px; padding-right: 8px; }
   .topbar .transport { margin: 0 2px; }
-  .topbar .song-name { min-width: 36px; flex-basis: 90px; }
-  .topbar .seg button { padding: 0 9px; }
-  .topbar .jam-btn { padding: 0 10px; }
+  .topbar .song-name { min-width: 36px; }
+  .topbar .seg button { padding: 0 7px; }
+  .topbar .jam-btn { padding: 0 8px; }
+  /* what is left over goes to the name of the song, which was down to two letters */
+  .topbar .song-name { padding: 0 4px 0 9px; }
+  .topbar .pos { min-width: 92px; padding-left: 6px; padding-right: 6px; text-align: center; }
+  .topbar .tempo input { width: 54px; padding-left: 2px; }
+  .topbar .tempo-tap { padding-right: 4px; }
+  .topbar .sig { padding: 0 2px; }
 }
 
 /* Vibrato: one button, and its options beside it once it is on. */

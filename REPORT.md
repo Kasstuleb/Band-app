@@ -138,7 +138,7 @@ none produces garbage in the audio path.
   fit.
 - ~~The amp, overdrive and fuzz oversample only 2 times with a simple filter.
   At high gain on high notes some aliasing will be audible.~~ Since fixed.
-- The amp is mono: a stereo source comes out the same on both sides.
+- ~~The amp is mono: a stereo source comes out the same on both sides.~~ Fixed, see the last section.
 - The cabinets are filter curves, not measured impulse responses.
 - The spring reverb is a dispersion model with 32 all-pass sections per
   spring. It has the character, not the detail, of a real tank.
@@ -837,7 +837,7 @@ Instruments got a way to be bent and pressed while a note sounds (`touch` in `sr
 
 ### Rough
 
-- Slides, swells and the pen's vibrato are not recorded and are not sent to the other device in a jam.
+- ~~Slides, swells and the pen's vibrato are not recorded and are not sent to the other device in a jam.~~ They are recorded now (last section); they are still not sent live in a jam.
 - The piano, electric pianos, FM synth and organ cannot bend; a slide steps through the frets on them.
 - Two players side by side still get piano keys only.
 - On a phone held sideways the six strings are about 28 points apart, closer than a fingertip.
@@ -963,7 +963,7 @@ of both: late vibrato, a pitch that is never still, slurs, scoops, falls, doits,
 - When the breath grows past what a take was played with, the next take fades in under it over a twentieth of a
   second. Two takes are never held together (their pitches beat), so a slow swell has a seam in it.
 - Slurs faster than about 40 ms between different recordings can click: a voice has room for two, not three.
-- Breath changes, bends and flicked falls are live only: they are not recorded and not sent in a jam.
+- ~~Breath changes, bends and flicked falls are live only: they are not recorded and not sent in a jam.~~ They are recorded now (last section); they are still not sent live in a jam.
 - Start, end and tone are settings of the whole track, not of single notes, so one recorded line cannot mix scoops
   and plain starts (except by how hard and how joined the notes are played).
 - The fingerings are the basic ones (no alternates, a simplified low end for the woodwinds). The pictures are
@@ -1013,12 +1013,12 @@ recording that does not punish letting go late.
 
 - A take of notes is the whole region as it was. Recording over the second half of a region and then picking the
   earlier take brings back the whole earlier region, not only that half.
-- A region of notes keeps at most eight takes; older ones are dropped without a word.
+- ~~A region of notes keeps at most eight takes; older ones are dropped without a word.~~ Fixed, see the last section.
 - With "replace", the old sound is cut away where the new one lies and is gone from the track (undo brings it back).
 - The engine stops a recording at the end of the loop only when recording began inside the loop.
-- The drummer changes the kit only while the kit is the one a track came with or one the drummer chose. A kit
-  whose knobs were turned, but which still has its name, is taken for the drummer's and replaced.
-- Styles are written for four beats in a bar. In three they play their first twelve steps, as before.
+- ~~The drummer changes the kit only while the kit is the one a track came with or one the drummer chose. A kit
+  whose knobs were turned, but which still has its name, is taken for the drummer's and replaced.~~ Fixed, see the last section.
+- ~~Styles are written for four beats in a bar. In three they play their first twelve steps, as before.~~ Fixed, see the last section.
 - The catalogue lists premium packs and packs of whole instruments, and nothing installs either from a shelf yet.
   `docs/PACKS.md` says what is there and what a library of shared or sold packs needs.
 - The sound browser is not on a phone: there the sounds already have a screen of their own.
@@ -1098,16 +1098,18 @@ of a recording while it is made, over several rounds.
 
 - Recordings of deleted songs and regions stay on the device for good. Clearing them safely means looking through
   every song, every undo step and the jam; a mistake there deletes a recording.
-- A tempo changed in the middle of a recording is not followed: the recording is placed by the tempo at its end.
+- ~~A tempo changed in the middle of a recording is not followed: the recording is placed by the tempo at its end.~~ The tempo now stays put while recording.
 - A recording that is missing from the device is looked for again after every edit. It costs a little time, no sound.
-- If the list of packs cannot be fetched when the app opens, it is not asked for again until the app is opened again.
+- ~~If the list of packs cannot be fetched when the app opens, it is not asked for again until the app is opened again.~~ Fixed, see the last section.
 - A track armed within the last moment before the loop goes round can miss that one round.
-- In 2/8 the drummer writes two bars where it means one: a pattern has at least eight steps.
+- ~~In 2/8 the drummer writes two bars where it means one: a pattern has at least eight steps.~~ Fixed, see the last section.
 - Smaller than 44 points: the name of a sound in a track's header (22 high, there is no room between it and the
   buttons), the kinds of sound and Piano / Strings (38 and 40 high), and on a phone the drum steps and pattern
   letters (26 to 40 wide, chosen so that half a bar fits). Making them bigger changes the layout.
 
 ### Needs a decision
+
+All five were settled afterwards: the first stays as it is, the others are in the last section.
 
 - **Another track selected while recording** ends the recording on the first one, because selecting a track arms it.
   Should a recording go on until Stop?
@@ -1147,3 +1149,56 @@ of a recording while it is made, over several rounds.
 
 Nobody has listened: clicks were measured, not heard. No real microphone, interface, MIDI keyboard, phone call or full
 disk was used; those were imitated.
+
+
+## Rough edges after the bug sweep
+
+The lists of rough points above, gone through again for the ones that were most like mistakes, and the four open
+questions of the bug sweep that were for changing something. Songs saved before open as they did; what is new in the file is
+only written where it is used.
+
+### What changed
+
+| What you would have noticed | Now | Checked by |
+| --- | --- | --- |
+| A stereo sound through the amp came out in the middle | the amp plays the two sides apart. One side alone costs what it did; two different sides cost up to twice as much | `effects2.test.ts` |
+| Safari hands a mono microphone over as two inputs, the second silent: the recording was half as loud as it should be, or on the left only | an input that has been silent to the last bit for a second is left out | `level.test.ts` |
+| With input 2 chosen, and a browser that delivers only one, silence and no reason | the Sound tab says that nothing arrives at input 2 | `recording.test.ts` |
+| Slides, bends, swells, breath and flicks were heard while playing and gone from the recording | they are kept in the note, drawn in it as a line, moved and copied with it, and can be taken out from the note's menu | `hand.test.ts`, `recording.test.ts` |
+| Recorded notes were moved early by the delay of the microphone too | only by the delay of what was heard | `recording.test.ts` |
+| Recording over two regions as takes: the second sounded along | each region gets its own part of the recording as a take | `takes.test.ts`, browser `rough` |
+| A few bars recorded again in the middle of a long take either lay on top of it or silenced the rest | the long one is cut there: the new bars are a take, and what is before and after still plays | the same |
+| A fade made for one take was used for all | each take has its own | `takes.test.ts` |
+| Splitting a region threw its takes away | each half keeps its half of every take, so the best of both can be picked | `takes.test.ts` |
+| Notes recorded over two regions all went into the first | each goes where it was played; more than eight takes are kept | `takes.test.ts` |
+| A looped recording, or a beat, that was split in the middle of a round played the wrong thing after the cut | it goes on from the same place. The same for a looped recording whose start is dragged | `split.test.ts` |
+| The tempo changed while recording put the recording out of time | it stays, and a message says so. The first loop added to a song while recording leaves tempo and loop alone too | browser `rough` |
+| The drummer in 3/4 and 6/8 played a cut-off bar of four | 3/4 has a last beat that leads on; 6/8, 9/8 and 12/8 are counted in threes with the snare in its place, and the step grid is shaded that way. 3/8, 2/8 and very long bars stay with the bar lines | `drummer.test.ts`, browser `rough` |
+| The drummer replaced a kit whose knobs had been turned, and never replaced one a loop had brought | a kit you picked or changed is yours; one that came with a loop is the drummer's | `drummer.test.ts`, `loops.test.ts` |
+| The song's name on an iPad on its side: two letters | seven or eight; the buttons keep their order and height | browser `rough` |
+| Automation of an effect that was taken off stayed as "(removed)" | it goes with the effect | `ops.test.ts` |
+| Opened with no network, the packs were not looked for again | they are, when the network or the player comes back | `pack.test.ts` |
+
+### What to know about songs that exist
+
+- A stereo sound through an amp is wider than it was. A mono sound is the same to the sample.
+- New voice recordings in Safari can be up to twice as loud (6 dB) as older ones in the same song.
+- Notes recorded before have no slides in them; those were never written down.
+- A drummer part in 3/4 or 6/8 stays as it was until something about the drummer is changed.
+
+### Not checked
+
+- Nothing was heard, and no iPad, iPhone or Mac was used. That Safari gives a mono microphone a silent second input,
+  and only the first input of an interface, is from WebKit's own bug list
+  ([281978](https://bugs.webkit.org/show_bug.cgi?id=281978), [210231](https://bugs.webkit.org/show_bug.cgi?id=210231)),
+  not from a device. The level was tried with a made-up microphone.
+- How the drummer's 3/4 and 6/8 feel: read from the grids, not listened to.
+
+### Found, not fixed
+
+- Recording in true stereo, or from input 2 of an interface, in Safari: the browser does not hand it over.
+- Slides and swells are not in an exported MIDI file, and are not sent live to the other device in a jam. The notes
+  they belong to are, and once recorded they come along with the song.
+- Where a recording is cut between two regions there is a fade of a few thousandths of a second at the cut.
+- With notes, a take is still the whole region as it was, also when only a part was played again.
+- Loops from the library keep their length of four beats to a bar in songs that are not in four.

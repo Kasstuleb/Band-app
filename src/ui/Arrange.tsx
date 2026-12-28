@@ -2,9 +2,9 @@ import { mixColors } from '../core/factory'
 import { clipFades, clipGain, gainText } from '../core/fades'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { host, PEAK_BUCKET } from '../audio/host'
-import { compatible, findClip, setClipBeats, timelineBeats } from '../core/ops'
+import { compatible, findClip, setClipBeats, setRepeat, timelineBeats, trimStart } from '../core/ops'
 import { movable } from '../core/transpose'
-import { barBeats, beatsToSec, clipBeats, clipTempo, gainToFader, secToBeats, snapTo } from '../core/time'
+import { barBeats, beatsToSec, clipBeats, clipTempo, gainToFader, loopPhase, secToBeats, snapTo } from '../core/time'
 import type { AudioClip, Clip, Track } from '../core/types'
 import { getPlugin } from '../engine/registry'
 import { store, useProject } from '../state/store'
@@ -279,7 +279,7 @@ function ArrToolbar() {
               onClick={() =>
                 store.update((p) => {
                   const f = findClip(p, clip.id)
-                  if (f && f.clip.kind !== 'pattern') f.clip.loop = f.clip.loop > 0 ? 0 : f.clip.len
+                  if (f && f.clip.kind !== 'pattern') setRepeat(f.clip, f.clip.loop <= 0)
                 })
               }
             />
@@ -743,7 +743,7 @@ function laneAt(x: number, y: number): string | null {
 
 const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { clip: Clip; track: Track; zoom: number; bpm: number; selected: boolean }) {
   const len = clipBeats(clip, bpm)
-  const drag = useRef<{ x0: number; y0: number; start: number; len: number; offset: number; mode: 'move' | 'r' | 'l'; moved: boolean } | null>(null)
+  const drag = useRef<{ x0: number; y0: number; start: number; len: number; mode: 'move' | 'r' | 'l'; moved: boolean; was: Clip } | null>(null)
   const dbl = useDoubleTap(() => ui.set({ panel: 'editor' }))
   const cutting = useUI((s) => s.tool === 'cut')
   const width = Math.max(8, len * zoom)
@@ -779,7 +779,7 @@ const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { 
         selectClip(clip.id, track.id)
         e.currentTarget.setPointerCapture(e.pointerId)
         const h = (e.target as HTMLElement).dataset.h
-        drag.current = { x0: e.clientX, y0: e.clientY, start: clip.start, len, offset: clip.kind === 'audio' ? clip.offset : 0, mode: h === 'r' ? 'r' : h === 'l' ? 'l' : 'move', moved: false }
+        drag.current = { x0: e.clientX, y0: e.clientY, start: clip.start, len, mode: h === 'r' ? 'r' : h === 'l' ? 'l' : 'move', moved: false, was: clip }
       }}
       onPointerMove={(e) => {
         if (cutting) {
@@ -817,14 +817,8 @@ const ClipView = memo(function ClipView({ clip, track, zoom, bpm, selected }: { 
                 if (buf) nl = Math.min(nl, secToBeats(buf.duration - c.offset, clipTempo(c, p.bpm)))
               }
               setClipBeats(c, nl, p.bpm)
-            } else if (c.kind === 'audio') {
-              // trim the start of an audio region
-              const ns = Math.min(d.start + d.len - 0.05, Math.max(0, snapTo(d.start + db, g)))
-              const secPerBeat = 60 / clipTempo(c, p.bpm)
-              const shift = Math.max(-d.offset, (ns - d.start) * secPerBeat)
-              c.start = d.start + shift / secPerBeat
-              c.offset = d.offset + shift
-              c.len = d.len * secPerBeat - shift
+            } else if (c.kind === 'audio' && d.was.kind === 'audio') {
+              trimStart(c, d.was, Math.min(d.start + d.len - 0.05, Math.max(0, snapTo(d.start + db, g))), p.bpm)
             }
           },
           { key: 'clip-drag:' + clip.id },
@@ -924,7 +918,7 @@ function ClipPreview({ clip, track, width, bpm }: { clip: Clip; track: Track; wi
       }
     } else if (clip.kind === 'pattern') {
       const chain = clip.chain.length ? clip.chain : [0]
-      let t = 0
+      let t = -(clip.phase ?? 0)
       let k = 0
       while (t < clip.len && k < 512) {
         const pat = track.patterns[chain[k % chain.length]]
@@ -933,7 +927,7 @@ function ClipPreview({ clip, track, width, bpm }: { clip: Clip; track: Track; wi
         const lanes = pat.lanes.length
         for (let v = 0; v < lanes; v++) {
           for (let s = 0; s < pat.steps; s++) {
-            if (pat.lanes[v][s] > 0 && t + s * 0.25 < clip.len) {
+            if (pat.lanes[v][s] > 0 && t + s * 0.25 > -1e-6 && t + s * 0.25 < clip.len) {
               g.globalAlpha = 0.45 + (pat.lanes[v][s] / 127) * 0.55
               g.fillRect(((t + s * 0.25) / clip.len) * w, h - 4 - (v / lanes) * (h - 6), Math.max(2, (0.25 / clip.len) * w - 1), 2.5)
             }
@@ -955,9 +949,10 @@ function drawWave(g: CanvasRenderingContext2D, clip: AudioClip, w: number, h: nu
   const mid = h / 2
   const loopS = clip.loop > 0 ? clip.loop : 0
   const per = (clip.len * sr) / w
+  const phase = loopPhase(clip)
   for (let x = 0; x < w; x++) {
     let t = (x / w) * clip.len
-    if (loopS > 0) t %= loopS
+    if (loopS > 0) t = (t + phase) % loopS
     const i0 = Math.floor((clip.offset + t) * sr)
     const i1 = Math.min(data.length, i0 + Math.max(1, Math.ceil(per)))
     let lo = 0

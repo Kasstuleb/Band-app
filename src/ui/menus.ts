@@ -4,7 +4,7 @@ import { crossfadeSelected } from './Fades'
 import { host } from '../audio/host'
 import { COLORS } from '../core/factory'
 import { setFollow } from '../core/follow'
-import { anyClip, compatible, findClip } from '../core/ops'
+import { anyClip, compatible, findClip, setRepeat } from '../core/ops'
 import { movable } from '../core/transpose'
 import { setNoteTake, setTake } from '../core/takes'
 import type { ID } from '../core/types'
@@ -69,7 +69,7 @@ export function clipMenu(clipId: ID, trackId: ID): CtxItem[] {
             onClick: () =>
               store.update((p) => {
                 const g = findClip(p, clipId)
-                if (g && g.clip.kind !== 'pattern') g.clip.loop = g.clip.loop > 0 ? 0 : g.clip.len
+                if (g && g.clip.kind !== 'pattern') setRepeat(g.clip, g.clip.loop <= 0)
               }),
           } as CtxItem,
         ]
@@ -105,7 +105,7 @@ export function clipMenu(clipId: ID, trackId: ID): CtxItem[] {
       : []),
     // a loop recording: which pass to keep
     ...(c.kind === 'audio' && c.takes && c.takes.length > 1
-      ? c.takes.slice(0, 12).map(
+      ? c.takes.map(
           (_, i): CtxItem => ({
             label: `Take ${i + 1}`,
             checked: (c.take ?? 0) === i,

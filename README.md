@@ -52,7 +52,9 @@ songs and recordings stay on your device.
   compensation, trim, split, fades, loop and gain. Record with the loop on
   and every pass is kept as a take; record over something and both are kept
   as takes of one region (or the new one replaces the old, or is added to
-  it: the arrow beside Record chooses). A recording can stop by itself where
+  it: the arrow beside Record chooses). Record a few bars again in
+  the middle of a take and only those get a new one; split a region and
+  each part keeps its own takes. A recording can stop by itself where
   the loop ends. Recordings follow the song's tempo
   without changing pitch, and so can any audio file once you say its tempo.
 - **Effects:** a guitar and bass amp with twelve amps and nine cabinets,
@@ -382,8 +384,9 @@ The strings follow the sound that is picked:
   swells and sinks with the pressure. With Vibrato on, the pen held upright
   plays without it and laid flatter brings it in, up to the depth set.
 
-Slides, swells and the pen's vibrato are heard as you play; a recording
-keeps the note, how hard it was plucked and how long it was held.
+Slides, swells and the pen's vibrato are recorded with the note they were
+played on, and drawn in it as a line in the note editor. The note's menu can
+take them out again.
 
 ## Winds and brass
 
@@ -445,9 +448,8 @@ In the Keys tab a wind track gets a view of its own instead of piano keys
 - Above the notes lies the instrument, showing the valves, the slide position
   or the keys of the note that is sounding.
 
-Breath, bends and flicks are played live. What is recorded is the notes, how
-hard each began, and whether they overlap; the start, end and tone are
-settings of the track.
+Breath, bends and flicks are recorded with the note they were played on, as
+on the strings; the start, end and tone are settings of the track.
 
 ## Playing a guitar or bass through the amps
 

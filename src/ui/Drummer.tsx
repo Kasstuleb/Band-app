@@ -1,10 +1,11 @@
 import { useRef, useState, type CSSProperties } from 'react'
-import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_GROUPS, DRUMMER_STYLES, drummerStyle, type DrummerSettings } from '../core/drummer'
+import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_GROUPS, DRUMMER_STYLES, drummerStyle, kitIsDrummers, type DrummerSettings } from '../core/drummer'
 import type { Track } from '../core/types'
 import { defaults, P } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
 import { store, useProject } from '../state/store'
 import { ui } from '../state/ui'
+import { setTempo } from './actions'
 import { Knob } from './controls'
 
 const FILLS = P('fills', 'Fills', 0, 1, 0.5, { unit: '%' })
@@ -26,7 +27,7 @@ export function DrummerPanel({ track, clipKey }: { track: Track; clipKey: string
   /** what the box about the kit was set to before there was a drummer to remember it */
   const [kitFirst, setKitFirst] = useState<boolean | null>(null)
   // the kit is the drummer's to change for as long as nobody else chose it: the one a new track comes with, or the one it put on
-  const kitIsOurs = !!track.inst && track.inst.preset === (track.drummer?.kit ?? 'Deep Analog Kit')
+  const kitIsOurs = kitIsDrummers(track)
 
   const write = (next: Partial<DrummerSettings>, key?: string) => {
     let region: string | null = null
@@ -39,10 +40,10 @@ export function DrummerPanel({ track, clipKey }: { track: Track; clipKey: string
         // a new style brings the kit it sounds right on: a brushed ballad on a drum machine is not a brushed ballad
         const def = getPlugin('drums')
         const kit = def?.presets.find((k) => k.name === drummerStyle(now.style).kit)
-        const ours = !!t.inst && t.inst.preset === (t.drummer?.kit ?? 'Deep Analog Kit')
+        const ours = kitIsDrummers(t)
         if (kit && def && t.inst && now.autoKit !== false && (next.style !== undefined || next.autoKit === true) && (ours || next.autoKit === true)) {
           now.kit = kit.name
-          if (t.inst.preset !== kit.name) {
+          if (t.inst.preset !== kit.name || !ours) {
             t.inst.params = { ...defaults(def), ...kit.params }
             t.inst.preset = kit.name
             if (kit.data !== undefined) t.inst.data = kit.data
@@ -134,7 +135,7 @@ export function DrummerPanel({ track, clipKey }: { track: Track; clipKey: string
           Another take{on && s.seed > 1 ? ` · ${s.seed}` : ''}
         </button>
         {on && Math.abs(bpm - style.bpm) > 8 ? (
-          <button type="button" className="btn small" title={`${style.name} feels best around ${style.bpm} beats per minute`} onClick={() => store.update((p) => void (p.bpm = style.bpm))}>
+          <button type="button" className="btn small" title={`${style.name} feels best around ${style.bpm} beats per minute`} onClick={() => setTempo(style.bpm)}>
             Set tempo to {style.bpm}
           </button>
         ) : null}

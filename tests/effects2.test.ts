@@ -277,6 +277,31 @@ describe('the amp, with twelve amps and nine cabinets', () => {
     expect(odd(0)).toBeLessThan(odd(6) / 2)
     expect(odd(7)).toBeLessThan(odd(6) / 2)
   })
+  it('a stereo sound stays stereo: each side is played through an amp of its own', () => {
+    for (const m of [0, 2, 7]) {
+      const { L, R } = run(def, { model: m, gain: 0.4, cab: 1 }, 0.7, sine(220, 0.2), { genR: sine(330, 0.2) })
+      expect(tone(L, 220, sec(0.3), sec(0.7)), models[m]).toBeGreaterThan(20 * tone(L, 330, sec(0.3), sec(0.7)))
+      expect(tone(R, 330, sec(0.3), sec(0.7)), models[m]).toBeGreaterThan(20 * tone(R, 220, sec(0.3), sec(0.7)))
+      // and each is exactly what it would be by itself
+      const alone = run(def, { model: m, gain: 0.4, cab: 1 }, 0.7, sine(330, 0.2)).L
+      let off = 0
+      for (let i = 0; i < R.length; i++) off = Math.max(off, Math.abs(R[i] - alone[i]))
+      expect(off, models[m]).toBeLessThan(1e-6)
+    }
+  })
+  it('going from one sound in the middle to two sides, and back, makes no click', () => {
+    // the right side turns quieter between one and two seconds, slowly enough not to step
+    const less = (i: number) => 1 - 0.6 * Math.sin(Math.PI * Math.min(1, Math.max(0, i / SR - 1))) ** 2
+    const { L, R } = run(def, { model: 2, gain: 0.3, cab: 2 }, 4, sine(110, 0.05), { genR: (i) => sine(110, 0.05)(i) * less(i) })
+    const step = (b: Float32Array, from: number, to: number) => {
+      let p = 0
+      for (let i = from + 1; i < to; i++) p = Math.max(p, Math.abs(b[i] - b[i - 1]))
+      return p
+    }
+    expect(step(R, sec(0.9), sec(4))).toBeLessThan(step(R, sec(0.5), sec(0.9)) * 1.05)
+    expect(rms(R, sec(1.45), sec(1.55))).toBeLessThan(rms(L, sec(1.45), sec(1.55)) * 0.97)
+    for (let i = sec(3.5); i < sec(4); i++) if (R[i] !== L[i]) throw new Error('not the same again at ' + i)
+  })
   it('"Direct" is still no cabinet, and the three new cabinets are cabinets', () => {
     const top = (cab: number) => {
       const { L } = run(def, { model: 0, gain: 0.3, cab }, 0.6, sine(9000, 0.2))

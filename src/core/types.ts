@@ -10,6 +10,8 @@ export interface Note {
   pitch: number
   /** 1..127 */
   vel: number
+  /** slides, swells and bends made while it was played: [beats from its start, semitones, pressure, ...] (core/hand.ts) */
+  hand?: number[]
 }
 
 interface ClipBase {
@@ -40,6 +42,8 @@ export interface PatternClip extends ClipBase {
   len: number
   /** indices into track.patterns, played in order and repeated */
   chain: number[]
+  /** how far into the first of them the region begins, in beats: a region that was cut in the middle of a bar */
+  phase?: number
   /** volume of this region alone (linear, 1 when left out), and its fades in beats */
   gain?: number
   fadeIn?: number
@@ -59,6 +63,8 @@ export interface AudioClip extends ClipBase {
   fadeOut: number
   /** when > 0 the first `loop` seconds (from offset) repeat until `len` */
   loop: number
+  /** how far into the repeating stretch the region begins, in seconds: a repeating region that was cut in the middle of a round (loopPhase in time.ts) */
+  phase?: number
   /** the tempo the audio was played at, when that is known (recordings know it) */
   bpm?: number
   /** follow the song's tempo: the audio is stretched to stay in time, with offset, len, loop and fades kept in the audio's own seconds */
@@ -78,8 +84,12 @@ export interface Take {
   offset: number
   /** seconds */
   len: number
-  /** when > 0 the first `loop` seconds repeat until `len`, as in a region */
+  /** when > 0 the first `loop` seconds repeat until `len`, as in a region, beginning `phase` seconds into them */
   loop?: number
+  phase?: number
+  /** its own fades, in seconds; without them the few milliseconds every region has */
+  fadeIn?: number
+  fadeOut?: number
   /** the audio file it is in, when that is not the region's own: a take recorded at another time; with its own level, tempo and pitch */
   audioId?: ID
   gain?: number

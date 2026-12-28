@@ -26,7 +26,7 @@ export function playClip<T extends Clip | null>(c: T, bpm: number): T {
   const semis = c.semis ?? 0
   if (r === 1 && !semis) return c
   // the copy is in real seconds at the song's tempo, like any region that does not follow
-  return { ...c, follow: false, semis: 0, audioId: stretchedId(c.audioId, r, semis), offset: c.offset / r, len: c.len / r, loop: c.loop / r, fadeIn: c.fadeIn / r, fadeOut: c.fadeOut / r }
+  return { ...c, follow: false, semis: 0, audioId: stretchedId(c.audioId, r, semis), offset: c.offset / r, len: c.len / r, loop: c.loop / r, ...(c.phase ? { phase: c.phase / r } : {}), fadeIn: c.fadeIn / r, fadeOut: c.fadeOut / r }
 }
 
 const memo = new WeakMap<Track, { bpm: number; out: Track }>()

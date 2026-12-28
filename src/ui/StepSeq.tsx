@@ -12,6 +12,7 @@ import { charDrumName, drumNames, kitOf, DRUM_CHARS, DRUM_IDS } from '../core/dr
 import { pickFile } from '../state/files'
 import { addRegion, AUDIO_TYPES, clipboard, setDrumSample, setDrumSource, setTapSound } from './actions'
 import { Icon, IconBtn, Knob, useFrame } from './controls'
+import { inThrees } from '../core/drummer'
 import { DrummerPanel } from './Drummer'
 import { useFold } from './fold'
 import { key, openMenu, type CtxItem } from './ContextMenu'
@@ -29,7 +30,7 @@ function playingStep(track: Track, beat: number): { pattern: number; step: numbe
     let cycle = 0
     for (const ci of chain) cycle += track.patterns[ci] ? patternBeats(track.patterns[ci]) : 0
     if (cycle <= 0) return null
-    let t = (beat - c.start) % cycle
+    let t = (beat - c.start + (c.phase ?? 0)) % cycle
     for (const ci of chain) {
       const pat = track.patterns[ci]
       if (!pat) continue
@@ -51,6 +52,8 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
     const c = anyClip(p, clipKey)?.clip
     return c && c.kind === 'pattern' ? c : null
   })
+  // steps to a beat, shown as shaded groups: six where the song is counted in threes
+  const perBeat = useProject((p) => (inThrees({ num: p.sigNum, den: p.sigDen }) && (pat?.steps ?? 0) % 6 === 0 ? 6 : 4))
   const cursor = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   const shown = useRef(-2)
@@ -319,7 +322,7 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
               })
             }
           >
-            {[8, 12, 16, 24, 32].map((n) => (
+            {[...new Set([8, 12, 16, 24, 32, pat.steps])].sort((a, b) => a - b).map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
@@ -425,7 +428,7 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
                 <button
                   type="button"
                   key={s}
-                  className={`step ${vel > 0 ? 'on' : ''} ${Math.floor(s / 4) % 2 ? 'alt' : ''} ${s > 0 && s % 4 === 0 ? 'beat' : ''}`}
+                  className={`step ${vel > 0 ? 'on' : ''} ${Math.floor(s / perBeat) % 2 ? 'alt' : ''} ${s > 0 && s % perBeat === 0 ? 'beat' : ''}`}
                   aria-label={`${name} step ${s + 1}`}
                   aria-pressed={vel > 0}
                   style={{ '--v': vel / 127 } as CSSProperties}

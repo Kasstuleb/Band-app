@@ -13,9 +13,9 @@ import { host, NoRoom } from '../audio/host'
 import { audioClip as audioClipOf, instTrack, midiClip, newTrack, patternClip } from '../core/factory'
 import { chain, tuneToSong } from '../core/chains'
 import { addLoop, KEY_DEFAULT, loopById, LOOPS, type AddedLoop, type Loop, type SongKey } from '../core/loops'
-import { anyClip, changeInstrument, cloneClip, compatible, deleteClip, duplicateClip, duplicateTrack as dupTrack, findClip, findPlugin, findSlot, moveTrack as mvTrack, nudgeClip, pasteClip, removeTrack, rippleDelete, shiftClipTrack, splitAt, splitClip, trimClip } from '../core/ops'
+import { anyClip, changeInstrument, cloneClip, compatible, deleteClip, dropLanes, duplicateClip, duplicateTrack as dupTrack, findClip, findPlugin, findSlot, moveTrack as mvTrack, nudgeClip, pasteClip, removeTrack, rippleDelete, shiftClipTrack, splitAt, splitClip, trimClip } from '../core/ops'
 import { barBeats, faderToGain, floorTo, gainToFader, patternBeats } from '../core/time'
-import type { Clip, ID, PluginState, SamplerZone, Track } from '../core/types'
+import type { Clip, ID, PluginState, Project, SamplerZone, Track } from '../core/types'
 import { defaults, toNorm } from '../engine/plugin'
 import { getPlugin } from '../engine/registry'
 import { local } from '../state/claude'
@@ -373,6 +373,18 @@ export async function bringItems(): Promise<void> {
 
 export const MAX_SCENES = 16
 
+/** Set the tempo of the song. Not while something is being recorded: what is played to one tempo would be written down as if it was played to the other. */
+export function setTempo(bpm: number, key?: string): boolean {
+  const to = Math.round(Math.min(300, Math.max(30, bpm)) * 10) / 10
+  if (to === store.project.bpm) return true
+  if (host.recording) {
+    ui.toast('The tempo stays as it is while you record. Stop first, then change it.')
+    return false
+  }
+  store.update((p) => void (p.bpm = to), { key })
+  return true
+}
+
 /** Copy the selected timeline region into the first free launcher slot of its track. */
 export function sendSelectedToLauncher(): boolean {
   const f = findClip(store.project, ui.state.selClip)
@@ -387,7 +399,7 @@ export function sendSelectedToLauncher(): boolean {
       if (c.loop > 0) c.len = c.loop
       c.loop = 0
       c.notes = c.notes.filter((n) => n.start < c.len)
-    }
+    } else delete c.phase // a clip slot plays its round from the beginning
     const slots = g.track.slots
     let i = 0
     while (i < p.scenes && slots[i]) i++
@@ -550,7 +562,8 @@ export function pasteIntoSlot(trackId: ID, index: number): boolean {
     if (copy.kind === 'midi') {
       if (copy.loop > 0) copy.len = copy.loop
       copy.loop = 0
-    } else if (copy.kind === 'pattern') copy.chain = copy.chain.map((i) => Math.min(i, tr.patterns.length - 1))
+    } else delete copy.phase
+    if (copy.kind === 'pattern') copy.chain = copy.chain.map((i) => Math.min(i, tr.patterns.length - 1))
     while (tr.slots.length <= index) tr.slots.push(null)
     tr.slots[index] = copy
   })
@@ -586,6 +599,16 @@ export const AUDIO_TYPES = 'audio/*,.wav,.mp3,.m4a,.aac,.ogg,.flac,.aif,.aiff'
 
 // ---------------------------------------------------------------- loops
 
+/** The first loop of a song brings its tempo and its bars, but not into a recording that is running. */
+function keepTime(p: Project, add: () => AddedLoop | null): AddedLoop | null {
+  const { bpm, loop } = p
+  const r = add()
+  if (!r || !host.recording) return r
+  p.bpm = bpm
+  p.loop = loop
+  return { ...r, tempo: null }
+}
+
 /**
  * Put a loop from the library into the song at the playhead: on a track that
  * already has its sound, on the selected track (keeping that track's sound),
@@ -606,7 +629,7 @@ export function addLoopToSong(l: Loop, how: 'auto' | 'selected' | 'new' = 'auto'
   }
   let r: AddedLoop | null = null
   store.update((p) => {
-    r = addLoop(p, l, host.now(), sel, how === 'new')
+    r = keepTime(p, () => addLoop(p, l, host.now(), sel, how === 'new'))
   })
   const done = r as AddedLoop | null
   if (!done) return false
@@ -627,7 +650,7 @@ export function addLoopSet(set: string): boolean {
   store.update((p) => {
     const at = host.now()
     for (const l of loops) {
-      const r = addLoop(p, l, at)
+      const r = keepTime(p, () => addLoop(p, l, at))
       if (r && !first) first = r
       if (r?.tempo) tempo = r.tempo
     }
@@ -673,7 +696,9 @@ export function setTrackChain(trackId: ID, name: string) {
   if (!fx.length) return
   store.update((p) => {
     const t = p.tracks.find((x) => x.id === trackId)
-    if (t) t.fx = fx
+    if (!t) return
+    t.fx = fx
+    dropLanes(t)
   })
   ui.toast(`${name}: change it under Effects`)
 }

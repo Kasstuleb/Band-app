@@ -26,6 +26,13 @@ export const floorTo = (beat: number, grid: number) => (grid > 0 ? Math.floor(be
  */
 export const clipTempo = (c: Clip, bpm: number) => (c.kind === 'audio' && c.follow && c.bpm ? c.bpm : bpm)
 
+/** How far into its repeating stretch a recording begins, in seconds: from 0 up to the length of the stretch. */
+export function loopPhase(c: { loop?: number; phase?: number }): number {
+  if (!c.loop || !c.phase) return 0
+  const ph = ((c.phase % c.loop) + c.loop) % c.loop
+  return c.loop - ph < 1e-6 ? 0 : ph
+}
+
 /** Clip length in beats (audio clips are stored in seconds). */
 export const clipBeats = (c: Clip, bpm: number) => (c.kind === 'audio' ? secToBeats(c.len, clipTempo(c, bpm)) : c.len)
 export const clipEnd = (c: Clip, bpm: number) => c.start + clipBeats(c, bpm)
