@@ -1,3 +1,4 @@
+import { cartoon } from './effects/cartoon'
 import { tapedelay } from './effects/delay'
 import { amp, bitcrusher, fuzz, overdrive } from './effects/drive'
 import { compressor, deesser, eq, gate, limiter } from './effects/dynamics'
@@ -9,6 +10,7 @@ import { filter, hall, pump, punch, stereo, tape } from './effects/more'
 import { plate, spring } from './effects/reverb'
 import { drums } from './instruments/drums'
 import { fm } from './instruments/fm'
+import { fun } from './instruments/fun'
 import { keys } from './instruments/keys'
 import { organ } from './instruments/organ'
 import { pluck } from './instruments/pluck'
@@ -27,6 +29,7 @@ export const PLUGINS: PluginDef[] = [
   organ,
   strings,
   sampler,
+  fun,
   eq,
   compressor,
   gate,
@@ -52,6 +55,7 @@ export const PLUGINS: PluginDef[] = [
   fuzz,
   octaver,
   harmony,
+  cartoon,
   bitcrusher,
   tape,
   amp,

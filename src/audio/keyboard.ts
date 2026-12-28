@@ -150,7 +150,7 @@ export function initKeyboard() {
     if (pk in KEYS && !down.has(pk)) {
       const id = host.playTarget()
       const inst = store.track(id)?.inst
-      const pad = typingNote(inst, pk)
+      const pad = typingNote(inst, pk, ui.state.funCat)
       const note = pad !== undefined ? pad : inst?.type === 'drums' ? DRUM_KEYS[pk] : (ui.state.octave + 1) * 12 + KEYS[pk]
       if (note === undefined || note === null) return
       down.set(pk, [note, id])

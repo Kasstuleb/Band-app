@@ -10,6 +10,7 @@ import { audioClip, instTrack, midiClip, note } from '../core/factory'
 import { isOnboardMic, isTabletMic, takeGain } from '../core/level'
 import { KEY_DEFAULT, loopBeats, loopNotes, type Loop, type LoopNote } from '../core/loops'
 import { detectPitch } from '../core/pitch'
+import { FUN_BASE, FUN_NAMES } from '../engine/instruments/fun'
 import { barBeats, beatsToSec, DRUM_NOTES, floorTo, secToBeats, STEP, stepBeat, uid } from '../core/time'
 import type { ID, Note, Project, Track } from '../core/types'
 import { encodeWav } from '../core/wav'
@@ -805,7 +806,7 @@ class Host {
   }
 
   /** Play a short audition phrase on a track (used by the preset browser). */
-  audition(trackId: ID, kind: 'drums' | 'bass' | 'chord' | 'note') {
+  audition(trackId: ID, kind: 'drums' | 'bass' | 'chord' | 'note' | 'fun') {
     if (!this.node) return
     const hit = (n: number, at: number, len: number, vel = 100) => {
       window.setTimeout(() => this.post({ t: 'noteOn', id: trackId, note: n, vel }), at)
@@ -824,6 +825,12 @@ class Host {
       hit(45, 1200, 80, 100)
       hit(39, 1360, 80, 92)
       hit(56, 1520, 80, 80)
+    } else if (kind === 'fun') {
+      // a party horn, a dog and a boing
+      const pad = (name: string) => FUN_BASE + FUN_NAMES.indexOf(name)
+      hit(pad('Party horn'), 0, 200)
+      hit(pad('Dog'), 750, 200)
+      hit(pad('Boing'), 1400, 200)
     } else if (kind === 'bass') {
       hit(36, 0, 260)
       hit(48, 300, 160, 90)

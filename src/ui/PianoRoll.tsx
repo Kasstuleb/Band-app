@@ -4,6 +4,7 @@ import { shortcuts } from '../audio/keyboard'
 import { anyClip, quantizeNotes } from '../core/ops'
 import { barBeats, DRUM_NOTES, noteName, snapTo, uid } from '../core/time'
 import { drumNames } from '../core/drumkit'
+import { funBoard } from '../core/playable'
 import type { MidiClip, Note, Track } from '../core/types'
 import { store, useProject } from '../state/store'
 import { ui } from '../state/ui'
@@ -65,7 +66,11 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
   selRef.current = sel
   const clipRef = useRef<MidiClip | null>(clip)
   clipRef.current = clip
-  const isDrum = track.inst?.type === 'drums'
+  // the Fun box has a sound on each key too: its rows carry the names of the sounds, like the rows of a drum machine
+  const fun = funBoard(track.inst)
+  const isDrum = track.inst?.type === 'drums' || !!fun
+  const rowNotes = fun ? fun.map((p) => p.note) : DRUM_NOTES
+  const rowNames = () => (fun ? fun.map((p) => p.label) : drumNames(track.inst?.data, track.inst?.params))
   const bar = (sigNum * 4) / sigDen
 
   const edit = (fn: (c: MidiClip) => void, key?: string) =>
@@ -285,7 +290,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
         { label: 'Down an octave', hint: '⇧↓', onClick: () => nudge(0, -12) },
         { label: 'Delete', icon: 'trash', hint: '⌫', danger: true, sep: true, onClick: deleteNotes },
       ]
-      openMenu(e, items, n === 1 ? (isDrum ? (drumNames(track.inst?.data, track.inst?.params)[DRUM_NOTES.indexOf(h.n.pitch)] ?? noteName(h.n.pitch)) : noteName(h.n.pitch)) : `${n} notes`)
+      openMenu(e, items, n === 1 ? (isDrum ? (rowNames()[rowNotes.indexOf(h.n.pitch)] ?? noteName(h.n.pitch)) : noteName(h.n.pitch)) : `${n} notes`)
       return
     }
     const at = beatAt(x)
@@ -334,7 +339,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     for (let p = 127 - Math.floor(v.sy); p >= 0; p--) {
       const y = yOf(p)
       if (y > gridB) break
-      const drumRow = isDrum && DRUM_NOTES.includes(p)
+      const drumRow = isDrum && rowNotes.includes(p)
       g.fillStyle = isDrum ? (drumRow ? col('--panel-2') : col('--ink')) : BLACK[p % 12] ? col('--ink') : col('--panel')
       g.fillRect(KEY_W, y, W - KEY_W, ROW - 1)
     }
@@ -406,12 +411,12 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     // keys
     g.fillStyle = col('--panel')
     g.fillRect(0, 0, KEY_W, H)
-    const drums = isDrum ? drumNames(track.inst?.data, track.inst?.params) : []
+    const drums = isDrum ? rowNames() : []
     for (let p = 127 - Math.floor(v.sy); p >= 0; p--) {
       const y = yOf(p)
       if (y > gridB) break
       const black = BLACK[p % 12]
-      const di = DRUM_NOTES.indexOf(p)
+      const di = rowNotes.indexOf(p)
       if (isDrum) {
         const down = di >= 0 && lit.current.has(p)
         g.fillStyle = down ? track.color : di >= 0 ? col('--panel-3') : col('--panel')
