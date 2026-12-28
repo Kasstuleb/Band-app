@@ -9,14 +9,15 @@ import { FUN_ICONS } from './funicons'
 import { Pads } from './Keys'
 import './fun.css'
 
-/** The three inks the pictures are printed in, turn about. */
-const INKS = ['ink', 'red', 'blue']
-
-/** The picture of a sound: a paper cut-out, with the wavering edge of scissors and a little of the grain of a stamp. */
-function FunIcon({ name, index }: { name: string; index: number }) {
+/** The picture of a sound, printed in the ink of the skin: black on the light one, white on the dark one. */
+function FunIcon({ name }: { name: string }) {
   const art = FUN_ICONS[name]
   if (!art) return null
-  return <svg className={`fi fi-${INKS[(index * 7 + Math.floor(index / 10)) % 3]}`} viewBox="-4 -4 108 108" aria-hidden="true" dangerouslySetInnerHTML={{ __html: art }} />
+  return (
+    <svg className="fi" viewBox="-20 -20 1040 1040" aria-hidden="true">
+      <path fillRule="evenodd" d={art} />
+    </svg>
+  )
 }
 
 /** The name of the sound a Fun track plays as a tune over the keys; null when every sound has its own pad, or it is another instrument. */
@@ -54,15 +55,6 @@ export function FunPads({ track }: { track: Track }) {
   const name = last === null ? null : FUN_NAMES[last]
   return (
     <div className="fun">
-      <svg className="fun-defs" width="0" height="0" aria-hidden="true">
-        <filter id="fun-cut" x="-10%" y="-10%" width="120%" height="120%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="n" />
-          <feDisplacementMap in="SourceGraphic" in2="n" scale="4.5" result="d" />
-          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="9" result="g" />
-          <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -8 6.4" result="gm" />
-          <feComposite in="d" in2="gm" operator="in" />
-        </filter>
-      </svg>
       <div className="fun-bar">
         <div className="seg fun-cats" role="group" aria-label="Group of sounds">
           {FUN_CATS.map((c) => (
@@ -94,7 +86,7 @@ export function FunPads({ track }: { track: Track }) {
           {name ? `Play ${name} as a tune` : 'Play a pad as a tune'}
         </button>
       </div>
-      <Pads trackId={track.id} pads={shown.map((p) => ({ note: p.note, label: p.label, sub: p.held ? 'hold' : undefined, icon: <FunIcon name={p.label} index={p.note - FUN_BASE} /> }))} />
+      <Pads trackId={track.id} pads={shown.map((p) => ({ note: p.note, label: p.label, sub: p.held ? 'hold' : undefined, icon: <FunIcon name={p.label} /> }))} />
     </div>
   )
 }
