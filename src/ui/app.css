@@ -5416,3 +5416,20 @@ input[type='range'].range {
 .loop-band {
   z-index: 5;
 }
+
+/* small to look at, not small to hit: a finger gets the room around the three dots and around the name of the sound */
+.app:not(.phone) .track-more {
+  position: relative;
+  z-index: 1;
+}
+
+.app:not(.phone) .track-more::after {
+  content: '';
+  position: absolute;
+  inset: -8px -6px -9px -12px;
+}
+
+.track-sub {
+  padding: 7px 0 9px;
+  margin: -7px 0 -9px;
+}

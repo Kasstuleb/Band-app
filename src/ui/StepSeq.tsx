@@ -456,7 +456,10 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
                     if (d && d.wasOn && !d.moved) setVel(d.v, d.s, 0)
                     store.commit()
                   }}
-                  onPointerCancel={() => (drag.current = null)}
+                  onPointerCancel={() => {
+                    drag.current = null
+                    store.commit()
+                  }}
                   onKeyDown={(e) => {
                     // Enter switches a step from the keyboard. Space is left alone: it always plays and stops.
                     if (e.key === 'Enter') {

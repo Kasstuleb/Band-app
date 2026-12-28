@@ -227,6 +227,7 @@ export function AutoLaneView({ track, lane, zoom, height }: { track: Track; lane
         setActive(-1)
       }}
       onPointerCancel={() => {
+        if (drag.current) store.commit()
         drag.current = null
         setActive(-1)
       }}

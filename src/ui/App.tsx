@@ -244,6 +244,7 @@ function Bottom() {
           if (d) ui.set({ panelH: Math.round(Math.min(window.innerHeight - 180, Math.max(180, d.h + d.y - e.clientY))), panel: panel ?? 'editor' })
         }}
         onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
       >
         {tabs.map((t) => (
           <button type="button" key={t.id} className={`tab ${panel === t.id ? 'on' : ''}`} aria-label={t.label} aria-pressed={panel === t.id} onClick={() => ui.set({ panel: panel === t.id ? null : t.id })}>

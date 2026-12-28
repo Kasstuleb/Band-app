@@ -351,7 +351,10 @@ export function SamplerEditor({ track, plugin }: { track: Track; plugin: PluginS
             if (drag.current) store.commit()
             drag.current = null
           }}
-          onPointerCancel={() => (drag.current = null)}
+          onPointerCancel={() => {
+            drag.current = null
+            store.commit()
+          }}
         />
       </div>
 

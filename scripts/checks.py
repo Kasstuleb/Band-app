@@ -3589,3 +3589,116 @@ def sweep(browser, BASE, check, band):
     check('no room: leaving a song that could not be saved asks first', st == [0, 1], json_s(st))
     check('sweep: no page errors', not errs, '; '.join(errs[:3]))
     ctx.close()
+
+
+def fingers(browser, BASE, check, band):
+    """What the bug sweep after 0.7.0 found with fingers: the playhead's handle, moving the playhead while recording, touches the system takes away, small targets."""
+    ctx = browser.new_context(viewport={'width': 1180, 'height': 820}, has_touch=True, is_mobile=True, device_scale_factor=1)
+    page = ctx.new_page()
+    errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE)
+    page.wait_for_selector('.start h1')
+    page.get_by_role('button', name='Empty song').click()
+    page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+    page.wait_for_selector('.track-head')
+    cdp = ctx.new_cdp_session(page)
+
+    def touch(kind, *pts):
+        cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, (x, y) in enumerate(pts)]})
+
+    def drag(x0, y0, x1, y1, end='touchEnd', steps=8):
+        touch('touchStart', (x0, y0))
+        for k in range(1, steps + 1):
+            touch('touchMove', (x0 + (x1 - x0) * k / steps, y0 + (y1 - y0) * k / steps))
+            time.sleep(0.02)
+        touch(end)
+        time.sleep(0.1)
+
+    # --- the handle of the playhead, where the loop begins at the same place
+    band(page, 'store.update(p => void (p.loop = {on: true, start: 4, end: 12})), host.seek(4), ui.set({snap: 1, zoom: 28})')
+    time.sleep(0.2)
+    r = page.locator('.ruler').bounding_box()
+    for name, dy in (('its tip', 18), ('its top', 6)):
+        band(page, 'store.update(p => void (p.loop = {on: true, start: 4, end: 12})), host.seek(4)')
+        time.sleep(0.1)
+        drag(r['x'] + 4 * 28 + 2, r['y'] + dy, r['x'] + 7 * 28, r['y'] + dy)
+        st = band(page, '[host.now(), store.project.loop.start, store.project.loop.end]')
+        check(f'ruler: the playhead is taken by {name} also where the loop begins', st == [7, 4, 12], json_s(st))
+    band(page, 'host.seek(0)')
+    time.sleep(0.1)
+    drag(r['x'] + 4 * 28 + 2, r['y'] + 38, r['x'] + 6 * 28, r['y'] + 38)
+    st = band(page, '[host.now(), store.project.loop.start, store.project.loop.end]')
+    check('ruler: the end of the loop is still taken hold of on its bar', st == [0, 6, 12], json_s(st))
+    for snap, zoom in ((0, 6), (0, 160), (0.25, 160), (1, 6)):
+        band(page, f'store.update(p => void (p.loop.on = false)), host.seek(0), ui.set({{snap: {snap}, zoom: {zoom}}})')
+        time.sleep(0.2)
+        page.evaluate("document.querySelector('.arr').scrollLeft = 0")
+        page.evaluate("[...document.querySelectorAll('.arr, .arr-scroll')].forEach(e => (e.scrollLeft = 300))")
+        time.sleep(0.2)
+        rr = page.locator('.ruler').bounding_box()
+        x = 700
+        touch('touchStart', (x, rr['y'] + 8))
+        touch('touchEnd')
+        time.sleep(0.1)
+        want = (x - rr['x']) / zoom
+        if snap:
+            want = round(want / snap) * snap
+        got = band(page, 'host.now()')
+        check(f'ruler: a tap puts the playhead under the finger (snap {snap}, zoom {zoom}, scrolled)', abs(got - want) < 0.02 + 0.6 / zoom, f'{got:.2f} for {want:.2f}')
+
+    # --- a playhead dragged along while a voice is recorded leaves no crumbs
+    band(page, """(() => { store.update(p => { p.countIn = false; p.loop.on = false; const t = JSON.parse(JSON.stringify(p.tracks[0])); for (const o of p.tracks) o.arm = false
+      p.tracks.push({...t, id: 'vox', kind: 'audio', name: 'Vox', inst: null, clips: [], arm: true}) }); ui.set({snap: 0, zoom: 28, selTrack: 'vox'}); host.seek(0) })()""")
+    page.evaluate("[...document.querySelectorAll('.arr, .arr-scroll')].forEach(e => (e.scrollLeft = 0))")
+    band(page, 'void host.record()')
+    page.wait_for_function('window.__band.host.recording && window.__band.host.now() > 1.5', timeout=8000)
+    rr = page.locator('.ruler').bounding_box()
+    y = rr['y'] + 8
+    touch('touchStart', (rr['x'] + 8 * 28, y))
+    for k in range(1, 9):
+        time.sleep(0.12)
+        touch('touchMove', (rr['x'] + (8 + k) * 28, y))
+    touch('touchEnd')
+    time.sleep(1.2)
+    band(page, 'host.stop()')
+    time.sleep(0.8)
+    st = band(page, "store.project.tracks.find(t => t.id === 'vox').clips.map(c => [Math.round(c.start), +c.len.toFixed(1), c.takes ? c.takes.length : 1])")
+    check('ruler: dragging the playhead along while recording keeps the two real stretches, not one for every step', len(st) == 2 and st[0][0] == 0 and st[1][0] == 16, json_s(st))
+
+    # --- a touch the system takes away ends the gesture, and is a step of its own to undo
+    band(page, "store.update(p => void (p.tracks = p.tracks.slice(0, 2))), ui.set({panel: 'sound', panelH: 340, selTrack: store.project.tracks[0].id})")
+    page.wait_for_selector('.bottom-tabs')
+    time.sleep(0.2)
+    g = page.locator('.bottom-tabs .grip').bounding_box()
+    gx, gy = g['x'] + g['width'] / 2, g['y'] + g['height'] / 2
+    drag(gx, gy, gx, gy - 40, end='touchCancel')
+    h = band(page, 'ui.state.panelH')
+    page.evaluate("document.querySelector('.bottom-tabs').dispatchEvent(new PointerEvent('pointermove', {bubbles: true, clientY: 300, pointerType: 'mouse'}))")
+    check('panel: a drag of its edge that is taken away does not go on by itself', band(page, 'ui.state.panelH') == h, f"{h} then {band(page, 'ui.state.panelH')}")
+    band(page, "ui.set({panel: null, view: 'mixer'})")
+    page.wait_for_selector('.mixer .fader')
+    f = page.locator('.mixer .fader').first.bounding_box()
+    v0 = band(page, 'store.project.tracks[0].vol')
+    fx, fy = f['x'] + f['width'] / 2, f['y'] + f['height'] / 2
+    drag(fx, fy, fx, fy + 40, end='touchCancel')
+    v1 = band(page, 'store.project.tracks[0].vol')
+    drag(fx, fy, fx, fy + 40)
+    v2 = band(page, 'store.project.tracks[0].vol')
+    band(page, 'store.undo()')
+    st = band(page, 'store.project.tracks[0].vol')
+    check('undo: a fader move the system cut short is a step of its own', v0 != v1 != v2 and abs(st - v1) < 1e-9, json_s([v0, v1, v2, st]))
+    band(page, "ui.set({view: 'arrange'})")
+    page.wait_for_selector('.track-more')
+
+    # --- what is small to look at is not small to hit
+    small = """(sel) => [...document.querySelectorAll(sel)].slice(0, 3).map((e) => { const r = e.getBoundingClientRect(); const x = r.left + r.width / 2; const y = r.top + r.height / 2
+      let up = 0, dn = 0, lt = 0, rt = 0; const on = (a, b) => { const t = document.elementFromPoint(a, b); return !!t && (t === e || e.contains(t)) }
+      while (up < 30 && on(x, y - up - 1)) up++; while (dn < 30 && on(x, y + dn + 1)) dn++; while (lt < 40 && on(x - lt - 1, y)) lt++; while (rt < 40 && on(x + rt + 1, y)) rt++
+      return [lt + rt + 1, up + dn + 1] })"""
+    st = page.evaluate(small, '.track-more')
+    check('fingers: the three dots of a track can be hit (44 wide, 38 high or more)', all(w >= 43 and h >= 38 for w, h in st[1:]), json_s(st))
+    st = page.evaluate(small, '.track-sub')
+    check('fingers: the name of its sound has some room around it too', all(h >= 20 for w, h in st), json_s(st))
+    check('fingers: no page errors', not errs, '; '.join(errs[:3]))
+    ctx.close()

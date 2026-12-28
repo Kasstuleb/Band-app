@@ -436,11 +436,15 @@ function Ruler({ total, zoom, bar }: { total: number; zoom: number; bar: number 
     e.stopPropagation()
     ref.current!.setPointerCapture(e.pointerId)
     // the numbers along the top move the playhead; only the strip under them draws a loop
-    if (mode === 'new' && e.clientY - ref.current!.getBoundingClientRect().top < ref.current!.clientHeight - LOOP_STRIP) mode = 'seek'
+    const above = e.clientY - ref.current!.getBoundingClientRect().top < ref.current!.clientHeight - LOOP_STRIP
+    if (mode === 'new' && above) mode = 'seek'
+    // the ends of the loop reach up beside the numbers, for a finger; the playhead's handle, where it stands there, comes first
+    const handle = !!(e.target as HTMLElement).closest('.playhead-knob') || (mode !== 'seek' && above && Math.abs(beatAt(e.clientX) - host.now()) * zoom <= 22)
+    if (handle) mode = 'seek'
     const d: LoopDrag = { x0: e.clientX, b0: beatAt(e.clientX), moved: false, mode, start: loop.start, end: loop.end, at: -1 }
     drag.current = d
     // touching the ruler moves the playhead there at once; the handle is only taken hold of, and moves when it is dragged
-    if (mode === 'seek' && !(e.target as HTMLElement).closest('.playhead-knob')) seekTo(e.clientX, d)
+    if (mode === 'seek' && !handle) seekTo(e.clientX, d)
   }
   return (
     <div

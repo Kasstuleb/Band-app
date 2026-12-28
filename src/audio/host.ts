@@ -1208,7 +1208,8 @@ class Host {
       data.push(out)
     }
     const sr = this.ctx.sampleRate
-    if (r.frames > sr * 0.05) {
+    // the playhead dragged along while recording jumps at every step: what lies between two jumps is not a take
+    if (r.frames > sr * (this.recording ? 0.4 : 0.05)) {
       const id = uid()
       const buf = this.ctx.createBuffer(nc, r.frames, sr)
       for (let c = 0; c < nc; c++) buf.copyToChannel(data[c] as Float32Array<ArrayBuffer>, c)

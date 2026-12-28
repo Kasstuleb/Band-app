@@ -311,7 +311,10 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
             drag.current = null
             store.commit()
           }}
-          onPointerCancel={() => (drag.current = null)}
+          onPointerCancel={() => {
+            drag.current = null
+            store.commit()
+          }}
         />
       </div>
     </div>
