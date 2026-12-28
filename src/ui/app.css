@@ -5350,3 +5350,27 @@ input[type='range'].range {
 .ruler {
   cursor: default;
 }
+
+/* ------------------------------------------------------------ the drummer's kinds of style */
+
+.drummer-pick {
+  min-width: 0;
+}
+
+.drummer-groups {
+  flex-wrap: wrap;
+  overflow: visible;
+  padding: 0 0 4px;
+}
+
+.drummer-groups .chip {
+  min-height: 38px;
+  padding: 0 13px;
+  font-size: 13px;
+}
+
+.drummer-kit {
+  padding: 0;
+  min-height: 36px;
+  font-size: 13px;
+}

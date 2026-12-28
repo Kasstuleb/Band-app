@@ -156,7 +156,7 @@ export interface Track {
   /** 0..1 swing for pattern clips */
   swing: number
   /** the settings of the drummer, when it wrote this track's patterns */
-  drummer?: { style: string; complexity: number; loudness: number; fills: number; seed: number }
+  drummer?: { style: string; complexity: number; loudness: number; fills: number; seed: number; kit?: string; autoKit?: boolean }
   /** linear gain, 1 = 0 dB */
   vol: number
   /** -1..1 */

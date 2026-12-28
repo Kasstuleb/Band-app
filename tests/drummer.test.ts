@@ -1,5 +1,6 @@
+import { getPlugin } from '../src/engine/registry'
 import { describe, expect, it } from 'vitest'
-import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_STYLES, drummerBar, drummerChain, drummerPart, drummerStyle, type DrummerSettings } from '../src/core/drummer'
+import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_GROUPS, DRUMMER_STYLES, drummerBar, drummerChain, drummerPart, drummerStyle, type DrummerSettings } from '../src/core/drummer'
 import { instTrack, midiClip, newProject, patternClip } from '../src/core/factory'
 
 const hits = (lanes: number[][], lane?: number) => (lane === undefined ? lanes : [lanes[lane]]).reduce((a, l) => a + l.filter((v) => v > 0).length, 0)
@@ -181,5 +182,19 @@ describe('the drummer', () => {
     expect(d.patterns[0].steps).toBe(12)
     expect(d.patterns[0].lanes[0].length).toBe(12)
     expect(d.clips[0].len).toBe(24)
+  })
+  it('has quiet styles as well as loud ones, each with a kit that exists, and plays softly when asked to', () => {
+    const kits = new Set(getPlugin('drums')!.presets.map((k) => k.name))
+    for (const st of DRUMMER_STYLES) {
+      expect(DRUMMER_GROUPS, st.id).toContain(st.group)
+      expect(kits.has(st.kit), `${st.id}: ${st.kit}`).toBe(true)
+    }
+    for (const g of DRUMMER_GROUPS) expect(DRUMMER_STYLES.filter((s) => s.group === g).length, g).toBeGreaterThanOrEqual(6)
+    // the quiet ones are played on brushes or with a light hand, never on a drum machine
+    for (const st of DRUMMER_STYLES.filter((s) => s.group === 'Quiet')) expect(st.kit).toMatch(/Brushes|Coffee/)
+    // with Loudness at nothing the hardest hit is a soft one
+    const soft = drummerBar(drummerStyle('ballad'), S({ style: 'ballad', loudness: 0 }), 16, 1)
+    expect(Math.max(...soft.flat())).toBeLessThan(48)
+    expect(Math.max(...drummerBar(drummerStyle('rock'), S({ loudness: 1 }), 16, 1).flat())).toBeGreaterThan(115)
   })
 })

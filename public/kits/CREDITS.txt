@@ -7,5 +7,8 @@ which gathers CC0 sounds from:
 - Versilian Studios: VSCO 2 Community Edition (cowbell)
 - freesound.org CC0 uploads: handclap01 by bastianpusch, claps by synthnisse, timbales rimshot by sassaby
 
+The brushes kits (brush-*.wav and hush-*.wav) were cut from Karoryfer Samples' Swirly Drums
+(https://github.com/sfzinstruments/karoryfer.swirly-drums, CC0): scripts/make_brush_kits.py says which file became which.
+
 No credit is required. Thank you all the same.
 scripts/make_kits.py says which file became which.
