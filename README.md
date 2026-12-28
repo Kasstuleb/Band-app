@@ -16,12 +16,17 @@ songs and recordings stay on your device.
 
 ## What is in it
 
-- **Fun:** a box of 110 sound effects made in the browser, with no recordings:
-  horns and party blowers, comedy sounds, cartoon voices, body noises, farm, zoo
-  and wild animals, crashes, and rain, wind and fire that last as long as a pad
-  is held. Each on a pad of its own and never the same twice, or one sound spread
-  over the keys to play a tune with (a cat piano, a fart organ). The Cartoon
-  Voice effect turns a recorded voice into a chipmunk, a duck or a giant.
+- **Fun:** a box of 110 sound effects: horns and party blowers, comedy sounds,
+  cartoon voices, body noises, farm, zoo and wild animals, crashes, and rain,
+  wind and fire that last as long as a pad is held. Each on a pad of its own
+  and never the same twice, or one sound spread over the keys to play a tune
+  with (a cat piano, a fart organ). The Cartoon Voice effect turns a recorded
+  voice into a chipmunk, a duck or a giant.
+  The app makes these sounds itself until you load the Fun sound pack, once on
+  each device: then nearly all of them are real recordings, with several takes
+  of most. The recordings are not in this repository;
+  `scripts/make_fun_pack.py` fetches them from freely licensed collections and
+  makes the pack, and `scripts/funpack/credits.json` names every author.
 - **Instruments:** keyboards (grand and upright pianos, tine and reed
   electric pianos, clavichord, harpsichord, vibraphone, marimba and other
   mallets), guitars and basses (nylon, steel-string, twelve-string, electric,
@@ -31,7 +36,7 @@ songs and recordings stay on your device.
   saxophones, flute, clarinet, oboe, bassoon, and sections of them),
   drum machine with a step sequencer, and a sampler that slices and maps your
   own audio. All of them are synthesized or modelled: there are no recordings
-  of real instruments in the app.
+  of real instruments in the app itself.
 - **A drummer:** pick one of sixteen styles, slide a pad between simple and
   complex and between soft and loud, say how often to fill, and it writes the
   beat: four patterns and the order they play in, which you can then change

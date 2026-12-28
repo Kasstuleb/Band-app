@@ -32,6 +32,12 @@
   white-space: nowrap;
 }
 
+.pack-hint {
+  flex: none;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
 .fun-bar .fun-tune {
   margin-left: auto;
   min-height: 44px;

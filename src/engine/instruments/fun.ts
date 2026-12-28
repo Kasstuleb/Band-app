@@ -1,12 +1,15 @@
 /**
- * Fun: a box of sound effects. Horns, body noises, animals, party and cartoon sounds, every one built from
- * a few voices described in funsounds.ts (what buzzes or hisses, how its pitch and loudness move, what throat
- * or horn it sounds through), so there are no recordings. No two hits come out quite the same.
+ * Fun: a box of sound effects. Horns, body noises, animals, party and cartoon sounds. Real recordings, once the player
+ * has loaded the pack that holds them (scripts/make_fun_pack.py; they are not part of the app), with several takes of
+ * most sounds. Without the pack, and for the few sounds nobody has recorded, every sound is built from a few voices
+ * described in funsounds.ts (what buzzes or hisses, how its pitch and loudness move, what throat or horn it sounds
+ * through). Either way no two hits come out quite the same.
  *
  * Each sound sits on a key of its own, from the lowest C up. Or one sound can be spread over the whole keyboard and
  * played as a tune ("Keys play").
  */
 import { EXP2_FRAC, EXP2_INT, makeGTable, tanhFast, TAU } from '../dsp/dsp'
+import type { PackGet, PackSound } from '../../core/pack'
 import { Base, E, P, type ParamDef, type PluginDef, type PluginDSP, type Preset } from '../plugin'
 import { FUN, type Curve, type Layer } from './funsounds'
 
@@ -176,7 +179,181 @@ function exp2(x: number): number {
   return EXP2_INT[k + 32] * (EXP2_FRAC[i] + (EXP2_FRAC[i + 1] - EXP2_FRAC[i]) * (f - i))
 }
 
+// ---------------------------------------------------------------- recordings
+
+/** What the pack says about one recording: seconds, and how loud to play it. */
+interface TakeInfo {
+  k: string
+  g: number
+  /** the note it is on, when it has one */
+  hz?: number
+  /** goes round here for as long as the pad is down */
+  loop?: [number, number]
+  /** where it goes on when the pad is let go; or how long it then takes to fade */
+  rel?: number
+  fade?: number
+}
+interface Take {
+  snd: PackSound
+  g: number
+  /** octaves that bring it to the nearest C, so that a tune played with it is in key */
+  root: number
+  /** in samples; 0 when it does not go round */
+  loop0: number
+  loop1: number
+  rel: number
+  fade: number
+}
+/** Brings the recordings, as the pack levels them, to the loudness of the built sounds. */
+const TAKE_G = 1.9
+const takesOf = (data: unknown): Record<string, TakeInfo[]> => (data as { sounds?: Record<string, TakeInfo[]> } | undefined)?.sounds ?? {}
+
+/** The recordings a Fun instrument plays: every take of every sound, or one take of the sound that is on the keys. */
+function need(params: Record<string, number>, data: unknown): string[] {
+  const all = takesOf(data)
+  const one = funOne(params)
+  if (one >= 0) return (all[FUN_NAMES[one]] ?? []).slice(0, 1).map((t) => t.k)
+  return FUN_NAMES.flatMap((n) => (all[n] ?? []).map((t) => t.k))
+}
+
+/** The sample at a place between two samples. */
+function peek(x: Int16Array, pos: number): number {
+  const i = Math.floor(pos)
+  if (i < 1 || i > x.length - 3) return i >= 0 && i < x.length ? x[i] * (1 / 32768) : 0
+  const f = pos - i
+  const a = x[i - 1], b = x[i], c = x[i + 1], d = x[i + 2]
+  const c1 = 0.5 * (c - a), c2 = a - 2.5 * b + 2 * c - 0.5 * d, c3 = 0.5 * (d - a) + 1.5 * (b - c)
+  return (((c3 * f + c2) * f + c1) * f + b) * (1 / 32768)
+}
+
+/** Reads one recording: at any pitch, faster or slower without changing the pitch, round and round while it is held. */
+class Player {
+  take: Take | null = null
+  private pos = 0
+  /** samples of the recording for one sample of sound, and how much faster than that its time goes by */
+  private rate = 1
+  private speed = 1
+  private gain = 0
+  private released = false
+  /** loudness after the pad is let go */
+  private env = 1
+  private denv = 0
+  /** the place it was at before it jumped to its ending, while the two are blended */
+  private old = 0
+  private blend = 0
+  /** slices, when the speed is not the recording's own: where the last two started, and how far into the newer one it is */
+  private a = 0
+  private b = 0
+  private n = 0
+  private half: number
+  private jumpN: number
+  constructor(sr: number) {
+    this.half = Math.round(0.024 * sr)
+    this.jumpN = Math.round(0.04 * sr)
+  }
+  start(take: Take, sr: number, octaves: number, speed: number, gain: number) {
+    this.take = take
+    this.rate = (take.snd.sr / sr) * exp2(octaves)
+    this.speed = Math.abs(speed - 1) < 0.01 ? 1 : speed
+    this.gain = gain * take.g * TAKE_G
+    this.pos = 0
+    this.released = false
+    this.env = 1
+    this.denv = 0
+    this.blend = 0
+    this.a = this.b = 0
+    this.n = 0
+  }
+  /** Adds the recording to M[from..to). False once it is over. */
+  run(M: Float32Array, from: number, to: number, held: boolean, sr: number): boolean {
+    const t = this.take!
+    const x = t.snd.pcm
+    const half = this.half
+    const plain = this.speed === 1
+    const slice = 2 * half * this.rate
+    const end = plain ? t.loop1 : Math.max(t.loop0 + 1, t.loop1 - slice)
+    for (let i = from; i < to; i++) {
+      // even a short tap lets the sound begin
+      if (!held && !this.released && t.loop1 > 0 && this.pos >= Math.min(t.loop0, 0.1 * t.snd.sr)) {
+        this.released = true
+        if (t.fade > 0) this.denv = 1 / (t.fade * sr)
+        else if (this.pos < t.rel) {
+          this.old = this.pos
+          this.blend = 1
+          this.pos = t.rel
+          this.a = this.b = t.rel
+          this.n = half
+        }
+      }
+      let y: number
+      if (plain) {
+        y = peek(x, this.pos)
+        this.pos += this.rate
+      } else {
+        if (this.n >= half) {
+          // the next slice starts near where time has got to, at the spot that carries on best from the last one
+          this.n = 0
+          this.a = this.b
+          this.b = this.match(x, this.a + half * this.rate, this.pos)
+        }
+        const w = this.n / half
+        const on = this.n * this.rate
+        // the first slice has nothing before it
+        y = this.a === this.b ? peek(x, this.b + on) : peek(x, this.a + half * this.rate + on) * (1 - w) + peek(x, this.b + on) * w
+        this.n++
+        this.pos += this.rate * this.speed
+      }
+      if (this.blend > 0) {
+        const w = this.blend
+        y = y * Math.sqrt(1 - w) + peek(x, this.old) * Math.sqrt(w)
+        this.old += this.rate
+        if (this.old >= t.loop1) this.old -= t.loop1 - t.loop0
+        this.blend -= 1 / this.jumpN
+      }
+      if (t.loop1 > 0 && !(this.released && t.fade === 0) && this.pos >= end) this.pos -= Math.max(1, end - t.loop0)
+      if (this.denv > 0) {
+        this.env -= this.denv
+        if (this.env <= 0) return false
+      }
+      M[i] += y * this.gain * this.env * this.env
+      if (this.pos >= x.length) return false
+    }
+    return true
+  }
+  /** Of the places within a hundredth of a second of `near`, the one where the wave looks most like it does at `like`. */
+  private match(x: Int16Array, like: number, near: number): number {
+    const l = Math.round(like)
+    const reach = 440
+    const len = 384
+    if (l + len >= x.length || near + reach + len >= x.length) return near
+    let best = near
+    let top = -Infinity
+    let c = Math.max(0, Math.round(near) - reach)
+    let to = Math.round(near) + reach
+    for (let step = 8; ; step = 1) {
+      for (let p = c; p <= to; p += step) {
+        let s = 0
+        let e = 1
+        for (let k = 0; k < len; k += 6) {
+          s += x[l + k] * x[p + k]
+          e += x[p + k] * x[p + k]
+        }
+        const q = s / Math.sqrt(e)
+        if (q > top) {
+          top = q
+          best = p
+        }
+      }
+      if (step === 1) return best
+      c = Math.max(0, best - 7)
+      to = best + 7
+    }
+  }
+}
+
 class Voice {
+  /** plays the recording, when there is one; the rest of the voice is for the sounds that are built */
+  player: Player
   active = false
   note = -1
   held = false
@@ -186,7 +363,8 @@ class Voice {
   cur: Int32Array[] = []
   /** [sound time, clock, pitch shift (octaves), throat shift (octaves), speed, gain, samples until the next look, hi-pass and tilt coefficients are per layer] */
   v = new Float64Array(8)
-  constructor() {
+  constructor(sr: number) {
+    this.player = new Player(sr)
     for (let i = 0; i < MAX_LAYERS; i++) {
       this.st.push(new Float64Array(S_SIZE))
       this.cur.push(new Int32Array(SLOTS))
@@ -254,12 +432,15 @@ class Fun extends Base implements PluginDSP {
   private tail = 0
   private seed = 0x51f15e
   private clock = 0
+  /** the recordings of each sound that have arrived, by the number of the take */
+  private takes: (Take | undefined)[][] = []
+  private lastTake: number[] = []
   constructor(sr: number) {
     super(params)
     this.sr = sr
     this.gt = makeGTable(sr)
     this.room = new Room(sr)
-    for (let i = 0; i < VOICES; i++) this.voices.push(new Voice())
+    for (let i = 0; i < VOICES; i++) this.voices.push(new Voice(sr))
   }
   /** -1..1 */
   private rnd(): number {
@@ -269,6 +450,34 @@ class Fun extends Base implements PluginDSP {
     s ^= s << 5
     this.seed = s
     return s / 2147483648
+  }
+  pack(data: unknown, get: PackGet) {
+    const all = takesOf(data)
+    this.takes = FUN_NAMES.map((name) =>
+      (all[name] ?? []).map((t) => {
+        const snd = get(t.k)
+        if (!snd) return undefined
+        const oct = t.hz ? log2(261.6256 / t.hz) : 0
+        const [l0, l1] = t.loop ?? [0, 0]
+        const loop1 = Math.min(snd.pcm.length, Math.round(l1 * snd.sr))
+        return { snd, g: t.g, root: oct - Math.round(oct), loop0: Math.round(l0 * snd.sr), loop1, rel: Math.round((t.rel ?? 0) * snd.sr), fade: t.rel === undefined ? (t.fade ?? 0.2) : 0 }
+      }),
+    )
+  }
+  /** A take of a sound: the first one for a tune or without Surprise, otherwise any but the one just heard. */
+  private pick(idx: number, first: boolean): Take | undefined {
+    const all = this.takes[idx]
+    if (!all?.length) return undefined
+    if (first || all.length === 1) return all[0]
+    const r = Math.min(all.length - 1, Math.floor(Math.abs(this.rnd()) * all.length))
+    for (let i = 0; i < all.length; i++) {
+      const k = (r + i) % all.length
+      if (all[k] && k !== this.lastTake[idx]) {
+        this.lastTake[idx] = k
+        return all[k]
+      }
+    }
+    return all.find((t) => t)
   }
   noteOn(note: number, vel: number) {
     const p = this.p
@@ -293,13 +502,22 @@ class Fun extends Base implements PluginDSP {
     v.age = ++this.clock
     v.sound = s
     const key = one >= 0 ? (note - FUN_ROOT) / 12 : 0
+    const loud = vv * vv * 0.6 + vv * 0.4
+    const take = this.pick(idx, one >= 0 || p.wild < 0.01)
+    if (take) {
+      // a tune stays close to its notes
+      const off = wild * this.rnd() * (one >= 0 ? 0.02 : 0.1)
+      v.player.start(take, this.sr, p.tune / 12 + key + (one >= 0 ? take.root : 0) + off, p.speed, loud * (1 + wild * this.rnd() * 0.12))
+      return
+    }
+    v.player.take = null
     v.v[0] = 0
     v.v[1] = 0
     v.v[2] = p.tune / 12 + key + wild * this.rnd() * 0.12
     // a bigger or smaller creature: its throat moves a third as far as its voice
     v.v[3] = (p.tune / 12 + key) * 0.35 + wild * this.rnd() * 0.07
     v.v[4] = p.speed * exp2(wild * this.rnd() * 0.22 + key * 0.2)
-    v.v[5] = (vv * vv * 0.6 + vv * 0.4) * s.g * (1 + wild * this.rnd() * 0.12)
+    v.v[5] = loud * s.g * (1 + wild * this.rnd() * 0.12)
     v.v[6] = 0
     for (let i = 0; i < s.layers.length; i++) {
       const st = v.st[i]
@@ -558,6 +776,10 @@ class Fun extends Base implements PluginDSP {
     const M = this.M
     for (let i = from; i < to; i++) M[i] = 0
     for (const v of this.voices) {
+      if (v.active && v.player.take) {
+        if (!v.player.run(M, from, to, v.held, this.sr)) v.active = false
+        continue
+      }
       let i = from
       while (v.active && i < to) {
         if (v.v[6] <= 0) {
@@ -617,8 +839,9 @@ export const fun: PluginDef = {
   name: 'Fun',
   kind: 'inst',
   cat: 'Fun',
-  desc: 'A box of sound effects, over a hundred of them: horns and party blowers, cartoon voices, farts and burps, farm, zoo and wild animals, crashes, applause and fireworks, rain, wind and fire. Each on a pad of its own, never the same twice, or one sound spread over the keys to play a tune with.',
+  desc: 'A box of sound effects, over a hundred of them: horns and party blowers, cartoon voices, farts and burps, farm, zoo and wild animals, crashes, applause and fireworks, rain, wind and fire. Each on a pad of its own, never the same twice, or one sound spread over the keys to play a tune with. Load its sound pack once to hear real recordings.',
   params,
   presets,
+  pack: { id: 'fun', need },
   create: (sr) => new Fun(sr),
 }
