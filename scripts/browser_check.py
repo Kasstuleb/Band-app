@@ -60,6 +60,8 @@ def main():
                 checks.keyboards(browser, BASE, SHOTS, check, band)
             elif only == 'strings':
                 checks.strings(browser, BASE, SHOTS, check, band)
+            elif only == 'winds':
+                checks.winds(browser, BASE, SHOTS, check, band)
             elif only == 'editing':
                 checks.editing(browser, BASE, SHOTS, check, band)
             elif only == 'letgo':

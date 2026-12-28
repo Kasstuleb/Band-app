@@ -24,6 +24,7 @@ import { importStems } from './menu'
 import { Icon, IconBtn, Seg } from './controls'
 import carpetArt from './art/carpet.webp'
 import hatArt from './art/hat.webp'
+import { PACK_TYPES } from './PackHint'
 import thumbArt from './art/thumb.webp'
 
 export function Dialog({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
@@ -428,6 +429,11 @@ function Help() {
         <dd>Zoom the timeline or the piano roll</dd>
         <dt>Strings</dt>
         <dd>In the Keys tab, Strings lays the instrument out as strings and frets. Tap to pluck, drag across to strum, slide along a string to bend the note. Each sound gets its own strings: nylon, steel, bass, banjo, a harp to sweep across, and more. An Apple Pencil plays louder the harder it presses, and with Vibrato on, laid flatter it brings the vibrato in.</dd>
+        <dt>Winds and brass</dt>
+        <dd>
+          A wind track has its own view in the Keys tab. How high you touch a note is how hard it is blown; slide up or down to swell and fade. Slide to another note to slur. Flick down as you let go for a fall, up for a doit. Start, End
+          and Tone choose how notes begin, end and sound; brass has mutes. On a MIDI keyboard, notes that overlap are slurred, and the pitch wheel bends them. Load real sounds brings in the MUSI-winds sound pack, once per device: then the notes are recordings of real horns.
+        </dd>
         <dt>Drummer</dt>
         <dd>On a drum track, switch the editor from Grid to Drummer: pick a style, drag the dot between simple and complex and between soft and loud. It writes patterns A to D; open the grid to change any hit.</dd>
         <dt>Loops</dt>
@@ -586,7 +592,7 @@ function AddTrack() {
           className="tile"
           style={{ '--c': COLORS[1] } as CSSProperties}
           onClick={async () => {
-            const files = await pickFile(AUDIO_TYPES + ',.zip,application/zip,.sfz', true)
+            const files = await pickFile(PACK_TYPES, true)
             if (files.length) await importSoundPack(files)
           }}
         >

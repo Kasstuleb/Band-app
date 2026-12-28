@@ -87,6 +87,10 @@ export interface UIState {
   octave2: number
   /** what the Keys tab shows for an instrument: piano keys, or strings and frets to pluck, strum and slide on */
   surface: 'keys' | 'strings'
+  /** a wind instrument is played on piano keys instead of on its own view */
+  windKeys: boolean
+  /** the wind view shows only the notes of the song's key */
+  windInKey: boolean
   /** the group of Fun sounds whose pads are showing */
   funCat: string
   /** a MIDI keyboard pinned to one track, whatever is selected (null = it plays the selected track) */
@@ -148,6 +152,8 @@ class UI {
     duoTrack: null,
     octave2: 3,
     surface: 'keys',
+    windKeys: false,
+    windInKey: false,
     funCat: 'Horns',
     midiTrack: null,
     prompt: null,

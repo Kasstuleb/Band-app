@@ -10,10 +10,12 @@ import type { Track } from '../core/types'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
 import { boardFor, openStrings } from '../core/fretboard'
+import { firstNote, hornOf, stripCount, type Horn } from '../core/winds'
 import { local } from '../state/claude'
 import { IconBtn } from './controls'
 import { FunBack, FunPads, funTune } from './Fun'
 import { Strings } from './Strings'
+import { Winds, WindSound } from './Winds'
 import { VibratoButton } from './Vibrato'
 
 const WHITE = [0, 2, 4, 5, 7, 9, 11]
@@ -198,6 +200,11 @@ function lowest(track: Track, octave: number) {
   return open.length ? noteName(Math.min(...open)) : `C${octave}`
 }
 
+/** The lowest note of a wind instrument's view, for the octave buttons (a rough count of notes: the view fits its own). */
+function windFrom(horn: Horn, octave: number, inKey: boolean) {
+  return noteName(firstNote(horn, octave, stripCount(window.innerWidth - 16), inKey))
+}
+
 /** Piano keys, or the same instrument laid out as strings. The choice is kept on this device. */
 function SurfaceSwitch() {
   const surface = useUI((s) => s.surface)
@@ -223,12 +230,39 @@ function SurfaceSwitch() {
   )
 }
 
+/** A wind instrument: its own view (notes to blow, with its valves or keys above them), or piano keys. Kept on this device. */
+function WindSwitch({ horn }: { horn: Horn }) {
+  const keys = useUI((s) => s.windKeys)
+  const pick = (to: boolean) => {
+    ui.set({ windKeys: to })
+    local.set('musi.windKeys', to ? '1' : '0')
+  }
+  return (
+    <div className="seg surface-seg" role="group" aria-label={`Play on piano keys or as a ${horn.name.toLowerCase()}`}>
+      <button type="button" className={keys ? 'on' : ''} aria-pressed={keys} title="Piano keys" onClick={() => pick(true)}>
+        Piano
+      </button>
+      <button
+        type="button"
+        className={keys ? '' : 'on'}
+        aria-pressed={!keys}
+        title="Played like a wind instrument: how high you touch a note is how hard it is blown, sliding to another note slurs, and you choose how notes start and end."
+        onClick={() => pick(false)}
+      >
+        {horn.short}
+      </button>
+    </div>
+  )
+}
+
 /** On-screen keyboard for instruments, pads for the drum machine. Multi-touch. With two players, one of each side by side. */
 export function Keys({ track }: { track: Track | undefined }) {
   const octave = useUI((s) => s.octave)
   const octave2 = useUI((s) => s.octave2)
   const duo = useUI((s) => s.duo)
   const surfaceNow = useUI((s) => s.surface)
+  const windKeys = useUI((s) => s.windKeys)
+  const windInKey = useUI((s) => s.windInKey)
   useUI((s) => s.duoTrack)
   const tracks = useProject((p) => p.tracks)
   const insts = tracks.filter((t) => t.kind === 'inst')
@@ -268,7 +302,10 @@ export function Keys({ track }: { track: Track | undefined }) {
     )
   }
   const { drums } = surface(first)
-  const strings = !drums && surfaceNow === 'strings' && !funTune(first)
+  // a wind instrument has a view of its own instead of strings
+  const horn = hornOf(first.inst)
+  const winds = !!horn && !windKeys
+  const strings = !drums && !horn && surfaceNow === 'strings' && !funTune(first)
   // a sampler with nothing in it has no strings to show either: Surface says what to do about it
   const silent = first.inst?.type === 'sampler' && !zonesOf(first.inst.data).length
   const tune = funTune(first)
@@ -278,8 +315,8 @@ export function Keys({ track }: { track: Track | undefined }) {
       ? `${tune}, as a tune.`
       : drums
         ? 'Tap the pads. Higher on a pad is softer.'
-        : strings
-          ? '' // the strings say how they are played in the line under them
+        : strings || winds
+          ? '' // the strings and the winds say how they are played in the line under them
           : 'Slide between keys to glide. Lower on a key is louder.'
   return (
     <div className="keys-panel" style={{ '--c': first.color } as CSSProperties}>
@@ -290,12 +327,13 @@ export function Keys({ track }: { track: Track | undefined }) {
         <span className="grow" />
         <MidiPin />
         <FunBack track={first} />
-        {drums || tune ? null : <SurfaceSwitch />}
-        {drums || tune ? null : <VibratoButton trackId={first.id} />}
+        {horn && !drums ? <WindSound /> : null}
+        {drums || tune ? null : horn ? <WindSwitch horn={horn} /> : <SurfaceSwitch />}
+        {drums || tune || winds ? null : <VibratoButton trackId={first.id} />}
         {duoBtn}
-        {drums ? null : <OctaveButtons octave={octave} set={(o) => ui.set({ octave: o })} from={strings ? lowest(first, octave) : undefined} />}
+        {drums ? null : <OctaveButtons octave={octave} set={(o) => ui.set({ octave: o })} from={strings ? lowest(first, octave) : winds && horn ? windFrom(horn, octave, windInKey) : undefined} />}
       </div>
-      {strings && !silent && !tune ? <Strings track={first} octave={octave} /> : <Surface track={first} octave={octave} />}
+      {winds && horn ? <Winds track={first} horn={horn} octave={octave} /> : strings && !silent && !tune ? <Strings track={first} octave={octave} /> : <Surface track={first} octave={octave} />}
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { store } from '../state/store'
 import { askText, ui, type Panel } from '../state/ui'
 import { addRegion, AUDIO_TYPES, importAudioFile, importSoundPack, zoomBy, goHome, setSkin } from './actions'
 import { key, MAC, type CtxItem } from './ContextMenu'
+import { PACK_TYPES } from './PackHint'
 import { clipMenu, trackMenu } from './menus'
 
 /** Features that arrive in later phases switch themselves on here. */
@@ -122,7 +123,7 @@ export function fileMenu(): CtxItem[] {
       label: 'Import sound pack…',
       icon: 'import',
       onClick: async () => {
-        const files = await pickFile(AUDIO_TYPES + ',.zip,application/zip,.sfz', true)
+        const files = await pickFile(PACK_TYPES, true)
         if (files.length) await importSoundPack(files)
       },
     },

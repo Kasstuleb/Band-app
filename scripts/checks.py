@@ -3237,3 +3237,174 @@ def letgo(browser, BASE, SHOTS, check, band):
     check('buttons: one that is switched on lights up at once, before the pointer has left it', weak == [], '; '.join(weak))
     check('letting go: no errors on the page', not errors, '; '.join(errors[:2]))
     ctx.close()
+
+
+def winds(browser, BASE, SHOTS, check, band):
+    """The winds view of the Keys tab: breath by height, slurs, a flick for a fall, the choices, and the phone."""
+    ctx = browser.new_context(viewport={'width': 1180, 'height': 820})
+    page = ctx.new_page()
+    errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE)
+    page.wait_for_selector('.start h1')
+    page.get_by_role('button', name='Empty song').click()
+    page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+    page.wait_for_selector('.track-head')
+    band(page, 'ui.set({dialog: "addTrack"})')
+    page.locator('.dialog .tile', has_text='Winds & Brass').first.click()
+    time.sleep(0.3)
+    band(page, 'ui.set({dialog: null, panel: "keys", panelH: 400})')
+    page.wait_for_selector('.wd-board')
+    info = page.evaluate("({strips: document.querySelectorAll('.wd-strip').length, first: document.querySelector('.wd-strip').dataset.note, horn: document.querySelector('.wd-board').dataset.horn, valves: document.querySelectorAll('.wd-valve').length, seg: [...document.querySelectorAll('.surface-seg button')].map(b => b.textContent).join('|')})")
+    check('winds: a new wind track opens as a trumpet with its own view, from its lowest note', info['horn'] == 'Trumpet' and info['first'] == '52' and info['strips'] >= 20 and info['valves'] == 3 and info['seg'] == 'Piano|Trumpet', json_s(info))
+    idx = band(page, 'store.project.tracks.findIndex(t => t.id === ui.state.selTrack)')
+    page.evaluate("""() => { const h = window.__band.host; window.__notes = []; window.__touch = []; window.__vel = []
+      h.onNote.add((t, n, on) => window.__notes.push((on ? '+' : '-') + n))
+      const on = h.noteOn.bind(h); h.noteOn = (t, n, v) => { window.__vel.push(v); on(t, n, v) }
+      const post = h.post.bind(h); h.post = (m, t) => { if (m.t === 'touch') window.__touch.push(m.press); post(m, t) } }""")
+    take = lambda name: page.evaluate(f'window.__{name}.splice(0)')
+    box = lambda note: page.locator(f'.wd-strip[data-note="{note}"]').bounding_box()
+    at = lambda note, h: (box(note)['x'] + box(note)['width'] / 2, box(note)['y'] + box(note)['height'] * (1 - h))
+    # low on a note is soft, high is loud
+    for h in (0.15, 0.9):
+        page.mouse.move(*at(60, h)); page.mouse.down(); time.sleep(0.25)
+        if h > 0.5:
+            pk = band(page, f'Math.max(host.peaks[{2 + idx * 2}], host.peaks[{3 + idx * 2}])')
+            lit = page.locator('.wd-strip.down').count()
+            valves = page.locator('.wd-valve.on').count()
+        page.mouse.up(); time.sleep(0.1)
+    vel = take('vel'); notes = ' '.join(take('notes'))
+    check('winds: a touch plays the note, harder the higher it is, and is heard and shown', notes == '+60 -60 +60 -60' and vel[0] < 45 and vel[1] > 105 and pk > 0.01 and lit == 1 and valves == 2, f'{notes} vel={vel} peak={pk:.3f} valves={valves}')
+    # moving up while it sounds is more breath; no new note
+    page.mouse.move(*at(62, 0.2)); page.mouse.down(); time.sleep(0.1)
+    for h in (0.3, 0.5, 0.7, 0.9):
+        page.mouse.move(*at(62, h)); time.sleep(0.03)
+    time.sleep(0.25)
+    page.mouse.up(); time.sleep(0.1)
+    notes = ' '.join(take('notes')); touch = take('touch'); take('vel')
+    check('winds: sliding up a note swells it without starting it again', notes == '+62 -62' and len(touch) >= 3 and touch[-1] > 2 and all(b >= a for a, b in zip(touch, touch[1:])), f'{notes} {touch}')
+    # sliding to another note slurs: the new one starts before the old one ends
+    page.mouse.move(*at(60, 0.6)); page.mouse.down(); time.sleep(0.1)
+    page.mouse.move(*at(62, 0.6), steps=4); time.sleep(0.1)
+    page.mouse.move(*at(64, 0.6), steps=4); time.sleep(0.4)
+    page.mouse.up(); time.sleep(0.1)
+    notes = ' '.join(take('notes')); touch = take('touch'); take('vel')
+    check('winds: sliding across notes slurs from one to the next', notes == '+60 +61 -60 +62 -61 +63 -62 +64 -63 -64', notes)
+    check('winds: a slow lift is a plain ending', not any(t < 0 for t in touch), str(touch))
+    # a flick downwards as the finger leaves: a fall
+    x, y = at(65, 0.8)
+    page.mouse.move(x, y); page.mouse.down(); time.sleep(0.2); take('touch')
+    for k in range(1, 6):
+        page.mouse.move(x, y + k * 30); time.sleep(0.008)
+    page.mouse.up(); time.sleep(0.6)
+    touch = take('touch'); take('notes'); take('vel')
+    check('winds: a flick down as the finger leaves ends the note in a fall', len(touch) > 0 and touch[-1] == -1, str(touch[-3:]))
+    # the choices are the instrument's own settings
+    page.locator('.wd-chip', has_text='Scoop').click()
+    page.locator('.wd-chip', has_text='Harmon').click()
+    page.locator('.wd-chip', has_text='Growl').click()
+    p = band(page, 'store.project.tracks.find(t => t.id === ui.state.selTrack).inst.params')
+    check('winds: start, tone and mute are chosen in the view and kept in the song', p.get('start') == 4 and p.get('mute') == 1 and p.get('tone') == 2 and page.locator('.wd-mute').count() == 1, json_s({k: p.get(k) for k in ('start', 'end', 'tone', 'mute')}))
+    # only the notes of the key
+    page.locator('.wd-chip', has_text='In key').click()
+    names = page.evaluate("[...document.querySelectorAll('.wd-strip')].slice(0, 8).map(e => e.textContent).join(' ')")
+    check('winds: "In key" shows only the notes of the song\'s key', '#' not in names and page.evaluate("localStorage.getItem('musi.windInKey')") == '1', names)
+    page.get_by_role('button', name='All', exact=True).click()
+    # the octave buttons move through the instrument's range and stop at its top
+    for _ in range(4):
+        page.get_by_role('button', name='Octave up').click()
+    top = page.evaluate("[...document.querySelectorAll('.wd-strip')].pop().dataset.note")
+    check('winds: the notes go up to the top of the instrument and no further', top == '86', top)
+    band(page, 'ui.set({octave: 3})')
+    # another instrument: its own picture and fingering; and piano keys when wanted
+    band(page, "store.update(p => { const i = p.tracks.find(t => t.id === ui.state.selTrack).inst; i.params.model = 6; i.params.mute = 0 })")
+    time.sleep(0.2)
+    sax = page.evaluate("({horn: document.querySelector('.wd-board').dataset.horn, keys: document.querySelectorAll('.wd-key').length, mute: [...document.querySelectorAll('.wd-label')].some(e => e.textContent === 'Mute'), seg: [...document.querySelectorAll('.surface-seg button')].map(b => b.textContent).join('|')})")
+    check('winds: a tenor sax has keys instead of valves, and no mute', sax['horn'] == 'Tenor sax' and sax['keys'] == 9 and not sax['mute'] and sax['seg'] == 'Piano|Tenor sax', json_s(sax))
+    page.mouse.move(*at(48, 0.6)); page.mouse.down(); time.sleep(0.15)
+    closed = page.locator('.wd-key.on').count()
+    page.mouse.up(); time.sleep(0.1)
+    check('winds: the keys of the note that sounds are shown closed', closed == 6, str(closed))
+    page.screenshot(path=str(SHOTS / 'winds.png'))
+    page.locator('.surface-seg button', has_text='Piano').click()
+    page.wait_for_selector('.piano')
+    check('winds: piano keys are one tap away and the choice is remembered', page.locator('.wd-board').count() == 0 and page.evaluate("localStorage.getItem('musi.windKeys')") == '1')
+    page.locator('.surface-seg button', has_text='Tenor sax').click()
+    page.wait_for_selector('.wd-board')
+    # other instruments keep their own switch
+    band(page, 'ui.set({selTrack: store.project.tracks[0].id})')
+    time.sleep(0.2)
+    seg = page.evaluate("[...document.querySelectorAll('.surface-seg button')].map(b => b.textContent).join('|')")
+    check('winds: other instruments still offer piano or strings', seg == 'Piano|Strings', seg)
+    # nothing overlaps or is cut off at iPad sizes, in either skin
+    band(page, 'ui.set({selTrack: store.project.tracks[store.project.tracks.length - 1].id})')
+    fits = """(() => { const bad = []; const w = innerWidth
+      for (const el of document.querySelectorAll('.wd-chip, .wd-strip, .wd-art, .wd-board, .keys-panel .toolbar button')) { const r = el.getBoundingClientRect(); if (!r.width) continue
+        if (r.right > w + 1 || r.left < -1) bad.push(el.className + ' off screen')
+        if (el.matches('.wd-chip') && (r.height < 40 || r.width < 40)) bad.push('chip ' + el.textContent + ' ' + Math.round(r.width) + 'x' + Math.round(r.height))
+        if (el.matches('.wd-strip') && r.width < 30) bad.push('strip ' + Math.round(r.width)) }
+      const b = document.querySelector('.wd-board').getBoundingClientRect(); if (b.height < 110) bad.push('board ' + Math.round(b.height))
+      return bad })()"""
+    for w, h in ((1180, 820), (820, 1180), (1366, 1024), (1024, 768)):
+        page.set_viewport_size({'width': w, 'height': h}); time.sleep(0.3)
+        bad = page.evaluate(fits)
+        check(f'winds: everything fits and can be tapped at {w}x{h}', bad == [], json_s(bad[:4]))
+    # the sound pack: recordings brought in once per device, which the instrument then plays instead of building notes.
+    # (A made-up pack for the tenor sax, which the track is by now: two plain tones without overtones, so that it can
+    # be told which one is heard.)
+    import io, json, math, os, struct, tempfile, wave, zipfile
+    page.set_viewport_size({'width': 1180, 'height': 820}); time.sleep(0.3)
+    def tone(hz):
+        buf = io.BytesIO()
+        with wave.open(buf, 'wb') as wv:
+            wv.setnchannels(1); wv.setsampwidth(2); wv.setframerate(44100)
+            wv.writeframes(b''.join(struct.pack('<h', int(12000 * min(1, i / 300) * math.sin(2 * math.pi * hz * i / 44100))) for i in range(66150)))
+        return buf.getvalue()
+    zones = [{'k': f'6.open.{n}.0', 'n': n, 'hz': 440 * 2 ** ((n - 69) / 12), 'l': 0, 'a': 0.1, 'ls': 0.5, 'le': 1.5, 'g': 1.6} for n in (60, 72)]
+    pack = {'musiPack': 1, 'id': 'winds', 'name': 'Test winds', 'version': 1, 'files': {z['k']: f"winds-test-{z['n']}.wav" for z in zones}, 'data': {'horns': {'6': {'open': zones}}}, 'credits': []}
+    zpath = os.path.join(tempfile.mkdtemp(), 'MUSI-winds-test.zip')
+    with zipfile.ZipFile(zpath, 'w') as z:
+        z.writestr('musi-pack.json', json.dumps(pack))
+        for zn in zones:
+            z.writestr(f"winds-test-{zn['n']}.wav", tone(zn['hz']))
+    def overtone():
+        # how strong the note's second harmonic is next to its first, in what the engine puts out
+        page.mouse.move(*at(60, 0.9)); page.mouse.down(); time.sleep(0.5)
+        r = page.evaluate("""() => { const h = window.__band.host; if (!window.__an) { window.__an = h.ctx.createAnalyser(); window.__an.fftSize = 8192; h.node.connect(window.__an) }
+          return new Promise((res) => setTimeout(() => { const d = new Float32Array(8192); window.__an.getFloatTimeDomainData(d); const sr = h.ctx.sampleRate
+            const at = (hz) => { let re = 0, im = 0; for (let i = 0; i < d.length; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / d.length); re += w * d[i] * Math.cos(2 * Math.PI * hz * i / sr); im += w * d[i] * Math.sin(2 * Math.PI * hz * i / sr) } return Math.sqrt(re * re + im * im) }
+            res([at(261.63), at(523.25)]) }, 250)) }""")
+        page.mouse.up(); time.sleep(0.3)
+        return r[1] / max(r[0], 1e-9), r[0]
+    built, _ = overtone()
+    hint = page.locator('.keys-panel .pack-hint')
+    shown = hint.count() == 1 and hint.is_visible()
+    with page.expect_file_chooser() as fc:
+        hint.click()
+    fc.value.set_files(zpath)
+    page.wait_for_selector('.wd-real', timeout=10000)
+    time.sleep(1.0)
+    taped, heard = overtone()
+    check('winds: the sound pack is offered, brought in from a zip, and then it is the recordings that are heard', shown and page.locator('.keys-panel .pack-hint').count() == 0 and built > 0.05 and taped < 0.01 and heard > 1, f'shown={shown} overtone built={built:.3f} recorded={taped:.4f} level={heard:.1f}')
+    check('winds: no errors', errs == [], json_s(errs[:3]))
+    ctx.close()
+    # a phone, upright and on its side
+    for w, h in ((390, 844), (844, 390)):
+        ctx = browser.new_context(viewport={'width': w, 'height': h}, has_touch=True, is_mobile=True)
+        page = ctx.new_page()
+        page.goto(BASE)
+        page.wait_for_selector('.start h1')
+        page.get_by_role('button', name='Empty song').first.click()
+        page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+        band(page, 'ui.set({dialog: "addTrack"})')
+        page.locator('.dialog .tile', has_text='Winds & Brass').first.click()
+        time.sleep(0.3)
+        band(page, 'ui.set({dialog: null, panel: "keys"})')
+        page.wait_for_selector('.wd-board')
+        time.sleep(0.3)
+        g = page.evaluate("""(() => { const b = document.querySelector('.wd-board').getBoundingClientRect(); const s = document.querySelector('.wd-strip').getBoundingClientRect()
+          const bars = [...document.querySelectorAll('.ptabs, .phone-tabs, .transport')].map(e => e.getBoundingClientRect())
+          return {w: innerWidth, h: innerHeight, board: [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)], strip: Math.round(s.width), n: document.querySelectorAll('.wd-strip').length, scroll: document.documentElement.scrollWidth} })()""")
+        ok = g['board'][0] >= 0 and g['board'][2] <= g['w'] and g['board'][3] <= g['h'] and g['board'][3] - g['board'][1] >= 110 and g['strip'] >= 30 and g['scroll'] <= g['w']
+        check(f'winds: on a phone {w}x{h} the notes fit the screen and are wide enough for a finger', ok, json_s(g))
+        ctx.close()

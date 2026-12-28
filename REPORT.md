@@ -916,3 +916,58 @@ What is rough or not proven:
 - On its side, a track's sends to buses sit on a second line of its mixer row.
 - Two players is not offered upright: two keyboards side by side need the width.
 - The MIDI line above the keys shows only once a keyboard is connected; the rest of it is in Settings.
+
+## Winds and brass
+
+One instrument, twelve horns (`src/engine/instruments/winds.ts`), a playing view of its own (`src/ui/Winds.tsx`,
+numbers in `src/core/winds.ts`). Two sources of sound under the same controls. With the `winds` sound pack on the
+device (built by `scripts/winds_pack.py`, 516 recorded notes, about 60 MB, never part of the repository) a note is a
+recording: its attack, then a looped stretch of the held note, one take at a time out of two to four by breath.
+Otherwise, and where nothing was recorded, every note is a sum of harmonics whose strengths follow the breath. On top
+of both: late vibrato, a pitch that is never still, slurs, scoops, falls, doits, growl and flutter.
+
+### Works
+
+| What | Checked by |
+| --- | --- |
+| In tune; brighter as well as louder when blown harder; a clarinet's missing even harmonics; a flute's plain tone; the Harmon mute's thin sound | unit tests (spectra measured) |
+| Soft, tongued and accented starts; scoop; fall and doit, by setting or by a flick; slurs between overlapping notes and back again | unit tests (level and pitch measured) |
+| Breath changed while a note sounds; growl and flutter; sections and chords | unit tests |
+| The view: height is breath, sliding swells, sliding across slurs, a flick is a fall, choices are kept in the song, All / In key, octave buttons, piano keys one tap away | browser check `winds` |
+| Valves, slide positions and woodwind fingerings shown for the sounding note | unit tests, browser check |
+| iPad sizes and a phone upright and sideways: nothing off screen, strips at least 30 points wide | browser check `winds`, screenshots |
+| Recorded notes: played in tune whatever pitch the file is at, on and between the recorded notes; held far past the end of the file; soft and loud takes by breath, also while a note is held; as loud as the built sound; slurs between recordings without clicks; the built sound when nothing is loaded or nothing is near | unit tests (a made-up pack of plain tones) |
+| The real pack: every note within 45 cents of its name before correction and corrected after; no clicks in eleven rendered phrases; held notes stay within about 3 dB over seven seconds on most horns | measured on renders while building; not a kept test, since the recordings are not in the repository |
+| The pack is offered in the Keys tab, comes in from a zip, and is then what is heard | browser check `winds` (a made-up pack) |
+| Pitch wheel bends held notes (any instrument that can bend); modulation wheel is the horn's own vibrato | by reading only |
+
+### Not checked
+
+- **Nobody has listened to it.** Not the built sound and not the recorded one: loops, levels and tuning were set by
+  measurement, not by ear. A recorded note that sounds wrong (a loop that wobbles, a take that sticks out) is fixed in
+  `scripts/winds_pack.py`, and the pack is built again.
+- The 60 MB pack was brought into desktop Chrome only (2 s). An iPad has to unpack it in memory; whether Safari
+  manages has not been tried.
+- No real iPad, iPhone, Pencil or MIDI keyboard was used. The flick speed for a fall (`flickEnd`) and the height to
+  breath curve (`heightVelocity`) are guesses.
+
+### Rough
+
+- The recordings are orchestral and study takes, not a jazz soloist: single held notes, cleanly played. What makes a
+  line sound like a person (how one note leans into the next, half-valves, a real growl) is still imitated on top.
+- Recorded sparsely: the Harmon and straight mutes and the open trumpet have a note every three to five semitones
+  in two takes, so most notes are a neighbour shifted in pitch. The saxes have every semitone.
+- Not recorded at all, and done with a filter or by borrowing: flugelhorn, cup mute, mutes on trombone. A stopped
+  horn stands in for every mute on the French horn.
+- Vibrato on a recording is the pitch moved, not a player's vibrato; growl and flutter are tremors laid over it.
+- When the breath grows past what a take was played with, the next take fades in under it over a twentieth of a
+  second. Two takes are never held together (their pitches beat), so a slow swell has a seam in it.
+- Slurs faster than about 40 ms between different recordings can click: a voice has room for two, not three.
+- Breath changes, bends and flicked falls are live only: they are not recorded and not sent in a jam.
+- Start, end and tone are settings of the whole track, not of single notes, so one recorded line cannot mix scoops
+  and plain starts (except by how hard and how joined the notes are played).
+- The fingerings are the basic ones (no alternates, a simplified low end for the woodwinds). The pictures are
+  drawn flat and lie on their side.
+- Two players side by side still get piano keys only.
+- On V8 the sound code allocates a little memory per voice and block (about 16 bytes); the cause was not found.
+

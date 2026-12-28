@@ -4707,3 +4707,340 @@ input[type='range'].range {
 .ctx-items {
   display: contents;
 }
+
+/* ---- winds: a horn played with the fingers ----
+   The instrument lies across the top with the valves, slide or keys of the note that sounds; under it a strip for every
+   note. How high a strip is touched is how hard it is blown. The strips are dark in both skins, like the strings. */
+.wd {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  --wd-brass: #ccb02b;
+  --wd-brass-2: #a48a17;
+  --wd-silver: #cfccc3;
+  --wd-wood: #3b3834;
+  --wd-key: #e9e4d8;
+  --wd-reed: #d9c9a0;
+}
+:root[data-skin='light'] .wd {
+  --wd-brass: #c2a520;
+  --wd-brass-2: #8f770f;
+  --wd-silver: #a9a69d;
+  --wd-wood: #1f1c1a;
+  --wd-key: #8d897f;
+  --wd-reed: #b9a36c;
+}
+.wd-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 2px 14px 8px;
+}
+.wd-art {
+  flex: 0 1 330px;
+  min-width: 200px;
+  height: 76px;
+  overflow: visible;
+}
+.wd-metal {
+  fill: var(--wd-brass);
+}
+.wd-tube {
+  fill: none;
+  stroke: var(--wd-brass);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.wd-tube.thin {
+  stroke-width: 4;
+}
+.wd-bow {
+  fill: none;
+  stroke: var(--wd-brass);
+  stroke-width: 30;
+}
+.wd-inner {
+  fill: var(--wd-brass-2);
+}
+.wd-brace,
+.wd-stem {
+  fill: var(--wd-brass-2);
+}
+.wd-case {
+  fill: var(--wd-brass);
+  stroke: var(--panel);
+  stroke-width: 1.5;
+}
+.wd-cap {
+  fill: var(--wd-key);
+}
+.wd-valve .wd-cap,
+.wd-valve .wd-stem {
+  transition: transform 0.05s;
+}
+.wd-valve.on .wd-cap,
+.wd-valve.on .wd-stem {
+  transform: translateY(8px);
+}
+.wd-valve.on .wd-case,
+.wd-valve.on .wd-cap {
+  fill: var(--c);
+}
+.wd-slide {
+  transition: transform 0.07s ease-out;
+}
+.wd-pos {
+  fill: var(--muted);
+  font: 500 9px var(--mono);
+}
+.wd-pos.on {
+  fill: var(--text);
+  font-weight: 700;
+}
+.wd-mute {
+  fill: var(--wd-silver);
+  stroke: var(--panel);
+  stroke-width: 1.5;
+}
+.wd-mute.m2 {
+  fill: #8f1d2c;
+}
+.wd-reed {
+  fill: var(--wd-reed);
+}
+.wd-wood {
+  fill: var(--wd-wood);
+}
+.f-bassoon .wd-wood {
+  fill: #5c1029;
+}
+.wd-ring,
+.wd-joint,
+.wd-plate {
+  fill: var(--wd-silver);
+}
+.f-flute .wd-metal,
+.f-flute .wd-tube,
+.f-bassoon .wd-tube {
+  fill: var(--wd-silver);
+  stroke: var(--wd-silver);
+}
+.f-bassoon .wd-tube {
+  fill: none;
+}
+.f-flute .wd-joint {
+  fill: var(--panel);
+  opacity: 0.5;
+}
+.wd-hole {
+  fill: var(--panel);
+}
+.wd-key {
+  fill: var(--panel);
+  stroke: var(--wd-key);
+  stroke-width: 2;
+  transition: fill 0.04s;
+}
+.f-sax .wd-key,
+.f-horn .wd-key {
+  stroke: var(--wd-brass-2);
+  fill: var(--panel-3);
+}
+.wd-key.on {
+  fill: var(--c);
+}
+.wd-choices {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.wd-choice {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.wd-label {
+  margin-right: 4px;
+  color: var(--muted);
+  font: 500 10.5px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wd-chip {
+  min-height: 40px;
+  min-width: 44px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  white-space: nowrap;
+  font-size: 13px;
+  flex: none;
+}
+.wd-real {
+  color: var(--muted);
+  font: 500 10.5px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.wd-sound {
+  display: contents;
+}
+.app.phone .wd-real,
+.app.phone.port .wd-sound {
+  display: none;
+}
+.wd-chip.on {
+  background: var(--text);
+  color: var(--ink);
+  font-weight: 600;
+}
+.wd-board {
+  position: relative;
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  margin: 0 8px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #161412;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+/* three faint lines across the notes: soft, middle, loud */
+.wd-board::before {
+  content: '';
+  position: absolute;
+  inset: 12% 0 12%;
+  background: linear-gradient(rgba(239, 232, 218, 0.1) 0 1px, transparent 1px) 0 0 / 100% 50%;
+  border-bottom: 1px solid rgba(239, 232, 218, 0.1);
+  z-index: 1;
+  pointer-events: none;
+}
+.wd-strip {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 7px;
+  background: #24211e;
+  box-shadow: inset -1px 0 0 #161412;
+  color: #8f887c;
+  font: 500 11px var(--mono);
+}
+.wd-strip.sharp {
+  background: #171513;
+  color: #6d675d;
+}
+.wd-strip.out:not(.sharp) {
+  background: #1e1b19;
+}
+.wd-strip.root {
+  color: #ff6a57;
+  font-weight: 700;
+}
+/* the breath: a column that stands as high as the finger */
+.wd-fill {
+  position: absolute;
+  left: 0;
+  right: 1px;
+  bottom: 0;
+  height: calc(8% + var(--b) * 80%);
+  background: var(--c);
+  border-top: 2px solid #efe8da;
+  opacity: 0;
+  pointer-events: none;
+}
+.wd-strip.down .wd-fill {
+  opacity: 1;
+}
+.wd-strip.down {
+  color: #efe8da;
+}
+.wd-name {
+  position: relative;
+  pointer-events: none;
+}
+.wd-scale {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 7px 0 24px;
+  color: #efe8da;
+  opacity: 0.4;
+  font: 500 9px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: right;
+  pointer-events: none;
+}
+@media (max-width: 1000px) {
+  .wd-top {
+    flex-wrap: wrap;
+  }
+  .wd-art {
+    height: 60px;
+  }
+}
+@media (max-width: 720px) {
+  .keys-panel > .wd {
+    flex: 1 0 auto;
+  }
+  .keys-panel > .wd .wd-board {
+    flex: 1 0 200px;
+  }
+}
+/* little height (a phone on its side, a low window): the picture gives way, the choices go on one line that scrolls */
+.app.short .wd-art,
+.app.phone .wd-art {
+  display: none;
+}
+.app.short .wd-choices,
+.app.phone .wd-choices {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 0 14px;
+}
+.app.short .wd-top,
+.app.phone .wd-top {
+  padding: 0 10px 6px;
+}
+.app.short .keys-panel:has(.wd) > .midi-note,
+.app.short .wd .fb-hint,
+.app.phone.land .wd .fb-hint {
+  display: none;
+}
+.app.short .wd-board,
+.app.phone.land .wd-board {
+  min-height: 0;
+  margin-bottom: 6px;
+}
+.app.phone.port .wd-art {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 54px;
+}
+.app.phone.port .wd-top {
+  flex-direction: column;
+  align-items: stretch;
+}
+/* a phone shows few notes at a time, so the choice between every note and the notes of the key comes first */
+.app.phone .wd-choice:last-child {
+  order: -1;
+}
