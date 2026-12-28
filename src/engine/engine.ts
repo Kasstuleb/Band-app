@@ -164,6 +164,13 @@ class RTrack {
   recN = 0
   recFirst = true
   recBeat = 0
+  /** what plays on an audio track is about to be cut or to jump: the step it leaves is smoothed away */
+  cut = false
+  /** the last sample played from its regions, and what is left of a step being smoothed */
+  endL = 0
+  endR = 0
+  stepL = 0
+  stepR = 0
   constructor(id: ID) {
     this.id = id
   }
@@ -220,6 +227,8 @@ export class Engine {
   /** metronome click: [phase, amplitude, increment] */
   private ck = new Float64Array(3)
   private clickDec: number
+  /** how a step left by a cut dies away: gone within a few milliseconds */
+  private stepDec: number
   private tickN = 0
   /** frames rendered so far: the clock that notes with a moment of their own are timed against (the worklet sets it to the audio clock) */
   clock = 0
@@ -232,6 +241,7 @@ export class Engine {
     this.pad = 0.51 / this.spb
     this.lim = new Limiter(sr)
     this.clickDec = Math.exp(-1 / (0.012 * sr))
+    this.stepDec = Math.exp(-1 / (0.002 * sr))
     this.tickEvery = Math.round(sr / 45)
   }
 
@@ -252,6 +262,7 @@ export class Engine {
           this.spb = (this.sr * 60) / m.bpm
           this.pad = 0.51 / this.spb
           this.eachPlugin((p) => p.dsp.tempo?.(m.bpm))
+          this.cutAll()
         }
         this.sigNum = m.sigNum
         this.sigDen = m.sigDen
@@ -300,6 +311,7 @@ export class Engine {
         tr.patterns = m.patterns
         tr.swing = m.swing
         tr.slots = m.slots
+        tr.cut = true
         if (this.playing && tr.offs.length) this.refitOffs(tr)
         break
       }
@@ -317,6 +329,7 @@ export class Engine {
         this.recOnce = !!m.rec && !!m.once
         this.recStart = m.beat
         this.countInEnd = ci > 0 ? m.beat : -Infinity
+        this.cutAll()
         break
       }
       case 'stop':
@@ -326,6 +339,13 @@ export class Engine {
         if (this.playing) for (const tr of this.order) this.flushOffs(tr)
         this.anchorBeat = m.beat
         this.since = 0
+        this.cutAll()
+        if (this.rec) {
+          // what was sung up to here is one recording; another begins where the song goes on
+          for (const tr of this.order) this.endRec(tr)
+          this.recStart = m.beat
+          this.countInEnd = -Infinity
+        }
         break
       case 'noteOn': {
         const tr = this.tracks.get(m.id)
@@ -416,8 +436,13 @@ export class Engine {
     }
   }
 
+  private cutAll() {
+    for (const tr of this.all) tr.cut = true
+  }
+
   private stop() {
     this.playing = false
+    this.cutAll()
     for (const tr of this.all) {
       this.flushOffs(tr)
       this.endRec(tr)
@@ -501,7 +526,9 @@ export class Engine {
     while (done < n) {
       let seg = n - done
       let endIdx = -1
-      if (this.playing && this.loop.on && this.loop.end > this.loop.start + 0.01) {
+      // (a count-in to a recording that begins at the end of the loop, or just after it, runs past that end)
+      const counting = this.loop.end <= this.countInEnd + 1e-6 && this.beat() < this.countInEnd - 1e-6
+      if (this.playing && this.loop.on && this.loop.end > this.loop.start + 0.01 && !counting) {
         endIdx = Math.round((this.loop.end - this.anchorBeat) * this.spb)
         const left = endIdx - this.since
         if (left > 0 && left < seg) seg = left
@@ -536,6 +563,7 @@ export class Engine {
     }
     this.anchorBeat = this.loop.start
     this.since = 0
+    this.cutAll()
     if (this.rec) this.post({ t: 'wrapped', from: this.loop.end, to: this.loop.start })
   }
 
@@ -1032,6 +1060,7 @@ export class Engine {
       if (q && Math.round((q.at - this.anchorBeat) * this.spb) < this.since + seg) {
         tr.launch = q.slot >= 0 ? { slot: q.slot, start: Math.max(q.at, b0) } : null
         tr.queued = null
+        tr.cut = true
         if (this.rec) this.post({ t: 'launched', id: tr.id, slot: q.slot >= 0 ? q.slot : -1, beat: Math.max(q.at, b0) })
       }
       if (tr.launch) {
@@ -1041,6 +1070,7 @@ export class Engine {
         for (const c of tr.clips) if (c.kind === 'audio') this.mixClip(tr, c, false, off, seg)
       }
     }
+    this.smooth(tr, off, off + seg)
     if (!inL) return
     // once a recording has begun it runs on without a gap, also when the loop jumps back to before the place it began
     const recNow = this.rec && this.playing && tr.arm && (tr.recL !== null || b0 >= this.recStart - 1e-6)
@@ -1074,6 +1104,33 @@ export class Engine {
         if (++tr.recN === REC_CHUNK) this.flushRec(tr)
       }
     }
+  }
+
+  /** Where a recording was cut off or jumped, its level steps from one sample to the next, which is heard as a click: the step is spread over a few milliseconds. */
+  private smooth(tr: RTrack, off: number, end: number) {
+    const L = tr.L
+    const R = tr.R
+    if (tr.cut) {
+      tr.cut = false
+      tr.stepL = tr.endL - L[off]
+      tr.stepR = tr.endR - R[off]
+    }
+    let l = tr.stepL
+    let r = tr.stepR
+    if (l !== 0 || r !== 0) {
+      const dec = this.stepDec
+      for (let i = off; i < end; i++) {
+        L[i] += l
+        R[i] += r
+        l *= dec
+        r *= dec
+      }
+      if (l < 1e-5 && l > -1e-5 && r < 1e-5 && r > -1e-5) l = r = 0
+      tr.stepL = l
+      tr.stepR = r
+    }
+    tr.endL = L[end - 1]
+    tr.endR = R[end - 1]
   }
 
   private flushRec(tr: RTrack) {
@@ -1115,9 +1172,15 @@ export class Engine {
     const g = c.gain
     const fi = c.fadeIn * sr
     const fo = c.fadeOut * sr
+    // each time round after the first, the step from the end of the repeat back to its beginning is smoothed over 5 ms
+    const seam = loopS > 0 ? Math.min(loopS, Math.round(0.005 * sr)) : 0
+    const last = offS + loopS - 1
+    const s0 = seam ? (last < c0.length ? c0[last] : 0) - (offS < c0.length ? c0[offS] : 0) : 0
+    const s1 = seam ? (last < c1.length ? c1[last] : 0) - (offS < c1.length ? c1[offS] : 0) : 0
     for (; i < end; i++, t++) {
       if (!looped && t >= lenS) break
-      const p = offS + (loopS > 0 ? t % loopS : t)
+      const q = loopS > 0 ? t % loopS : t
+      const p = offS + q
       if (p >= c0.length) {
         if (loopS > 0) continue
         break
@@ -1129,8 +1192,15 @@ export class Engine {
         const rem = lenS - t
         if (rem < fo) e *= Math.sin((rem / fo) * HALF_PI)
       }
-      tr.L[i] += c0[p] * e
-      tr.R[i] += c1[p] * e
+      let a0 = c0[p]
+      let a1 = c1[p]
+      if (q < seam && t >= loopS) {
+        const w = 1 - q / seam
+        a0 += s0 * w * w
+        a1 += s1 * w * w
+      }
+      tr.L[i] += a0 * e
+      tr.R[i] += a1 * e
     }
   }
 

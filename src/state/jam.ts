@@ -405,8 +405,14 @@ class Jam {
     if (++part.got < part.n) return
     this.parts.delete(m.id)
     this.wanted.delete(m.id)
-    await putAudio(m.id, new Blob(part.data, { type: part.type || 'audio/wav' }))
-    host.gotAudio(m.id)
+    const sound = new Blob(part.data, { type: part.type || 'audio/wav' })
+    try {
+      await putAudio(m.id, sound)
+    } catch (err) {
+      console.warn(err)
+      ui.toast('There is no room left on this device to keep a recording from the jam. It plays for as long as the song is open.', 6000)
+    }
+    host.gotAudio(m.id, sound)
     const owed = this.owed.get(m.id)
     this.owed.delete(m.id)
     if (owed) for (const l of owed) if (l !== from) void this.sendAudio(m.id, l)

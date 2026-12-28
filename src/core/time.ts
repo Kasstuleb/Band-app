@@ -71,3 +71,6 @@ export const gainToFader = (g: number) => {
   return clamp(db < 0 ? 0.75 + db / 64 : 0.75 + db / 24, 0, 1)
 }
 export const gainToDb = (g: number) => (g <= 0.00001 ? -100 : 20 * Math.log10(g))
+
+/** A number as it was typed: the keypad of an iPhone or iPad set to a language with a decimal comma has no point on it. */
+export const typedNumber = (s: string) => Number(s.trim().replace(',', '.'))

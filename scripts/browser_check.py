@@ -68,6 +68,10 @@ def main():
                 checks.letgo(browser, BASE, SHOTS, check, band)
             elif only == 'guitar':
                 checks.guitar(browser, BASE, SHOTS, check, band)
+            elif only == 'sweep':
+                checks.sweep(browser, BASE, check, band)
+            elif only == 'fingers':
+                checks.fingers(browser, BASE, check, band)
             elif only == '16':
                 checks.sixteen(browser, BASE, check, band)
             elif only == '3':

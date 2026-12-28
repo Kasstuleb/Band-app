@@ -5,7 +5,7 @@
  */
 import { Capture, writePlayed } from '../core/capture'
 import { follows, isStretched, playProject, playTrack, stretchesNeeded } from '../core/follow'
-import { landAudio, landNotes, pickTake, setTake, splitTakes } from '../core/takes'
+import { eraseNotes, landAudio, landNotes, pickTake, setTake, splitTakes, type Wrap } from '../core/takes'
 import { audioClip, instTrack, midiClip, note } from '../core/factory'
 import { isOnboardMic, isTabletMic, takeGain } from '../core/level'
 import { KEY_DEFAULT, loopBeats, loopNotes, type Loop, type LoopNote } from '../core/loops'
@@ -28,7 +28,7 @@ import { ui } from '../state/ui'
 
 /** Notes being recorded on one track: those of the pass that is running, and the passes of the loop before it. */
 interface RecNotes {
-  passes?: Note[][]
+  passes: { notes: Note[]; from: number; to: number }[]
   open: Map<number, { beat: number; vel: number }>
   notes: Note[]
 }
@@ -36,6 +36,8 @@ export interface RecAudio {
   chunks: Float32Array[][]
   frames: number
   beat: number
+  /** the times the loop came round since it began */
+  wraps: Wrap[]
   /** min/max pairs for the live waveform, one pair per PEAK_BUCKET frames */
   peaks: number[]
 }
@@ -45,6 +47,13 @@ type AudioSessionNav = Navigator & { audioSession?: { type: string } }
 
 /** The engine track a loop from the library is heard on before it is used. It is not part of the song. */
 const AUDITION = AUDITION_ID
+
+/** A sound file was read, but this device could not keep it. */
+export class NoRoom extends Error {
+  constructor() {
+    super('There is no room left on this device to keep that file.')
+  }
+}
 
 class Host {
   ctx: AudioContext | null = null
@@ -66,8 +75,12 @@ class Host {
   recStart = 0
   /** when the playhead was last moved by hand, ms */
   private seekAt = -1e9
-  /** the loop that was on when recording began: each pass through it becomes a take */
-  recLoop: { start: number; end: number } | null = null
+  /** where the pass being recorded now began: where recording did, or the loop's start once it has come round */
+  passFrom = 0
+  /** the times the loop came round since recording began, or since the playhead was moved */
+  recWraps: Wrap[] = []
+  /** the loop that was on when recording began */
+  private recLoop: { start: number; end: number } | null = null
   /** this recording stops by itself where the loop ends */
   private recOnce = false
   recAudio = new Map<ID, RecAudio>()
@@ -79,7 +92,8 @@ class Host {
   bufRev = 0
 
   private tickAt = 0
-  private loading = new Set<ID>()
+  /** audio being read from storage */
+  private loading = new Map<ID, Promise<void>>()
   private packs = new PackFeed(() => this.ctx, (m, transfer) => this.post(m, transfer))
   private sent: Project | null = null
   private sentTracks = new Map<ID, Track>()
@@ -99,7 +113,12 @@ class Host {
   /** Create the audio graph. Must be called from a user gesture. */
   start(): Promise<void> {
     if (this.ctx && this.node) return this.ctx.resume()
-    if (!this.starting) this.starting = this.boot()
+    // one that failed is not kept: the next tap tries again
+    if (!this.starting)
+      this.starting = this.boot().catch((err) => {
+        this.starting = null
+        throw err
+      })
     return this.starting
   }
 
@@ -112,7 +131,12 @@ class Host {
     }
     const ctx = new AudioContext({ latencyHint: 'interactive' })
     void ctx.resume()
-    await ctx.audioWorklet.addModule(workletUrl)
+    try {
+      await ctx.audioWorklet.addModule(workletUrl)
+    } catch (err) {
+      void ctx.close().catch(() => {})
+      throw err
+    }
     const node = new AudioWorkletNode(ctx, 'band-engine', {
       numberOfInputs: 1,
       numberOfOutputs: 1,
@@ -307,11 +331,21 @@ class Host {
     }
   }
 
-  private async loadAudio(id: ID) {
+  /** Resolves when everything that is being read from storage has been read. */
+  async audioReady(): Promise<void> {
+    while (this.loading.size) await Promise.all(this.loading.values())
+  }
+
+  private loadAudio(id: ID, sound?: Blob): Promise<void> {
+    const job = this.readAudio(id, sound).finally(() => this.loading.delete(id))
+    this.loading.set(id, job)
+    return job
+  }
+
+  private async readAudio(id: ID, sound?: Blob) {
     if (!this.ctx) return
-    this.loading.add(id)
     try {
-      let blob = await getAudio(id)
+      let blob = sound ?? (await getAudio(id))
       if (!blob) {
         // a sound that ships with the app (a recorded drum kit) is fetched once and then kept like any other audio
         const url = builtinAudio(id)
@@ -324,8 +358,6 @@ class Host {
       this.addBuffer(id, buf)
     } catch (err) {
       console.warn('Could not load audio', id, err)
-    } finally {
-      this.loading.delete(id)
     }
   }
 
@@ -345,7 +377,12 @@ class Host {
     const data = await file.arrayBuffer()
     const buf = await this.ctx!.decodeAudioData(data.slice(0))
     const id = uid()
-    await putAudio(id, file)
+    try {
+      await putAudio(id, file)
+    } catch (err) {
+      console.warn(err)
+      throw new NoRoom()
+    }
     this.addBuffer(id, buf)
     return { id, buf }
   }
@@ -434,8 +471,8 @@ class Host {
     this.guests.clear()
   }
   /** Audio that was missing has arrived (from the other device): take it in. */
-  gotAudio(id: ID) {
-    if (!this.buffers.has(id) && !this.loading.has(id)) void this.loadAudio(id)
+  gotAudio(id: ID, sound?: Blob) {
+    if (!this.buffers.has(id) && !this.loading.has(id)) void this.loadAudio(id, sound)
   }
 
   stop() {
@@ -672,6 +709,15 @@ class Host {
   }
 
   seek(beat: number) {
+    if (this.recording && this.playing) {
+      // what was played up to here is one recording; another begins where the song goes on
+      const from = this.now()
+      const to = Math.max(0, beat)
+      this.endPass(from, to)
+      this.capture.wrapped(from, to)
+      this.recWraps = []
+      this.recStart = to
+    }
     this.beat = Math.max(0, beat)
     this.tickAt = performance.now()
     this.seekAt = this.tickAt
@@ -697,7 +743,8 @@ class Host {
       this.recNotes.clear()
       this.recAudio.clear()
       this.capture.clear()
-      this.recStart = this.now()
+      this.recStart = this.passFrom = this.now()
+      this.recWraps = []
       this.recLoop = loopNow(this.recStart)
       this.recOnce = false
       this.post({ t: 'recOn' })
@@ -736,7 +783,8 @@ class Host {
     this.recNotes.clear()
     this.recAudio.clear()
     this.capture.clear()
-    this.recStart = this.beat
+    this.recStart = this.passFrom = this.beat
+    this.recWraps = []
     this.recLoop = loopNow(this.beat)
     this.recOnce = !!this.recLoop && ui.state.recLoop === 'once'
     this.post({ t: 'play', beat: this.beat, rec: true, countIn: p.countIn ? barBeats(p) : 0, once: this.recOnce })
@@ -868,7 +916,9 @@ class Host {
 
   async enableInput(deviceId?: string): Promise<boolean> {
     await this.start()
-    if (this.src && !deviceId) return true
+    // an interface that was unplugged, or a microphone the system took away, leaves an input that only gives silence
+    const gone = this.stream?.getAudioTracks()[0]?.readyState === 'ended'
+    if (this.src && !gone && !deviceId) return true
     if (!navigator.mediaDevices?.getUserMedia) {
       ui.toast('This browser cannot record audio')
       return false
@@ -901,7 +951,15 @@ class Host {
       return true
     } catch (err) {
       console.warn(err)
-      ui.toast('Microphone access was not allowed')
+      const why = (err as { name?: string } | null)?.name
+      ui.toast(
+        why === 'NotAllowedError' || why === 'SecurityError'
+          ? 'Microphone access was not allowed. It can be allowed in the settings of the browser or the device.'
+          : why === 'NotFoundError'
+            ? 'No microphone or audio interface was found. Plug one in and try again.'
+            : 'The microphone could not be opened. It may be in use by another app.',
+        5000,
+      )
       return false
     }
   }
@@ -1007,7 +1065,7 @@ class Host {
       }
       case 'recNote': {
         let r = this.recNotes.get(m.id)
-        if (!r) this.recNotes.set(m.id, (r = { open: new Map(), notes: [] }))
+        if (!r) this.recNotes.set(m.id, (r = { passes: [], open: new Map(), notes: [] }))
         const p = store.project
         const beat = m.beat - secToBeats(this.latency(), p.bpm)
         // the note of this key that is still open ends here: it was let go, or struck again while the pedal held it
@@ -1024,7 +1082,8 @@ class Host {
       case 'recAudio': {
         let r = this.recAudio.get(m.id)
         if (!r || m.first) {
-          r = { chunks: [], frames: 0, beat: m.beat, peaks: [] }
+          // sound arrives in pieces, so the loop may have come round before the first of them did
+          r = { chunks: [], frames: 0, beat: m.beat, wraps: Math.abs(m.beat - this.recStart) < 0.001 ? [...this.recWraps] : [], peaks: [] }
           this.recAudio.set(m.id, r)
         }
         const ch = m.ch.map((c) => c.subarray(0, m.n))
@@ -1052,15 +1111,22 @@ class Host {
         break
       case 'wrapped':
         this.capture.wrapped(m.from, m.to)
-        // each time round the loop is a pass of its own: keys still held end with it
-        for (const r of this.recNotes.values()) {
-          for (const [pitch, o] of r.open) r.notes.push({ id: uid(), start: o.beat, len: Math.max(0.05, m.from - o.beat), pitch, vel: o.vel })
-          r.open.clear()
-          ;(r.passes ??= []).push(r.notes)
-          r.notes = []
-        }
+        this.endPass(m.from, m.to)
+        this.recWraps.push({ from: m.from, to: m.to })
+        for (const r of this.recAudio.values()) r.wraps.push({ from: m.from, to: m.to })
         break
     }
+  }
+
+  /** The song jumps while notes are being recorded: the stretch before is a pass of its own, and keys still held end with it. */
+  private endPass(at: number, to: number) {
+    for (const r of this.recNotes.values()) {
+      for (const [pitch, o] of r.open) r.notes.push({ id: uid(), start: o.beat, len: Math.max(0.05, at - o.beat), pitch, vel: o.vel })
+      r.open.clear()
+      r.passes.push({ notes: r.notes, from: this.passFrom, to: at })
+      r.notes = []
+    }
+    this.passFrom = to
   }
 
   /** Launched clips that played while recording become regions on the timeline. */
@@ -1077,10 +1143,8 @@ class Host {
     const rec = this.recNotes
     this.recNotes = new Map()
     const endBeat = this.beat
-    const start = this.recStart
-    const lp = this.recLoop
     const over = ui.state.recOver
-    const any = [...rec.values()].some((r) => r.notes.length || r.open.size || r.passes?.some((x) => x.length))
+    const any = [...rec.values()].some((r) => r.notes.length || r.open.size || r.passes.some((x) => x.notes.length))
     if (!any) return
     let most = 1
     store.update((p) => {
@@ -1089,11 +1153,16 @@ class Host {
         for (const [pitch, o] of r.open) r.notes.push({ id: uid(), start: o.beat, len: Math.max(0.1, endBeat - o.beat), pitch, vel: o.vel })
         const t = p.tracks.find((x) => x.id === id)
         if (!t) continue
-        // the passes of a loop, in the order they were played; the first began where recording did, the rest where the loop does
-        const passes = [...(r.passes ?? []), r.notes].map((notes, i) => ({ notes, from: i === 0 ? start : lp!.start, to: r.passes && i < r.passes.length ? lp!.end : Math.max(endBeat, i === 0 ? start : lp!.start) }))
-        for (const { notes, from, to } of passes) {
+        // the passes of a loop, in the order they were played
+        for (const { notes: played, from, to } of [...r.passes, { notes: r.notes, from: this.passFrom, to: Math.max(endBeat, this.passFrom) }]) {
+          // what was played and let go while it counted in is not part of it, except a first note struck a hair early
+          const notes = played.filter((n) => n.start + n.len > from + 1e-6 || n.start > from - 0.25)
           if (!notes.length) continue
-          for (const n of notes) if (n.start < from) n.start = from
+          for (const n of notes) {
+            if (n.start >= from) continue
+            n.len = Math.max(0.1, n.start + n.len - from)
+            n.start = from
+          }
           const first = Math.min(...notes.map((n) => n.start))
           const last = Math.max(...notes.map((n) => n.start + n.len))
           let clip = t.clips.find((c) => c.kind === 'midi' && c.start <= first + 1e-6 && c.start + c.len > first)
@@ -1103,6 +1172,8 @@ class Host {
             t.clips.push(clip)
           } else if (last > clip.start + clip.len) clip.len = Math.ceil((last - clip.start) / bar - 1e-6) * bar
           const at = clip.start
+          // begun before a region and played on into it: there too the new notes take the place of the old
+          if (over === 'replace') for (const c of t.clips) if (c !== clip && c.kind === 'midi' && c.start < Math.max(to, last) && c.start + c.len > from) eraseNotes(c, from, Math.max(to, last))
           most = Math.max(most, landNotes(clip, notes.map((n) => ({ ...n, start: n.start - at })), from, Math.max(to, last), over))
           if (ui.state.selTrack === id) ui.set({ selClip: clip.id })
         }
@@ -1123,6 +1194,8 @@ class Host {
   private async finishAudio(trackId: ID) {
     const r = this.recAudio.get(trackId)
     if (!r || !this.ctx) return
+    // from here on the track is free for the next recording, which may begin before this one is saved
+    this.recAudio.delete(trackId)
     const nc = r.chunks[0]?.length ?? 1
     const data: Float32Array[] = []
     for (let c = 0; c < nc; c++) {
@@ -1135,17 +1208,17 @@ class Host {
       data.push(out)
     }
     const sr = this.ctx.sampleRate
-    if (r.frames > sr * 0.05) {
+    // the playhead dragged along while recording jumps at every step: what lies between two jumps is not a take
+    if (r.frames > sr * (this.recording ? 0.4 : 0.05)) {
       const id = uid()
       const buf = this.ctx.createBuffer(nc, r.frames, sr)
       for (let c = 0; c < nc; c++) buf.copyToChannel(data[c] as Float32Array<ArrayBuffer>, c)
       this.addBuffer(id, buf)
       const total = r.frames / sr
       const lat = Math.min(this.latency(), total / 2)
-      const startBeat = Math.max(r.beat, this.recStart)
-      const lp = this.recLoop
+      const startBeat = Math.max(0, r.beat)
       const bpm = store.project.bpm
-      const takes = lp ? splitTakes(total, lat, startBeat, lp, bpm) : []
+      const takes = splitTakes(total, lat, startBeat, r.wraps, bpm)
       let made = ''
       let stacked = 0
       let gain = 1
@@ -1163,9 +1236,10 @@ class Host {
         // a recording knows the tempo it was played to, so it can follow the song when the tempo changes
         c.bpm = bpm
         c.follow = true
-        if (lp && takes.length > 1) {
+        if (takes.length > 1) {
+          const last = r.wraps[r.wraps.length - 1]
           c.takes = takes
-          setTake(c, pickTake(takes, beatsToSec(lp.end - lp.start, bpm)))
+          setTake(c, pickTake(takes, beatsToSec(last.from - last.to, bpm)), bpm)
         }
         // onto the track: as a take of what lies there, in its place, or over it (core/takes.ts)
         const landed = landAudio(p, t, c, ui.state.recOver)
@@ -1189,7 +1263,6 @@ class Host {
         ui.toast('Could not save the recording to storage')
       }
     }
-    this.recAudio.delete(trackId)
     this.restInput()
     this.changed()
   }

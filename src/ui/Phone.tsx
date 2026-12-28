@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { host } from '../audio/host'
+import { typedNumber } from '../core/time'
 import { store, useHistory, useProject } from '../state/store'
 import { phoneOf, ui, useUI, type UIState } from '../state/ui'
 import { goHome, selectTrack } from './actions'
@@ -202,7 +203,7 @@ export function SongSheet() {
               inputMode="decimal"
               key={bpm}
               defaultValue={bpm}
-              onBlur={(e) => setBpm(Number(e.target.value) || bpm)}
+              onBlur={(e) => setBpm(typedNumber(e.target.value) || bpm)}
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
             />
             <IconBtn icon="plus" label="Faster" onClick={() => setBpm(bpm + 1)} />

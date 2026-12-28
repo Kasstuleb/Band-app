@@ -436,11 +436,15 @@ function Ruler({ total, zoom, bar }: { total: number; zoom: number; bar: number 
     e.stopPropagation()
     ref.current!.setPointerCapture(e.pointerId)
     // the numbers along the top move the playhead; only the strip under them draws a loop
-    if (mode === 'new' && e.clientY - ref.current!.getBoundingClientRect().top < ref.current!.clientHeight - LOOP_STRIP) mode = 'seek'
+    const above = e.clientY - ref.current!.getBoundingClientRect().top < ref.current!.clientHeight - LOOP_STRIP
+    if (mode === 'new' && above) mode = 'seek'
+    // the ends of the loop reach up beside the numbers, for a finger; the playhead's handle, where it stands there, comes first
+    const handle = !!(e.target as HTMLElement).closest('.playhead-knob') || (mode !== 'seek' && above && Math.abs(beatAt(e.clientX) - host.now()) * zoom <= 22)
+    if (handle) mode = 'seek'
     const d: LoopDrag = { x0: e.clientX, b0: beatAt(e.clientX), moved: false, mode, start: loop.start, end: loop.end, at: -1 }
     drag.current = d
     // touching the ruler moves the playhead there at once; the handle is only taken hold of, and moves when it is dragged
-    if (mode === 'seek' && !(e.target as HTMLElement).closest('.playhead-knob')) seekTo(e.clientX, d)
+    if (mode === 'seek' && !handle) seekTo(e.clientX, d)
   }
   return (
     <div
@@ -690,19 +694,15 @@ function RecOverlay({ track, zoom, bpm }: { track: Track; zoom: number; bpm: num
     if (!el) return
     const now = host.now()
     const rec = host.recAudio.get(track.id)
-    let start = host.recStart
     // While looping, each pass is a take of its own: show the one being recorded now.
+    const start = host.passFrom
+    const pass = host.recWraps.length
     let skip = 0
-    let pass = 0
-    const lp = host.recLoop
-    if (lp && rec && host.ctx) {
-      const sec = rec.frames / host.ctx.sampleRate
-      const first = beatsToSec(lp.end - rec.beat, bpm)
-      const len = beatsToSec(lp.end - lp.start, bpm)
-      if (sec > first && len > 0) {
-        pass = 1 + Math.floor((sec - first) / len)
-        skip = first + (pass - 1) * len
-        start = lp.start
+    if (rec) {
+      let at = rec.beat
+      for (const w of rec.wraps) {
+        skip += beatsToSec(w.from - at, bpm)
+        at = w.to
       }
     }
     const w = Math.max(0, (now - start) * zoom)

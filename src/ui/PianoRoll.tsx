@@ -503,6 +503,16 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     gest.current = { k: 'pan', x0: mid(ps, 'x'), y0: mid(ps, 'y'), sx: view.current.sx, sy: view.current.sy }
   }
 
+  /** Put the playhead where the finger is, on the grid; a finger that rests, or stays on its line, does not start the notes over. */
+  const seekTo = (x: number, first = false) => {
+    if (clipKey.startsWith('slot:') || !clipRef.current) return
+    const at = clipRef.current.start + Math.max(0, snapTo(beatAt(x), grid))
+    if (!first && at === seekAt.current) return
+    seekAt.current = at
+    host.seek(at)
+  }
+  const seekAt = useRef(-1)
+
   const onDown = (e: React.PointerEvent) => {
     const cl = clipRef.current
     if (!cl) return
@@ -532,7 +542,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
     if (pointers.current.size > 2) return startPan()
     const gridB = v.h - velH()
     if (y < RULER_H) {
-      if (!clipKey.startsWith('slot:')) host.seek(cl.start + Math.max(0, snapTo(beatAt(x), grid)))
+      seekTo(x, true)
       gest.current = { k: 'seek' }
       return
     }
@@ -609,7 +619,7 @@ export function PianoRoll({ clipKey, track }: { clipKey: string; track: Track })
       }
     } else if (gs.k === 'vel') setVelAt(x, y)
     else if (gs.k === 'seek') {
-      if (!clipKey.startsWith('slot:')) host.seek(cl.start + Math.max(0, snapTo(beatAt(x), grid)))
+      seekTo(x)
     } else if (gs.k === 'marquee') {
       gs.x1 = x
       gs.y1 = y

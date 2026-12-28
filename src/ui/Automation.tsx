@@ -177,6 +177,8 @@ export function AutoLaneView({ track, lane, zoom, height }: { track: Track; lane
       role="group"
       aria-label={`Automation for ${track.name}`}
       onPointerDown={(e) => {
+        // the right button of a mouse draws nothing
+        if (e.button === 2) return
         const { x, y } = pos(e)
         let i = nearest(x, y)
         const now = performance.now()
@@ -227,6 +229,7 @@ export function AutoLaneView({ track, lane, zoom, height }: { track: Track; lane
         setActive(-1)
       }}
       onPointerCancel={() => {
+        if (drag.current) store.commit()
         drag.current = null
         setActive(-1)
       }}

@@ -213,7 +213,8 @@ export async function keepAll(id: string, step?: (done: number, of: number) => v
     for (;;) {
       const k = keys[done++]
       if (k === undefined) return
-      if (await packBlob(p, k)) got++
+      // one that could be fetched but not kept, on a device with no room left, is not on it
+      if ((await packBlob(p, k)) && (await packHas(p, k))) got++
       step?.(Math.min(done, keys.length), keys.length)
     }
   }

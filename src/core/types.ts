@@ -78,10 +78,14 @@ export interface Take {
   offset: number
   /** seconds */
   len: number
-  /** the audio file it is in, when that is not the region's own: a take recorded at another time; with its own level and tempo */
+  /** when > 0 the first `loop` seconds repeat until `len`, as in a region */
+  loop?: number
+  /** the audio file it is in, when that is not the region's own: a take recorded at another time; with its own level, tempo and pitch */
   audioId?: ID
   gain?: number
   bpm?: number
+  follow?: boolean
+  semis?: number
 }
 
 export type Clip = MidiClip | PatternClip | AudioClip

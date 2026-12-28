@@ -408,8 +408,9 @@ function Piano({ trackId, octave }: { trackId: string; octave: number }) {
     const cur = active.current.get(id)
     if (cur && cur.el === el) return
     if (cur) {
-      host.noteOff(trackId, cur.note)
       active.current.delete(id)
+      // a second finger on the same key keeps it going
+      if (![...active.current.values()].some((a) => a.note === cur.note)) host.noteOff(trackId, cur.note)
     }
     if (el) {
       const note = Number(el.dataset.note)

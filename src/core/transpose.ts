@@ -115,7 +115,11 @@ export function transpose(p: Project, scope: Scope, clipKey: string | null, trac
     clips = clipsIn(p, scope, clipKey, trackId)
   }
   for (const { clip } of clips) {
-    if (clip.kind === 'midi') for (const n of clip.notes) n.pitch = to(n.pitch)
+    if (clip.kind === 'midi') {
+      for (const n of clip.notes) n.pitch = to(n.pitch)
+      // the takes that are not playing go along; a note of theirs that would leave the keyboard stays at its end
+      for (const take of clip.takes ?? []) for (const n of take) n.pitch = Math.max(0, Math.min(127, to(n.pitch)))
+    }
     else if (clip.kind === 'audio' && 'semis' in move) {
       const s = (clip.semis ?? 0) + move.semis
       if (s) clip.semis = s

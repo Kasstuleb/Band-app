@@ -206,6 +206,7 @@ export function Knob({ def, value, onChange, onEnd, label, size = 46, color, onM
           if (drag.current) clearTimeout(drag.current.timer)
           drag.current = null
           setActive(false)
+          onEnd?.()
         }}
         onDoubleClick={() => {
           onChange(def.def)
@@ -293,7 +294,10 @@ export function Fader({ value, onChange, onEnd, label, height, reset = 0.75, hor
         drag.current = null
         onEnd?.()
       }}
-      onPointerCancel={() => (drag.current = null)}
+      onPointerCancel={() => {
+        drag.current = null
+        onEnd?.()
+      }}
       onDoubleClick={() => {
         onChange(reset)
         onEnd?.()

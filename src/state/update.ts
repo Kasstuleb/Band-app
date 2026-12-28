@@ -53,10 +53,6 @@ export async function checkForUpdate(): Promise<UpdateAnswer> {
 /** Save the song, then load the new build. */
 export async function applyUpdate() {
   host.stop()
-  try {
-    await flushSave()
-  } catch {
-    /* it autosaves as you work */
-  }
-  location.reload()
+  // a song that could not be saved would be gone with the reload; that it could not has been said
+  if (await flushSave()) location.reload()
 }

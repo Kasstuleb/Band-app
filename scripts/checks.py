@@ -3412,3 +3412,358 @@ def winds(browser, BASE, SHOTS, check, band):
         ok = g['board'][0] >= 0 and g['board'][2] <= g['w'] and g['board'][3] <= g['h'] and g['board'][3] - g['board'][1] >= 110 and g['strip'] >= 30 and g['scroll'] <= g['w']
         check(f'winds: on a phone {w}x{h} the notes fit the screen and are wide enough for a finger', ok, json_s(g))
         ctx.close()
+
+
+def sweep(browser, BASE, check, band):
+    """What the bug sweep after 0.7.0 found on screen: Escape and Enter, other keyboards, the big sound browser, the drummer's kit, saving that fails."""
+    import io, pathlib, re, zipfile
+    ctx = browser.new_context(viewport={'width': 1366, 'height': 768}, device_scale_factor=1)
+    page = ctx.new_page()
+    errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE)
+    page.wait_for_selector('.start h1')
+    page.get_by_role('button', name='Empty song').click()
+    page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+    page.wait_for_selector('.track-head')
+    band(page, 'ui.set({panel: "sound"})')
+    page.wait_for_selector('.sound-name')
+
+    # --- Escape puts away what is on top, and only that
+    page.locator('.sound-name').click()
+    page.wait_for_selector('.sound-browser')
+    page.locator('.sound-browser').get_by_role('button', name='Change instrument').click()
+    page.wait_for_selector('.dialog')
+    page.keyboard.press('Escape')
+    time.sleep(0.15)
+    st = [page.locator('.dialog').count(), page.locator('.sound-browser').count()]
+    check('sounds: Escape closes the dialog on top and leaves the sound browser open', st == [0, 1], json_s(st))
+    page.keyboard.press('Escape')
+    time.sleep(0.15)
+    check('sounds: Escape again closes the sound browser', page.locator('.sound-browser').count() == 0)
+
+    # --- the sound browser lies over the tracks, not over the mixer or the clips, nor over the next song
+    page.locator('.sound-name').click()
+    page.wait_for_selector('.sound-browser')
+    page.get_by_role('button', name='Mixer', exact=True).first.click()
+    time.sleep(0.15)
+    check('sounds: the mixer is not covered by an open sound browser', page.locator('.mixer').count() == 1 and page.locator('.sound-browser').count() == 0)
+    band(page, 'ui.set({view: "arrange", panel: "sound"})')
+    time.sleep(0.15)
+    if not page.locator('.sound-browser').count():
+        page.locator('.sound-name').click()
+    page.wait_for_selector('.sound-browser')
+    page.keyboard.press('Control+s')
+    page.get_by_role('button', name='File', exact=True).click()
+    page.get_by_role('menuitem', name='All songs').click()
+    page.wait_for_selector('.start h1')
+    page.get_by_role('button', name='Open the last song').click()
+    page.wait_for_selector('.track-head')
+    check('sounds: a song opens on its tracks, not on a sound browser left open before', page.locator('.sound-browser').count() == 0)
+    band(page, 'ui.set({browser: false, panel: "sound"})')
+
+    # --- a question can be left with Escape, and what is behind it hears no keys
+    page.locator('.sound').get_by_role('button', name='Save as…').click()
+    page.wait_for_selector('.prompt-title')
+    page.keyboard.press('Escape')
+    time.sleep(0.15)
+    check('questions: Escape is Cancel', page.locator('.prompt-title').count() == 0)
+    if page.locator('.prompt-title').count():
+        page.locator('.dialog.small').get_by_role('button', name='Cancel').click()
+    band(page, """(() => { const t = store.project.tracks[0]; store.update(p => void p.tracks[0].clips.push({id: 'keep', kind: 'midi', name: 'Keep', start: 0, len: 4, notes: [], loop: 0})); ui.set({selTrack: t.id, selClip: 'keep'}); host.seek(6) })()""")
+    page.locator('.track-head').first.click(button='right', position={'x': 8, 'y': 8})
+    page.get_by_role('menuitem', name='Delete track').click()
+    page.wait_for_selector('.prompt-title')
+    page.keyboard.press('Delete')
+    st = band(page, 'store.project.tracks[0].clips.length')
+    check('questions: Delete does not reach the region behind the question', st == 1, str(st))
+    page.locator('.dialog.small').get_by_role('button', name='Cancel').focus()
+    page.keyboard.press('Enter')
+    time.sleep(0.15)
+    st = band(page, '[host.beat, store.project.tracks.length]')
+    check('questions: Enter answers, and does not move the playhead', st == [6, 2], json_s(st))
+
+    # --- Enter goes back to the start; it does not press the button that was clicked last as well
+    page.get_by_role('button', name=re.compile('^Metronome')).first.click()
+    was = band(page, 'store.project.metro')
+    page.keyboard.press('Enter')
+    time.sleep(0.1)
+    st = band(page, '[host.beat, store.project.metro]')
+    check('keys: Enter after a click goes to the start, and leaves the button that was clicked alone', st == [0, was], json_s(st))
+    page.keyboard.press('Tab')
+    page.keyboard.press('Shift+Tab')
+    band(page, 'host.seek(5)')
+    page.keyboard.press('Enter')
+    time.sleep(0.1)
+    st = band(page, '[host.beat, store.project.metro]')
+    check('keys: a button reached with Tab is pressed with Enter', st == [5, not was], json_s(st))
+
+    # --- German and French keyboards: the piano keys play, whatever letter is on them
+    band(page, '(() => { window.__heard = []; host.onNote.add((t, n, on) => on && window.__heard.push(n)); ui.set({octave: 3}) })()')
+    def press(code, key):
+        page.evaluate("""([code, key]) => { for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, {code, key, bubbles: true})) }""", [code, key])
+    press('KeyY', 'z')
+    press('KeyZ', 'y')
+    st = band(page, '[window.__heard, ui.state.octave]')
+    check('keys: on a German keyboard the key right of T plays, and the one at the bottom left shifts the octave', st == [[56], 2], json_s(st))
+    band(page, '(() => { window.__heard.length = 0; ui.set({octave: 3}) })()')
+    metro = band(page, 'store.project.metro')
+    press('KeyW', 'z')
+    press('Semicolon', 'm')
+    st = band(page, '[window.__heard, ui.state.octave, store.project.metro]')
+    check('keys: on a French keyboard Z and M are piano keys', st == [[49, 64], 3, metro], json_s(st))
+
+    # --- the drummer: who picks the kit
+    page.locator('.track-head').nth(1).click(position={'x': 8, 'y': 8})
+    band(page, 'ui.set({panel: "editor"})')
+    page.get_by_role('button', name='Drummer', exact=True).click()
+    page.wait_for_selector('.drummer')
+    box = page.locator('.drummer-kit input')
+    box.click()
+    time.sleep(0.15)
+    st = band(page, '[store.project.tracks[1].clips.length, store.project.tracks[1].patterns[0].lanes.flat().some(v => v > 0)]')
+    check('drummer: before a style is picked, the box about the kit writes no beat', st == [0, False] and not box.is_checked(), json_s(st))
+    page.locator('.drummer-styles button', has_text='Funk').click()
+    time.sleep(0.15)
+    check('drummer: a kit that was to be left alone is', band(page, 'store.project.tracks[1].inst.preset') == 'Deep Analog Kit')
+    band(page, "store.update(p => void (p.tracks[1].patterns[0].lanes[9][3] = 99))")
+    box.click()
+    time.sleep(0.15)
+    st = band(page, '[store.project.tracks[1].inst.preset, store.project.tracks[1].patterns[0].lanes[9][3]]')
+    check('drummer: ticking the box brings the kit of the style and keeps a beat changed by hand', st == ['Dead Seventies Kit', 99] and box.is_checked(), json_s(st))
+    # the player picks the very kit the style has: then ticks the box
+    box.click()
+    band(page, "store.update(p => { delete p.tracks[1].drummer.kit; p.tracks[1].inst.preset = 'Dead Seventies Kit' })")
+    box.click()
+    time.sleep(0.15)
+    check('drummer: the box can be ticked when the kit is the right one already', box.is_checked())
+
+    # --- files that are not what they say, and a device with no room
+    band(page, 'ui.set({panel: "sound", toast: ""})')
+    with page.expect_file_chooser() as fc:
+        page.get_by_role('button', name='Kit from files…').click()
+    fc.value.set_files({'name': 'kit.zip', 'mimeType': 'application/zip', 'buffer': b'this is no zip'})
+    time.sleep(0.4)
+    st = band(page, 'ui.state.toast')
+    check('files: a zip that is broken is said to be', 'could not be opened' in st, st)
+    band(page, "store.update(p => void p.tracks.push({...JSON.parse(JSON.stringify(p.tracks[0])), id: 'bus1', kind: 'bus', name: 'Reverb', inst: null, clips: []}))")
+    wav = pathlib.Path('/tmp/sweep.wav')
+    make_wav(wav)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as z:
+        z.write(wav, 'Bells/C4.wav')
+    page.get_by_role('button', name='File', exact=True).click()
+    with page.expect_file_chooser() as fc:
+        page.get_by_role('menuitem', name='Import sound pack…').click()
+    fc.value.set_files({'name': 'bells.zip', 'mimeType': 'application/zip', 'buffer': buf.getvalue()})
+    page.wait_for_function("window.__band.store.project.tracks.length === 4", timeout=8000)
+    st = band(page, 'store.project.tracks.map(t => t.kind)')
+    check('files: the tracks of a sound pack go above the buses, as every new track does', st == ['inst', 'inst', 'inst', 'bus'], json_s(st))
+    page.evaluate("""() => {
+      const no = () => { throw new DOMException('full', 'QuotaExceededError') }
+      IDBObjectStore.prototype.put = no
+      FileSystemFileHandle.prototype.createWritable = async () => no()
+    }""")
+    band(page, 'ui.set({toast: "", panel: "sound"})')
+    page.locator('.sound').get_by_role('button', name='Save as…').click()
+    page.wait_for_selector('.prompt-title')
+    page.keyboard.type('Mine')
+    page.keyboard.press('Enter')
+    time.sleep(0.4)
+    st = band(page, 'ui.state.toast')
+    check('no room: a sound that could not be saved is said not to be', 'could not be saved' in st, st)
+    page.get_by_role('button', name='File', exact=True).click()
+    with page.expect_file_chooser() as fc:
+        page.get_by_role('menuitem', name='Import audio file…').click()
+    band(page, "(() => { window.__said = []; ui.subscribe(() => window.__said.push(ui.state.toast)) })()")
+    fc.value.set_files(str(wav))
+    time.sleep(0.6)
+    # the song itself cannot be saved either, and says so in its turn
+    st = page.evaluate("[...new Set(window.__said)].join(' | ')")
+    check('no room: a sound file that could not be kept is not called unreadable', 'no room' in st, st)
+    band(page, "store.update(p => void (p.name = 'Unsaved'))")
+    page.get_by_role('button', name='File', exact=True).click()
+    page.get_by_role('menuitem', name='All songs').click()
+    time.sleep(0.5)
+    st = [page.locator('.start h1').count(), page.locator('.prompt-title').count()]
+    check('no room: leaving a song that could not be saved asks first', st == [0, 1], json_s(st))
+    check('sweep: no page errors', not errs, '; '.join(errs[:3]))
+    ctx.close()
+
+
+def fingers(browser, BASE, check, band):
+    """What the bug sweep after 0.7.0 found with fingers: the playhead's handle, moving the playhead while recording, touches the system takes away, small targets."""
+    ctx = browser.new_context(viewport={'width': 1180, 'height': 820}, has_touch=True, is_mobile=True, device_scale_factor=1)
+    page = ctx.new_page()
+    errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE)
+    page.wait_for_selector('.start h1')
+    page.get_by_role('button', name='Empty song').click()
+    page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+    page.wait_for_selector('.track-head')
+    cdp = ctx.new_cdp_session(page)
+
+    def touch(kind, *pts):
+        cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, (x, y) in enumerate(pts)]})
+
+    def drag(x0, y0, x1, y1, end='touchEnd', steps=8):
+        touch('touchStart', (x0, y0))
+        for k in range(1, steps + 1):
+            touch('touchMove', (x0 + (x1 - x0) * k / steps, y0 + (y1 - y0) * k / steps))
+            time.sleep(0.02)
+        touch(end)
+        time.sleep(0.1)
+
+    # --- the handle of the playhead, where the loop begins at the same place
+    band(page, 'store.update(p => void (p.loop = {on: true, start: 4, end: 12})), host.seek(4), ui.set({snap: 1, zoom: 28})')
+    time.sleep(0.2)
+    r = page.locator('.ruler').bounding_box()
+    for name, dy in (('its tip', 18), ('its top', 6)):
+        band(page, 'store.update(p => void (p.loop = {on: true, start: 4, end: 12})), host.seek(4)')
+        time.sleep(0.1)
+        drag(r['x'] + 4 * 28 + 2, r['y'] + dy, r['x'] + 7 * 28, r['y'] + dy)
+        st = band(page, '[host.now(), store.project.loop.start, store.project.loop.end]')
+        check(f'ruler: the playhead is taken by {name} also where the loop begins', st == [7, 4, 12], json_s(st))
+    band(page, 'host.seek(0)')
+    time.sleep(0.1)
+    drag(r['x'] + 4 * 28 + 2, r['y'] + 38, r['x'] + 6 * 28, r['y'] + 38)
+    st = band(page, '[host.now(), store.project.loop.start, store.project.loop.end]')
+    check('ruler: the end of the loop is still taken hold of on its bar', st == [0, 6, 12], json_s(st))
+    for snap, zoom in ((0, 6), (0, 160), (0.25, 160), (1, 6)):
+        band(page, f'store.update(p => void (p.loop.on = false)), host.seek(0), ui.set({{snap: {snap}, zoom: {zoom}}})')
+        time.sleep(0.2)
+        page.evaluate("document.querySelector('.arr').scrollLeft = 0")
+        page.evaluate("[...document.querySelectorAll('.arr, .arr-scroll')].forEach(e => (e.scrollLeft = 300))")
+        time.sleep(0.2)
+        rr = page.locator('.ruler').bounding_box()
+        x = 700
+        touch('touchStart', (x, rr['y'] + 8))
+        touch('touchEnd')
+        time.sleep(0.1)
+        want = (x - rr['x']) / zoom
+        if snap:
+            want = round(want / snap) * snap
+        got = band(page, 'host.now()')
+        check(f'ruler: a tap puts the playhead under the finger (snap {snap}, zoom {zoom}, scrolled)', abs(got - want) < 0.02 + 0.6 / zoom, f'{got:.2f} for {want:.2f}')
+
+    # --- a playhead dragged along while a voice is recorded leaves no crumbs
+    band(page, """(() => { store.update(p => { p.countIn = false; p.loop.on = false; const t = JSON.parse(JSON.stringify(p.tracks[0])); for (const o of p.tracks) o.arm = false
+      p.tracks.push({...t, id: 'vox', kind: 'audio', name: 'Vox', inst: null, clips: [], arm: true}) }); ui.set({snap: 0, zoom: 28, selTrack: 'vox'}); host.seek(0) })()""")
+    page.evaluate("[...document.querySelectorAll('.arr, .arr-scroll')].forEach(e => (e.scrollLeft = 0))")
+    band(page, 'void host.record()')
+    page.wait_for_function('window.__band.host.recording && window.__band.host.now() > 1.5', timeout=8000)
+    rr = page.locator('.ruler').bounding_box()
+    y = rr['y'] + 8
+    touch('touchStart', (rr['x'] + 8 * 28, y))
+    for k in range(1, 9):
+        time.sleep(0.12)
+        touch('touchMove', (rr['x'] + (8 + k) * 28, y))
+    touch('touchEnd')
+    time.sleep(1.2)
+    band(page, 'host.stop()')
+    time.sleep(0.8)
+    st = band(page, "store.project.tracks.find(t => t.id === 'vox').clips.map(c => [Math.round(c.start), +c.len.toFixed(1), c.takes ? c.takes.length : 1])")
+    check('ruler: dragging the playhead along while recording keeps the two real stretches, not one for every step', len(st) == 2 and st[0][0] == 0 and st[1][0] == 16, json_s(st))
+
+    # --- numbers typed the way the keypad of an iPhone set to a language with a decimal comma types them
+    t = page.get_by_label('Tempo in beats per minute').first
+    t.fill('92,5')
+    t.press('Enter')
+    time.sleep(0.1)
+    check('tempo: 92,5 with a comma is understood', band(page, 'store.project.bpm') == 92.5, str(band(page, 'store.project.bpm')))
+    band(page, "store.update(p => void (p.bpm = 120)), ui.set({panel: 'editor', panelH: 420, selTrack: 'vox', selClip: store.project.tracks.find(t => t.id === 'vox').clips[1].id})")
+    t = page.get_by_label('Tempo of this audio, in beats per minute')
+    t.wait_for(state='attached')
+    if not t.is_visible():
+        page.get_by_role('button', name='More', exact=True).last.click()
+    t.click()
+    t.press('Control+a')
+    page.keyboard.type('95')
+    page.keyboard.press('Enter')
+    time.sleep(0.2)
+    st = band(page, "store.project.tracks.find(t => t.id === 'vox').clips[1].bpm")
+    check('recording: its tempo can be typed over', st == 95, str(st))
+
+    # --- a key played again by the next finger before the first has left it
+    band(page, "ui.set({panel: 'keys', panelH: 340, selTrack: store.project.tracks[0].id, selClip: null})")
+    page.wait_for_selector('.piano .wkey')
+    b = page.locator('.piano .wkey').nth(3).bounding_box()
+    x, y = b['x'] + b['width'] / 2, b['y'] + b['height'] - 20
+    touch('touchStart', (x - 8, y))
+    touch('touchStart', (x - 8, y), (x + 8, y))
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': [{'x': x + 8, 'y': y, 'id': 1}]})
+    time.sleep(0.15)
+    lit = page.locator('.piano .wkey').nth(3).evaluate("e => e.classList.contains('down')")
+    touch('touchEnd')
+    time.sleep(0.15)
+    off = page.locator('.piano .wkey').nth(3).evaluate("e => e.classList.contains('down')")
+    check('keys: a second finger on a key keeps it sounding when the first one leaves', lit and not off, json_s([lit, off]))
+
+    # --- the right button of a mouse on an automation lane
+    band(page, "ui.set({panel: null})")
+    n0 = page.evaluate("(() => { const b = window.__band; const t = b.store.project.tracks[0].id; b.store.update(p => { p.tracks[0].auto = [{id: 'au', target: 'mix:vol', on: true, points: [{t: 0, v: 0.5}]}] }); b.ui.set({autoLane: {[t]: 'au'}}); return 1 })()")
+    page.wait_for_selector('.auto-lane')
+    b = page.locator('.auto-lane').first.bounding_box()
+    page.mouse.click(b['x'] + 300, b['y'] + 20, button='right')
+    time.sleep(0.15)
+    st = band(page, 'store.project.tracks[0].auto[0].points.length')
+    check('automation: the right button of a mouse draws no point', st == n0, str(st))
+    page.keyboard.press('Escape')
+    band(page, "store.update(p => { p.tracks[0].auto = [] }), ui.set({autoLane: {}})")
+
+    # --- a touch the system takes away ends the gesture, and is a step of its own to undo
+    band(page, "store.update(p => void (p.tracks = p.tracks.slice(0, 2))), ui.set({panel: 'sound', panelH: 340, selTrack: store.project.tracks[0].id})")
+    page.wait_for_selector('.bottom-tabs')
+    time.sleep(0.2)
+    g = page.locator('.bottom-tabs .grip').bounding_box()
+    gx, gy = g['x'] + g['width'] / 2, g['y'] + g['height'] / 2
+    drag(gx, gy, gx, gy - 40, end='touchCancel')
+    h = band(page, 'ui.state.panelH')
+    page.evaluate("document.querySelector('.bottom-tabs').dispatchEvent(new PointerEvent('pointermove', {bubbles: true, clientY: 300, pointerType: 'mouse'}))")
+    check('panel: a drag of its edge that is taken away does not go on by itself', band(page, 'ui.state.panelH') == h, f"{h} then {band(page, 'ui.state.panelH')}")
+    band(page, "ui.set({panel: null, view: 'mixer'})")
+    page.wait_for_selector('.mixer .fader')
+    f = page.locator('.mixer .fader').first.bounding_box()
+    v0 = band(page, 'store.project.tracks[0].vol')
+    fx, fy = f['x'] + f['width'] / 2, f['y'] + f['height'] / 2
+    drag(fx, fy, fx, fy + 40, end='touchCancel')
+    v1 = band(page, 'store.project.tracks[0].vol')
+    drag(fx, fy, fx, fy + 40)
+    v2 = band(page, 'store.project.tracks[0].vol')
+    band(page, 'store.undo()')
+    st = band(page, 'store.project.tracks[0].vol')
+    check('undo: a fader move the system cut short is a step of its own', v0 != v1 != v2 and abs(st - v1) < 1e-9, json_s([v0, v1, v2, st]))
+    band(page, "ui.set({view: 'arrange'})")
+    page.wait_for_selector('.track-more')
+
+    # --- two thumbs on the drum grid
+    band(page, "ui.set({panel: 'editor', panelH: 420, selTrack: store.project.tracks[1].id, selClip: null})")
+    page.wait_for_selector('.seq-grid')
+    band(page, "store.update(p => { p.tracks[1].patterns[0].lanes[0][0] = 100; p.tracks[1].patterns[0].lanes[0][4] = 0 })")
+    time.sleep(0.2)
+    at = []
+    for n in (1, 5):
+        b = page.get_by_role('button', name=f'Kick step {n}', exact=True).bounding_box()
+        at.append((b['x'] + b['width'] / 2, b['y'] + b['height'] / 2))
+    touch('touchStart', at[0])
+    touch('touchStart', at[0], at[1])
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': [{'x': at[1][0], 'y': at[1][1], 'id': 1}]})
+    touch('touchEnd')
+    time.sleep(0.2)
+    st = band(page, '[0, 4].map(s => store.project.tracks[1].patterns[0].lanes[0][s] > 0)')
+    check('drum grid: two thumbs at once, one switches its step off and the other on', st == [False, True], json_s(st))
+    band(page, "ui.set({panel: null})")
+    time.sleep(0.2)
+
+    # --- what is small to look at is not small to hit
+    small = """(sel) => [...document.querySelectorAll(sel)].slice(0, 3).map((e) => { const r = e.getBoundingClientRect(); const x = r.left + r.width / 2; const y = r.top + r.height / 2
+      let up = 0, dn = 0, lt = 0, rt = 0; const on = (a, b) => { const t = document.elementFromPoint(a, b); return !!t && (t === e || e.contains(t)) }
+      while (up < 30 && on(x, y - up - 1)) up++; while (dn < 30 && on(x, y + dn + 1)) dn++; while (lt < 40 && on(x - lt - 1, y)) lt++; while (rt < 40 && on(x + rt + 1, y)) rt++
+      return [lt + rt + 1, up + dn + 1] })"""
+    st = page.evaluate(small, '.track-more')
+    check('fingers: the three dots of a track can be hit (44 wide, 38 high or more)', all(w >= 43 and h >= 38 for w, h in st[1:]), json_s(st))
+    st = page.evaluate(small, '.track-sub')
+    check('fingers: the name of its sound has some room around it too', all(h >= 20 for w, h in st), json_s(st))
+    check('fingers: no page errors', not errs, '; '.join(errs[:3]))
+    ctx.close()

@@ -1,4 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { builtinAudio } from '../core/drumkit'
 import { migrate } from '../core/factory'
 import { uid } from '../core/time'
 import type { Project } from '../core/types'
@@ -155,42 +156,55 @@ export function initAutosave() {
   })
 }
 
-export async function flushSave() {
+let saving: Promise<boolean> = Promise.resolve(true)
+/** Save now what has changed. Resolves when it is kept: true, or false when it could not be (the player has been told). */
+export function flushSave(): Promise<boolean> {
   clearTimeout(timer)
-  if (!ui.state.started || savedRev === store.rev) return
-  savedRev = store.rev
-  try {
-    await saveProject(store.project)
-  } catch (err) {
-    console.warn(err)
-    ui.toast('Could not save. Storage may be full.')
-  }
+  // nothing new since the last save, which may still be under way
+  if (!ui.state.started || savedRev === store.rev) return saving
+  const rev = (savedRev = store.rev)
+  saving = saveProject(store.project).then(
+    () => true,
+    (err) => {
+      console.warn(err)
+      ui.toast('Could not save. Storage may be full.')
+      // not saved after all: the next look tries again, edit or no edit
+      if (savedRev === rev) savedRev = -1
+      return false
+    },
+  )
+  return saving
 }
 
 /** Open a project in the app. */
 export function openProject(p: Project) {
   host.stop()
+  // the song that was open, with whatever was changed in the last second
+  void flushSave()
   const sel = p.tracks.find((t) => t.kind !== 'bus')
   p = { ...p, tracks: p.tracks.map((t) => (t.arm === (t === sel) ? t : { ...t, arm: t === sel })) }
   store.load(p)
   host.seek(0)
   const first = sel ?? p.tracks[0]
-  ui.set({ selTrack: first?.id ?? null, selClip: first?.clips[0]?.id ?? null, started: true, dialog: null, pattern: 0 })
+  ui.set({ selTrack: first?.id ?? null, selClip: first?.clips[0]?.id ?? null, started: true, dialog: null, browser: false, pattern: 0 })
   savedRev = -1
   void flushSave()
 }
 
 // ---------------------------------------------------------------- one-file export / import
 
-/** A project as one file: a zip with project.json and the audio it uses. */
-export async function exportProject(p: Project) {
+/** A project as one file: a zip with project.json and the audio it uses. `missing` counts the recordings that are not on this device. */
+export async function exportProject(p: Project): Promise<{ ok: boolean; missing: number }> {
+  let missing = 0
   const files: Record<string, Uint8Array> = { 'project.json': strToU8(JSON.stringify(p)) }
   for (const id of host.audioIds(p)) {
     const blob = await getAudio(id)
     if (blob) files['audio/' + id] = new Uint8Array(await blob.arrayBuffer())
+    // the sounds that come with the app are fetched when they are wanted, here or wherever the song is opened
+    else if (!builtinAudio(id)) missing++
   }
   const zip = zipSync(files, { level: 0 })
-  return saveFile(new Blob([zip as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), safeName(p.name) + '.musi')
+  return { ok: await saveFile(new Blob([zip as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), safeName(p.name) + '.musi'), missing }
 }
 
 export async function importProject(file: Blob): Promise<Project> {

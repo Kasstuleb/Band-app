@@ -4,6 +4,7 @@ import { formatPos, songEnd } from '../core/time'
 import { claudeRuntime } from '../state/claude'
 import { store, useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
+import { missingText } from './actions'
 import { Seg } from './controls'
 import { Dialog } from './Dialogs'
 
@@ -65,9 +66,10 @@ function ExportDialog() {
           onClick={async () => {
             setProgress(0)
             try {
-              const name = await exportAudio({ what, range, bits, onProgress: setProgress })
+              const { name, missing } = await exportAudio({ what, range, bits, onProgress: setProgress })
               ui.set({ dialog: null })
-              if (!claudeRuntime()) ui.toast(`Saved ${name} to your downloads`)
+              if (missing) ui.toast(`Saved ${name}. ${missingText(missing)}`, 7000)
+              else if (!claudeRuntime()) ui.toast(`Saved ${name} to your downloads`)
             } catch (err) {
               ui.toast(err instanceof Error ? err.message : 'The export failed', 5000)
             }

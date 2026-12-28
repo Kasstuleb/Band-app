@@ -1,7 +1,7 @@
 import { goHome, recordMenu } from './actions'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { host } from '../audio/host'
-import { formatPos } from '../core/time'
+import { formatPos, typedNumber } from '../core/time'
 import { store, useHistory, useProject } from '../state/store'
 import { ui, useUI, type View } from '../state/ui'
 import { Icon, IconBtn, Seg, useFrame } from './controls'
@@ -83,7 +83,7 @@ function Tempo() {
   const taps = useRef<number[]>([])
   useEffect(() => setTxt(String(bpm)), [bpm])
   const commit = (v: string) => {
-    const n = Math.min(300, Math.max(30, Number(v) || bpm))
+    const n = Math.min(300, Math.max(30, typedNumber(v) || bpm))
     store.update((p) => void (p.bpm = Math.round(n * 10) / 10))
     setTxt(String(Math.round(n * 10) / 10))
   }

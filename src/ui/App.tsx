@@ -61,7 +61,7 @@ export function App() {
       return true
     }
     shortcuts.onSave = () => {
-      void flushSave().then(() => ui.toast('Saved. MUSI saves by itself as you work.'))
+      void flushSave().then((ok) => ok && ui.toast('Saved. MUSI saves by itself as you work.'))
       return true
     }
   }, [])
@@ -179,7 +179,7 @@ export function App() {
       {/* drawn afresh when the skin changes: the editors paint their canvases in its colours */}
       <main className="main" key={'main-' + skin}>
         {view === 'mixer' ? <Mixer /> : view === 'launcher' ? <Launcher /> : <Arrange />}
-        {browser ? <SoundBrowser /> : null}
+        {browser && view === 'arrange' ? <SoundBrowser /> : null}
       </main>
       <Bottom key={'bottom-' + skin} />
       <VibratoBloom />
@@ -244,6 +244,7 @@ function Bottom() {
           if (d) ui.set({ panelH: Math.round(Math.min(window.innerHeight - 180, Math.max(180, d.h + d.y - e.clientY))), panel: panel ?? 'editor' })
         }}
         onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
       >
         {tabs.map((t) => (
           <button type="button" key={t.id} className={`tab ${panel === t.id ? 'on' : ''}`} aria-label={t.label} aria-pressed={panel === t.id} onClick={() => ui.set({ panel: panel === t.id ? null : t.id })}>

@@ -8,6 +8,7 @@ import { P } from '../engine/plugin'
 import { pickFile } from '../state/files'
 import { store, useProject } from '../state/store'
 import { ui } from '../state/ui'
+import { whyNot } from './actions'
 import { Icon, IconBtn, Knob, useFrame } from './controls'
 
 const GAIN = P('gain', 'Level', -24, 12, 0, { unit: 'dB' })
@@ -99,7 +100,7 @@ export function SamplerEditor({ track, plugin }: { track: Track; plugin: PluginS
       setSelId(made)
     } catch (err) {
       console.warn(err)
-      ui.toast('That file could not be read as audio')
+      ui.toast(whyNot(err, 'That file could not be read as audio'), 4000)
     }
   }
 
@@ -350,7 +351,10 @@ export function SamplerEditor({ track, plugin }: { track: Track; plugin: PluginS
             if (drag.current) store.commit()
             drag.current = null
           }}
-          onPointerCancel={() => (drag.current = null)}
+          onPointerCancel={() => {
+            drag.current = null
+            store.commit()
+          }}
         />
       </div>
 

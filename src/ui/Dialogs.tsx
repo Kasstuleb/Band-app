@@ -19,7 +19,7 @@ import { deleteProject, importProject, lastProjectId, listProjects, loadProject,
 import { store, useProject } from '../state/store'
 import { applyUpdate, checkForUpdate } from '../state/update'
 import { answerPrompt, askConfirm, ui, useUI } from '../state/ui'
-import { addInstrumentTrack, addPlainTrack, changeTrackInstrument, addAmpTrack, AUDIO_TYPES, importSoundPack, setSkin } from './actions'
+import { addInstrumentTrack, addPlainTrack, changeTrackInstrument, addAmpTrack, AUDIO_TYPES, bringItems, importSoundPack, setSkin } from './actions'
 import { importStems } from './menu'
 import { Icon, IconBtn, Seg } from './controls'
 import carpetArt from './art/carpet.webp'
@@ -56,8 +56,14 @@ async function start(build: () => Project | Promise<Project | null>) {
     ui.toast('Audio could not start in this browser')
   }
   void initMidi()
-  const p = await build()
+  let p: Project | null = null
+  try {
+    p = await build()
+  } catch (err) {
+    console.warn(err)
+  }
   if (p) openProject(p)
+  else ui.toast('That song could not be read from this device.', 5000)
 }
 
 const when = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -122,7 +128,10 @@ function ProjectList({ limit }: { limit?: number }) {
             label={`Delete ${m.name}`}
             onClick={async () => {
               if (await askConfirm(folderState === 'on' ? `Delete “${m.name}”? Its file moves to the Trash.` : `Delete “${m.name}” from this device? This cannot be undone.`)) {
-                await deleteProject(m.id)
+                await deleteProject(m.id).catch((err) => {
+                  console.warn(err)
+                  ui.toast(`“${m.name}” could not be deleted.`, 5000)
+                })
                 void refresh()
               }
             }}
@@ -371,10 +380,7 @@ function Settings() {
         <button
           type="button"
           className="btn"
-          onClick={async () => {
-            const n = await importItems(await pickFile('.json,application/json', true))
-            ui.toast(n ? `Imported ${n} item${n > 1 ? 's' : ''}` : 'Nothing to import in that file')
-          }}
+          onClick={() => void bringItems()}
         >
           <Icon n="import" /> Import presets, kits, chains or templates…
         </button>
@@ -617,6 +623,17 @@ function Prompt() {
   const p = useUI((s) => s.prompt)
   const [v, setV] = useState('')
   useEffect(() => setV(p?.value ?? ''), [p])
+  useEffect(() => {
+    if (!p) return
+    // before anyone else hears it: what lies under the question stays open
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      answerPrompt(null)
+    }
+    window.addEventListener('keydown', esc, true)
+    return () => window.removeEventListener('keydown', esc, true)
+  }, [p])
   if (!p) return null
   const text = p.value !== null
   return (

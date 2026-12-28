@@ -16,7 +16,7 @@ import { store, useProject } from '../state/store'
 import { askConfirm, askText, ui, useUI } from '../state/ui'
 import { audioRefs } from '../core/pack'
 import { builtinAudio } from '../core/drumkit'
-import { shareSound, applyPreset, AUDIO_TYPES, auditionKind, importAudioFile, importDrumKit, importSoundPack, playExample, setExample, setParam, setTrackChain } from './actions'
+import { shareSound, applyPreset, AUDIO_TYPES, auditionKind, bringItems, importAudioFile, importDrumKit, keepItem, importSoundPack, playExample, setExample, setParam, setTrackChain } from './actions'
 import { CHAIN_PRESETS, tuneToSong } from '../core/chains'
 import { Choice, Icon, IconBtn, Knob, Seg, useFrame } from './controls'
 import { SamplerEditor } from './SamplerEditor'
@@ -184,8 +184,7 @@ function ModeToggle({ trackId, plugin }: { trackId: ID; plugin: PluginState }) {
 async function savePreset(plugin: PluginState, def: PluginDef) {
   const name = await askText(def.id === 'drums' ? 'Name this drum kit' : 'Name this preset', plugin.preset && !def.presets.some((p) => p.name === plugin.preset) ? plugin.preset : '')
   if (!name) return
-  await saveItem({ kind: 'preset', name, plugin: def.id, params: { ...plugin.params }, data: plugin.data })
-  ui.toast(`Saved “${name}”`)
+  await keepItem({ kind: 'preset', name, plugin: def.id, params: { ...plugin.params }, data: plugin.data })
 }
 
 // ---------------------------------------------------------------- preset browser
@@ -231,7 +230,8 @@ export function SoundBrowser() {
   const plugin = track?.inst
   const def = plugin ? getPlugin(plugin.type) : null
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && ui.set({ browser: false })
+    // a dialog on top of it is what Escape closes first
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !ui.state.dialog && ui.set({ browser: false })
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [])
@@ -392,10 +392,7 @@ function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState
         <button
           type="button"
           className="btn small"
-          onClick={async () => {
-            const n = await importItems(await pickFile('.json,application/json', true))
-            ui.toast(n ? `Imported ${n} item${n > 1 ? 's' : ''}` : 'Nothing to import in that file')
-          }}
+          onClick={() => void bringItems()}
         >
           Import…
         </button>
@@ -782,10 +779,7 @@ export function FxChain({ trackId, color, name }: { trackId: ID; color: string; 
           disabled={!list.length}
           onClick={async () => {
             const n = await askText('Name this effect chain')
-            if (n) {
-              const it = await saveItem({ kind: 'chain', name: n, chain: JSON.parse(JSON.stringify(list)) as PluginState[] })
-              ui.toast(`Saved “${it.name}”`)
-            }
+            if (n) await keepItem({ kind: 'chain', name: n, chain: JSON.parse(JSON.stringify(list)) as PluginState[] })
           }}
         >
           Save chain…
@@ -899,10 +893,7 @@ function ChainFiles({ chains }: { chains: LibItem[] }) {
       <button
         type="button"
         className="btn small"
-        onClick={async () => {
-          const n = await importItems(await pickFile('.json,application/json', true))
-          ui.toast(n ? `Imported ${n} item${n > 1 ? 's' : ''}` : 'Nothing to import in that file')
-        }}
+        onClick={() => void bringItems()}
       >
         Import…
       </button>

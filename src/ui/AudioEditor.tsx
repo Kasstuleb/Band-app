@@ -42,6 +42,8 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
   const cv = useRef<HTMLCanvasElement>(null)
   const [rev, setRev] = useState(0)
   const fold = useFold()
+  /** the tempo as it is being typed: half of a number is not a tempo yet */
+  const [tempoText, setTempoText] = useState<string | null>(null)
   const dirty = useRef(true)
   const drag = useRef<{ k: 'l' | 'r' | 'fi' | 'fo'; x0: number; c: AudioClip } | null>(null)
   const clipRef = useRef(clip)
@@ -221,8 +223,11 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
                 max={400}
                 step={0.1}
                 aria-label="Tempo of this audio, in beats per minute"
-                value={Math.round((clip.bpm ?? songBpm) * 100) / 100}
+                value={tempoText ?? Math.round((clip.bpm ?? songBpm) * 100) / 100}
+                onBlur={() => setTempoText(null)}
+                onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
                 onChange={(e) => {
+                  setTempoText(e.target.value)
                   const v = Number(e.target.value)
                   if (v >= 20 && v <= 400) edit((c) => void (c.bpm = v), 'ae-bpm')
                 }}
@@ -251,11 +256,11 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
         ) : null}
         {clip.takes && clip.takes.length > 1 ? (
           <span className="takes" role="group" aria-label="Takes">
-            <IconBtn icon="prev" label="Earlier take" disabled={(clip.take ?? 0) <= 0} onClick={() => edit((c) => setTake(c, (c.take ?? 0) - 1))} />
+            <IconBtn icon="prev" label="Earlier take" disabled={(clip.take ?? 0) <= 0} onClick={() => edit((c) => setTake(c, (c.take ?? 0) - 1, store.project.bpm))} />
             <span className="takes-now" aria-live="polite">
               Take {(clip.take ?? 0) + 1} of {clip.takes.length}
             </span>
-            <IconBtn icon="next" label="Later take" disabled={(clip.take ?? 0) >= clip.takes.length - 1} onClick={() => edit((c) => setTake(c, (c.take ?? 0) + 1))} />
+            <IconBtn icon="next" label="Later take" disabled={(clip.take ?? 0) >= clip.takes.length - 1} onClick={() => edit((c) => setTake(c, (c.take ?? 0) + 1, store.project.bpm))} />
           </span>
         ) : null}
         <span className="grow" />
@@ -311,7 +316,10 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
             drag.current = null
             store.commit()
           }}
-          onPointerCancel={() => (drag.current = null)}
+          onPointerCancel={() => {
+            drag.current = null
+            store.commit()
+          }}
         />
       </div>
     </div>

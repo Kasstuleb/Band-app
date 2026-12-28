@@ -5,11 +5,11 @@ import { audioRefs, matchFiles, PACK_FILE, readPack, readSounds, renameAudio, SO
 import { planPack } from '../core/soundpack'
 import { installPack } from '../state/packs'
 import { newZone } from '../core/sampler'
-import { saveItem, type LibItem } from '../state/library'
+import { importItems, saveItem, type LibItem } from '../state/library'
 import { getAudio } from '../state/audiostore'
-import { saveFile } from '../state/files'
+import { pickFile, saveFile } from '../state/files'
 import { builtinAudio } from '../core/drumkit'
-import { host } from '../audio/host'
+import { host, NoRoom } from '../audio/host'
 import { audioClip as audioClipOf, instTrack, midiClip, newTrack, patternClip } from '../core/factory'
 import { chain, tuneToSong } from '../core/chains'
 import { addLoop, KEY_DEFAULT, loopById, LOOPS, type AddedLoop, type Loop, type SongKey } from '../core/loops'
@@ -335,7 +335,37 @@ export async function importAudioFile(file: Blob, name: string, trackId?: ID, at
     ui.set({ selTrack: tid, selClip: cid })
   } catch (err) {
     console.warn(err)
-    ui.toast('That file could not be read as audio')
+    ui.toast(whyNot(err, 'That file could not be read as audio'), 4000)
+  }
+}
+
+/** What to say about a sound file that could not be brought in: there was no room for it, or else `unread`. */
+export const whyNot = (err: unknown, unread: string) => (err instanceof NoRoom ? err.message : unread)
+
+/** Recordings a file was made without. */
+export const missingText = (n: number) => `${n} recording${n === 1 ? ' is' : 's are'} not on this device, so ${n === 1 ? 'it is' : 'they are'} not in the file.`
+
+/** Keep something for reuse, and say that it is kept, or that it could not be. */
+export async function keepItem(item: Parameters<typeof saveItem>[0], said = `Saved “${item.name}”`): Promise<void> {
+  try {
+    await saveItem(item)
+    ui.toast(said)
+  } catch (err) {
+    console.warn(err)
+    ui.toast(`“${item.name}” could not be saved. This device may have no room left.`, 5000)
+  }
+}
+
+/** Bring in presets, kits, effect chains or templates from the files they were exported to. */
+export async function bringItems(): Promise<void> {
+  const files = await pickFile('.json,application/json', true)
+  if (!files.length) return
+  try {
+    const n = await importItems(files)
+    ui.toast(n ? `Imported ${n} item${n > 1 ? 's' : ''}` : 'Nothing to import in that file')
+  } catch (err) {
+    console.warn(err)
+    ui.toast('That could not be kept. This device may have no room left.', 5000)
   }
 }
 
@@ -404,8 +434,8 @@ export async function fillSlot(trackId: ID, index: number, pick: () => Promise<F
     try {
       const { id, buf } = await host.importAudio(f)
       audio = { id, dur: buf.duration, name: f.name.replace(/\.[^.]+$/, '').slice(0, 24) }
-    } catch {
-      ui.toast('That file could not be read as audio')
+    } catch (err) {
+      ui.toast(whyNot(err, 'That file could not be read as audio'), 4000)
       return
     }
   }
@@ -655,11 +685,7 @@ export async function goHome() {
   host.stop()
   host.stopPreview()
   host.stopLoop()
-  try {
-    await flushSave()
-  } catch {
-    /* the song autosaves as it goes; this was only to be sure of the last second */
-  }
+  if (!(await flushSave()) && !(await askConfirm('This song could not be saved: there may be no room left on this device. Leave it all the same, and lose the last changes?', 'Leave'))) return
   ui.set({ started: false, dialog: null })
 }
 
@@ -667,13 +693,18 @@ export async function goHome() {
 
 const AUDIO_EXT = /\.(wav|wave|mp3|m4a|aac|ogg|flac|aif|aiff)$/i
 
-/** The sound files in what was picked: the files themselves, and those inside any zip among them. */
-async function soundFiles(picked: File[]): Promise<{ name: string; blob: Blob }[]> {
+/** The sound files in what was picked: the files themselves, and those inside any zip among them. Null when a zip is broken. */
+async function soundFiles(picked: File[]): Promise<{ name: string; blob: Blob }[] | null> {
   const out: { name: string; blob: Blob }[] = []
   for (const f of picked) {
     if (/\.zip$/i.test(f.name)) {
       const { unzipSync } = await import('fflate')
-      const inside = unzipSync(new Uint8Array(await f.arrayBuffer()))
+      let inside: Record<string, Uint8Array>
+      try {
+        inside = unzipSync(new Uint8Array(await f.arrayBuffer()))
+      } catch {
+        return null
+      }
       for (const [path, data] of Object.entries(inside)) {
         const name = path.split('/').pop() ?? path
         // a Mac zip carries a hidden twin of every file
@@ -690,22 +721,25 @@ async function soundFiles(picked: File[]): Promise<{ name: string; blob: Blob }[
  */
 export async function importDrumKit(trackId: ID, picked: File[]): Promise<void> {
   const files = await soundFiles(picked)
+  if (!files) return ui.toast('That zip could not be opened.', 5000)
   if (!files.length) return ui.toast('No sound files in there. A kit is made of WAV, MP3, M4A, FLAC or AIFF files, or a zip of them.', 5000)
   const plan = assignKit(files.map((f) => f.name))
   const samples: NonNullable<DrumKitData['samples']> = {}
   let failed = 0
+  let why = 'Those files could not be read as sound.'
   for (const { voice, file } of plan) {
     const f = files.find((x) => x.name === file)
     if (!f) continue
     try {
       const { id } = await host.importAudio(f.blob)
       samples[voice] = { audioId: id }
-    } catch {
+    } catch (err) {
+      why = whyNot(err, why)
       failed++
     }
   }
   const got = Object.keys(samples)
-  if (!got.length) return ui.toast('Those files could not be read as sound.', 5000)
+  if (!got.length) return ui.toast(why, 5000)
   const zip = picked.find((f) => /\.zip$/i.test(f.name))
   const name = zip ? zip.name.replace(/\.zip$/i, '') : 'Kit from files'
   store.update((p) => {
@@ -731,8 +765,8 @@ export async function setDrumSample(trackId: ID, voice: number, file: Blob | nul
   if (file) {
     try {
       audioId = (await host.importAudio(file)).id
-    } catch {
-      return ui.toast('That file could not be read as sound.')
+    } catch (err) {
+      return ui.toast(whyNot(err, 'That file could not be read as sound.'), 4000)
     }
   }
   store.update((p) => {
@@ -846,7 +880,12 @@ async function installSounds(pack: SoundsPack, root: string, zip: Record<string,
   const made: string[] = []
   for (const s of pack.sounds) {
     if (!getPlugin(s.plugin)) continue
-    await saveItem({ kind: 'preset', name: s.name, plugin: s.plugin, params: s.params, data: renameAudio(s.data, names) }).catch(() => {})
+    try {
+      await saveItem({ kind: 'preset', name: s.name, plugin: s.plugin, params: s.params, data: renameAudio(s.data, names) })
+    } catch (err) {
+      console.warn(err)
+      return ui.toast(`“${s.name}” could not be saved. This device may have no room left.`, 6000)
+    }
     made.push(s.name)
   }
   if (!made.length) return ui.toast('Nothing in that pack is for an instrument this version of MUSI has.', 6000)
@@ -899,17 +938,20 @@ export async function importSoundPack(picked: File[]): Promise<void> {
   const plan = planPack([...blobs.keys()], sfz, packName).slice(0, 12)
   ui.toast(`Reading ${plan.length} instrument${plan.length > 1 ? 's' : ''} from ${packName}…`, 4000)
   const audio = new Map<string, { id: ID; dur: number; sr: number }>()
+  let why = 'Those files could not be read as sound.'
   const load = async (file: string) => {
     if (audio.has(file)) return audio.get(file)
     try {
       const { id, buf } = await host.importAudio(blobs.get(file)!)
       audio.set(file, { id, dur: buf.duration, sr: buf.sampleRate })
-    } catch {
-      /* a file that is not sound after all */
+    } catch (err) {
+      // a file that is not sound after all, or no room for it
+      why = whyNot(err, why)
     }
     return audio.get(file)
   }
   const made: Track[] = []
+  let kept = true
   for (const inst of plan) {
     let track: Track | null = null
     const index = store.project.tracks.length + made.length
@@ -958,11 +1000,14 @@ export async function importSoundPack(picked: File[]): Promise<void> {
     }
     made.push(track)
     const pl = track.inst!
-    await saveItem({ kind: 'preset', name: inst.name, plugin: pl.type, params: { ...pl.params }, data: pl.data }).catch(() => {})
+    await saveItem({ kind: 'preset', name: inst.name, plugin: pl.type, params: { ...pl.params }, data: pl.data }).catch(() => (kept = false))
   }
-  if (!made.length) return ui.toast('Those files could not be read as sound.', 5000)
-  store.update((p) => void p.tracks.push(...made))
+  if (!made.length) return ui.toast(why, 5000)
+  store.update((p) => {
+    const firstBus = p.tracks.findIndex((x) => x.kind === 'bus')
+    p.tracks.splice(firstBus >= 0 ? firstBus : p.tracks.length, 0, ...made)
+  })
   ui.set({ selTrack: made[0].id, selClip: null, view: 'arrange', panel: 'keys', dialog: null })
   const names = made.map((t) => t.name)
-  ui.toast(`${made.length} new track${made.length > 1 ? 's' : ''} from ${packName}: ${names.slice(0, 4).join(', ')}${names.length > 4 ? '…' : ''}. They are in your presets too.`, 7000)
+  ui.toast(`${made.length} new track${made.length > 1 ? 's' : ''} from ${packName}: ${names.slice(0, 4).join(', ')}${names.length > 4 ? '…' : ''}.${kept ? ' They are in your presets too.' : ' There was no room to keep them in your presets.'}`, 7000)
 }
