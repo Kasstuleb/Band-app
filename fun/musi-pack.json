@@ -1,0 +1,3159 @@
+{
+ "musiPack": 1,
+ "id": "fun",
+ "name": "Fun: real sounds",
+ "version": "1",
+ "files": {
+  "air-horn-1": "fun/air-horn-1.flac",
+  "party-horn-1": "fun/party-horn-1.flac",
+  "party-horn-2": "fun/party-horn-2.flac",
+  "clown-horn-1": "fun/clown-horn-1.flac",
+  "clown-horn-2": "fun/clown-horn-2.flac",
+  "clown-horn-3": "fun/clown-horn-3.flac",
+  "clown-horn-4": "fun/clown-horn-4.flac",
+  "car-horn-1": "fun/car-horn-1.flac",
+  "car-horn-2": "fun/car-horn-2.flac",
+  "car-horn-3": "fun/car-horn-3.flac",
+  "car-horn-4": "fun/car-horn-4.flac",
+  "truck-horn-1": "fun/truck-horn-1.flac",
+  "truck-horn-2": "fun/truck-horn-2.flac",
+  "foghorn-1": "fun/foghorn-1.flac",
+  "foghorn-2": "fun/foghorn-2.flac",
+  "train-whistle-1": "fun/train-whistle-1.flac",
+  "train-whistle-2": "fun/train-whistle-2.flac",
+  "vuvuzela-1": "fun/vuvuzela-1.flac",
+  "sad-trombone-1": "fun/sad-trombone-1.flac",
+  "fanfare-1": "fun/fanfare-1.flac",
+  "fanfare-2": "fun/fanfare-2.flac",
+  "ahooga-1": "fun/ahooga-1.flac",
+  "party-blower-1": "fun/party-blower-1.flac",
+  "party-blower-2": "fun/party-blower-2.flac",
+  "kazoo-1": "fun/kazoo-1.flac",
+  "whoopee-cushion-1": "fun/whoopee-cushion-1.flac",
+  "ratchet-1": "fun/ratchet-1.flac",
+  "ratchet-2": "fun/ratchet-2.flac",
+  "slip-and-crash-1": "fun/slip-and-crash-1.flac",
+  "slip-and-crash-2": "fun/slip-and-crash-2.flac",
+  "tiptoe-1": "fun/tiptoe-1.flac",
+  "tiptoe-2": "fun/tiptoe-2.flac",
+  "bonk-1": "fun/bonk-1.flac",
+  "bonk-2": "fun/bonk-2.flac",
+  "magic-twinkle-1": "fun/magic-twinkle-1.flac",
+  "magic-twinkle-2": "fun/magic-twinkle-2.flac",
+  "trumpet-laugh-1": "fun/trumpet-laugh-1.flac",
+  "trumpet-laugh-2": "fun/trumpet-laugh-2.flac",
+  "applause-1": "fun/applause-1.flac",
+  "applause-2": "fun/applause-2.flac",
+  "wolf-whistle-1": "fun/wolf-whistle-1.flac",
+  "wolf-whistle-2": "fun/wolf-whistle-2.flac",
+  "laugh-1": "fun/laugh-1.flac",
+  "laugh-2": "fun/laugh-2.flac",
+  "laugh-3": "fun/laugh-3.flac",
+  "laugh-4": "fun/laugh-4.flac",
+  "cork-pop-1": "fun/cork-pop-1.flac",
+  "firework-1": "fun/firework-1.flac",
+  "firework-2": "fun/firework-2.flac",
+  "firework-3": "fun/firework-3.flac",
+  "slide-up-1": "fun/slide-up-1.flac",
+  "slide-down-1": "fun/slide-down-1.flac",
+  "slide-down-2": "fun/slide-down-2.flac",
+  "ba-dum-tss-1": "fun/ba-dum-tss-1.flac",
+  "ba-dum-tss-2": "fun/ba-dum-tss-2.flac",
+  "ding-1": "fun/ding-1.flac",
+  "ding-2": "fun/ding-2.flac",
+  "buzzer-1": "fun/buzzer-1.flac",
+  "boing-1": "fun/boing-1.flac",
+  "boing-2": "fun/boing-2.flac",
+  "zap-1": "fun/zap-1.flac",
+  "zap-2": "fun/zap-2.flac",
+  "zap-3": "fun/zap-3.flac",
+  "whoosh-1": "fun/whoosh-1.flac",
+  "whoosh-2": "fun/whoosh-2.flac",
+  "whoosh-3": "fun/whoosh-3.flac",
+  "splat-1": "fun/splat-1.flac",
+  "splat-2": "fun/splat-2.flac",
+  "splat-3": "fun/splat-3.flac",
+  "bubbles-1": "fun/bubbles-1.flac",
+  "bubbles-2": "fun/bubbles-2.flac",
+  "squeaky-toy-1": "fun/squeaky-toy-1.flac",
+  "bomb-drop-1": "fun/bomb-drop-1.flac",
+  "bomb-drop-2": "fun/bomb-drop-2.flac",
+  "siren-1": "fun/siren-1.flac",
+  "siren-2": "fun/siren-2.flac",
+  "duck-talk-1": "fun/duck-talk-1.flac",
+  "duck-talk-2": "fun/duck-talk-2.flac",
+  "duck-talk-3": "fun/duck-talk-3.flac",
+  "chipmunk-1": "fun/chipmunk-1.flac",
+  "chipmunk-2": "fun/chipmunk-2.flac",
+  "chipmunk-3": "fun/chipmunk-3.flac",
+  "giggle-1": "fun/giggle-1.flac",
+  "giggle-2": "fun/giggle-2.flac",
+  "giggle-3": "fun/giggle-3.flac",
+  "evil-laugh-1": "fun/evil-laugh-1.flac",
+  "evil-laugh-2": "fun/evil-laugh-2.flac",
+  "evil-laugh-3": "fun/evil-laugh-3.flac",
+  "uh-oh-1": "fun/uh-oh-1.flac",
+  "wheee-1": "fun/wheee-1.flac",
+  "yoo-hoo-1": "fun/yoo-hoo-1.flac",
+  "wow-1": "fun/wow-1.flac",
+  "wow-2": "fun/wow-2.flac",
+  "ouch-1": "fun/ouch-1.flac",
+  "ouch-2": "fun/ouch-2.flac",
+  "grumble-1": "fun/grumble-1.flac",
+  "grumble-2": "fun/grumble-2.flac",
+  "grumble-3": "fun/grumble-3.flac",
+  "fart-1": "fun/fart-1.flac",
+  "fart-2": "fun/fart-2.flac",
+  "fart-3": "fun/fart-3.flac",
+  "fart-4": "fun/fart-4.flac",
+  "long-fart-1": "fun/long-fart-1.flac",
+  "long-fart-2": "fun/long-fart-2.flac",
+  "squeaker-1": "fun/squeaker-1.flac",
+  "squeaker-2": "fun/squeaker-2.flac",
+  "wet-fart-1": "fun/wet-fart-1.flac",
+  "wet-fart-2": "fun/wet-fart-2.flac",
+  "tiny-toot-1": "fun/tiny-toot-1.flac",
+  "tiny-toot-2": "fun/tiny-toot-2.flac",
+  "tiny-toot-3": "fun/tiny-toot-3.flac",
+  "burp-1": "fun/burp-1.flac",
+  "burp-2": "fun/burp-2.flac",
+  "burp-3": "fun/burp-3.flac",
+  "burp-4": "fun/burp-4.flac",
+  "raspberry-1": "fun/raspberry-1.flac",
+  "raspberry-2": "fun/raspberry-2.flac",
+  "snore-1": "fun/snore-1.flac",
+  "snore-2": "fun/snore-2.flac",
+  "snore-3": "fun/snore-3.flac",
+  "kiss-1": "fun/kiss-1.flac",
+  "kiss-2": "fun/kiss-2.flac",
+  "kiss-3": "fun/kiss-3.flac",
+  "kiss-4": "fun/kiss-4.flac",
+  "dog-1": "fun/dog-1.flac",
+  "dog-2": "fun/dog-2.flac",
+  "dog-3": "fun/dog-3.flac",
+  "dog-4": "fun/dog-4.flac",
+  "little-dog-1": "fun/little-dog-1.flac",
+  "little-dog-2": "fun/little-dog-2.flac",
+  "little-dog-3": "fun/little-dog-3.flac",
+  "little-dog-4": "fun/little-dog-4.flac",
+  "cat-1": "fun/cat-1.flac",
+  "cat-2": "fun/cat-2.flac",
+  "cat-3": "fun/cat-3.flac",
+  "cat-4": "fun/cat-4.flac",
+  "cat-5": "fun/cat-5.flac",
+  "cow-1": "fun/cow-1.flac",
+  "cow-2": "fun/cow-2.flac",
+  "cow-3": "fun/cow-3.flac",
+  "cow-4": "fun/cow-4.flac",
+  "sheep-1": "fun/sheep-1.flac",
+  "sheep-2": "fun/sheep-2.flac",
+  "sheep-3": "fun/sheep-3.flac",
+  "sheep-4": "fun/sheep-4.flac",
+  "pig-1": "fun/pig-1.flac",
+  "pig-2": "fun/pig-2.flac",
+  "pig-3": "fun/pig-3.flac",
+  "horse-1": "fun/horse-1.flac",
+  "horse-2": "fun/horse-2.flac",
+  "horse-3": "fun/horse-3.flac",
+  "rooster-1": "fun/rooster-1.flac",
+  "rooster-2": "fun/rooster-2.flac",
+  "rooster-3": "fun/rooster-3.flac",
+  "duck-1": "fun/duck-1.flac",
+  "duck-2": "fun/duck-2.flac",
+  "duck-3": "fun/duck-3.flac",
+  "chicken-1": "fun/chicken-1.flac",
+  "chicken-2": "fun/chicken-2.flac",
+  "chicken-3": "fun/chicken-3.flac",
+  "chicken-4": "fun/chicken-4.flac",
+  "donkey-1": "fun/donkey-1.flac",
+  "donkey-2": "fun/donkey-2.flac",
+  "goat-1": "fun/goat-1.flac",
+  "goat-2": "fun/goat-2.flac",
+  "goat-3": "fun/goat-3.flac",
+  "goat-4": "fun/goat-4.flac",
+  "turkey-1": "fun/turkey-1.flac",
+  "turkey-2": "fun/turkey-2.flac",
+  "goose-1": "fun/goose-1.flac",
+  "goose-2": "fun/goose-2.flac",
+  "seagull-1": "fun/seagull-1.flac",
+  "seagull-2": "fun/seagull-2.flac",
+  "seagull-3": "fun/seagull-3.flac",
+  "lion-1": "fun/lion-1.flac",
+  "lion-2": "fun/lion-2.flac",
+  "lion-3": "fun/lion-3.flac",
+  "lion-4": "fun/lion-4.flac",
+  "mosquito-1": "fun/mosquito-1.flac",
+  "mouse-1": "fun/mouse-1.flac",
+  "mouse-2": "fun/mouse-2.flac",
+  "mouse-3": "fun/mouse-3.flac",
+  "parrot-1": "fun/parrot-1.flac",
+  "parrot-2": "fun/parrot-2.flac",
+  "parrot-3": "fun/parrot-3.flac",
+  "parrot-4": "fun/parrot-4.flac",
+  "woodpecker-1": "fun/woodpecker-1.flac",
+  "woodpecker-2": "fun/woodpecker-2.flac",
+  "woodpecker-3": "fun/woodpecker-3.flac",
+  "frog-1": "fun/frog-1.flac",
+  "frog-2": "fun/frog-2.flac",
+  "frog-3": "fun/frog-3.flac",
+  "frog-4": "fun/frog-4.flac",
+  "owl-1": "fun/owl-1.flac",
+  "owl-2": "fun/owl-2.flac",
+  "owl-3": "fun/owl-3.flac",
+  "wolf-1": "fun/wolf-1.flac",
+  "wolf-2": "fun/wolf-2.flac",
+  "crow-1": "fun/crow-1.flac",
+  "crow-2": "fun/crow-2.flac",
+  "songbird-1": "fun/songbird-1.flac",
+  "songbird-2": "fun/songbird-2.flac",
+  "songbird-3": "fun/songbird-3.flac",
+  "songbird-4": "fun/songbird-4.flac",
+  "cuckoo-1": "fun/cuckoo-1.flac",
+  "cuckoo-2": "fun/cuckoo-2.flac",
+  "cricket-1": "fun/cricket-1.flac",
+  "cricket-2": "fun/cricket-2.flac",
+  "cricket-3": "fun/cricket-3.flac",
+  "bee-1": "fun/bee-1.flac",
+  "bee-2": "fun/bee-2.flac",
+  "elephant-1": "fun/elephant-1.flac",
+  "elephant-2": "fun/elephant-2.flac",
+  "monkey-1": "fun/monkey-1.flac",
+  "monkey-2": "fun/monkey-2.flac",
+  "monkey-3": "fun/monkey-3.flac",
+  "glass-smash-1": "fun/glass-smash-1.flac",
+  "glass-smash-2": "fun/glass-smash-2.flac",
+  "glass-smash-3": "fun/glass-smash-3.flac",
+  "glass-smash-4": "fun/glass-smash-4.flac",
+  "car-crash-1": "fun/car-crash-1.flac",
+  "car-crash-2": "fun/car-crash-2.flac",
+  "pots-and-pans-1": "fun/pots-and-pans-1.flac",
+  "pots-and-pans-2": "fun/pots-and-pans-2.flac",
+  "pots-and-pans-3": "fun/pots-and-pans-3.flac",
+  "pots-and-pans-4": "fun/pots-and-pans-4.flac",
+  "explosion-1": "fun/explosion-1.flac",
+  "explosion-2": "fun/explosion-2.flac",
+  "door-slam-1": "fun/door-slam-1.flac",
+  "door-slam-2": "fun/door-slam-2.flac",
+  "door-slam-3": "fun/door-slam-3.flac",
+  "door-slam-4": "fun/door-slam-4.flac",
+  "tumble-1": "fun/tumble-1.flac",
+  "tumble-2": "fun/tumble-2.flac",
+  "tumble-3": "fun/tumble-3.flac",
+  "timber-1": "fun/timber-1.flac",
+  "timber-2": "fun/timber-2.flac",
+  "punch-1": "fun/punch-1.flac",
+  "punch-2": "fun/punch-2.flac",
+  "punch-3": "fun/punch-3.flac",
+  "clang-1": "fun/clang-1.flac",
+  "clang-2": "fun/clang-2.flac",
+  "clang-3": "fun/clang-3.flac",
+  "dishes-1": "fun/dishes-1.flac",
+  "dishes-2": "fun/dishes-2.flac",
+  "dishes-3": "fun/dishes-3.flac",
+  "rain-1": "fun/rain-1.flac",
+  "downpour-1": "fun/downpour-1.flac",
+  "wind-1": "fun/wind-1.flac",
+  "howling-wind-1": "fun/howling-wind-1.flac",
+  "fire-1": "fun/fire-1.flac",
+  "thunder-1": "fun/thunder-1.flac",
+  "thunder-2": "fun/thunder-2.flac",
+  "thunder-3": "fun/thunder-3.flac",
+  "sea-waves-1": "fun/sea-waves-1.flac",
+  "stream-1": "fun/stream-1.flac",
+  "night-1": "fun/night-1.flac",
+  "drips-1": "fun/drips-1.flac"
+ },
+ "data": {
+  "sounds": {
+   "Air horn": [
+    {
+     "k": "air-horn-1",
+     "loop": [
+      0.8,
+      2.3709297
+     ],
+     "rel": 2.55,
+     "g": 0.35,
+     "hz": 456.0
+    }
+   ],
+   "Party horn": [
+    {
+     "k": "party-horn-1",
+     "g": 0.375,
+     "hz": 546.4
+    },
+    {
+     "k": "party-horn-2",
+     "g": 0.351,
+     "hz": 604.3
+    }
+   ],
+   "Clown horn": [
+    {
+     "k": "clown-horn-1",
+     "g": 0.563,
+     "hz": 599.4
+    },
+    {
+     "k": "clown-horn-2",
+     "g": 0.665,
+     "hz": 752.7
+    },
+    {
+     "k": "clown-horn-3",
+     "g": 0.329,
+     "hz": 580.7
+    },
+    {
+     "k": "clown-horn-4",
+     "g": 0.379,
+     "hz": 749.2
+    }
+   ],
+   "Car horn": [
+    {
+     "k": "car-horn-1",
+     "g": 0.385,
+     "hz": 1512.8
+    },
+    {
+     "k": "car-horn-2",
+     "g": 0.752,
+     "hz": 82.1
+    },
+    {
+     "k": "car-horn-3",
+     "g": 0.345,
+     "hz": 430.6
+    },
+    {
+     "k": "car-horn-4",
+     "g": 0.779,
+     "hz": 486.1
+    }
+   ],
+   "Truck horn": [
+    {
+     "k": "truck-horn-1",
+     "loop": [
+      0.25,
+      1.1478005
+     ],
+     "rel": 1.25,
+     "g": 0.375,
+     "hz": 93.6
+    },
+    {
+     "k": "truck-horn-2",
+     "loop": [
+      0.5,
+      1.2079592
+     ],
+     "rel": 1.3,
+     "g": 0.604
+    }
+   ],
+   "Foghorn": [
+    {
+     "k": "foghorn-1",
+     "loop": [
+      0.774127,
+      2.3730839
+     ],
+     "rel": 2.4741,
+     "g": 0.681,
+     "hz": 137.7
+    },
+    {
+     "k": "foghorn-2",
+     "loop": [
+      0.65322,
+      1.8789569
+     ],
+     "rel": 1.9532,
+     "g": 0.672,
+     "hz": 138.7
+    }
+   ],
+   "Train whistle": [
+    {
+     "k": "train-whistle-1",
+     "g": 0.458,
+     "hz": 405.1
+    },
+    {
+     "k": "train-whistle-2",
+     "g": 0.58,
+     "hz": 301.8
+    }
+   ],
+   "Vuvuzela": [
+    {
+     "k": "vuvuzela-1",
+     "loop": [
+      0.3976871,
+      0.6918594
+     ],
+     "rel": 0.7377,
+     "g": 0.412,
+     "hz": 563.5
+    }
+   ],
+   "Sad trombone": [
+    {
+     "k": "sad-trombone-1",
+     "g": 0.412,
+     "hz": 203.8
+    }
+   ],
+   "Fanfare": [
+    {
+     "k": "fanfare-1",
+     "g": 0.574,
+     "hz": 87.6
+    },
+    {
+     "k": "fanfare-2",
+     "g": 0.569,
+     "hz": 110.0
+    }
+   ],
+   "Ahooga": [
+    {
+     "k": "ahooga-1",
+     "g": 0.458,
+     "hz": 434.9
+    }
+   ],
+   "Party blower": [
+    {
+     "k": "party-blower-1",
+     "g": 0.351,
+     "hz": 601.8
+    },
+    {
+     "k": "party-blower-2",
+     "g": 0.378,
+     "hz": 737.2
+    }
+   ],
+   "Kazoo": [
+    {
+     "k": "kazoo-1",
+     "loop": [
+      0.42,
+      0.9556236
+     ],
+     "rel": 1.0,
+     "g": 0.343,
+     "hz": 237.4
+    }
+   ],
+   "Whoopee cushion": [
+    {
+     "k": "whoopee-cushion-1",
+     "g": 0.95
+    }
+   ],
+   "Ratchet": [
+    {
+     "k": "ratchet-1",
+     "loop": [
+      0.2906122,
+      2.6001814
+     ],
+     "fade": 0.06,
+     "g": 0.95
+    },
+    {
+     "k": "ratchet-2",
+     "loop": [
+      0.2,
+      1.779932
+     ],
+     "fade": 0.06,
+     "g": 0.95
+    }
+   ],
+   "Slip and crash": [
+    {
+     "k": "slip-and-crash-1",
+     "g": 0.39
+    },
+    {
+     "k": "slip-and-crash-2",
+     "g": 0.297
+    }
+   ],
+   "Tiptoe": [
+    {
+     "k": "tiptoe-1",
+     "g": 0.643,
+     "hz": 263.1
+    },
+    {
+     "k": "tiptoe-2",
+     "g": 0.642,
+     "hz": 123.4
+    }
+   ],
+   "Bonk": [
+    {
+     "k": "bonk-1",
+     "g": 0.95,
+     "hz": 104.2
+    },
+    {
+     "k": "bonk-2",
+     "g": 0.667,
+     "hz": 573.9
+    }
+   ],
+   "Magic twinkle": [
+    {
+     "k": "magic-twinkle-1",
+     "g": 0.492
+    },
+    {
+     "k": "magic-twinkle-2",
+     "g": 0.605,
+     "hz": 484.1
+    }
+   ],
+   "Trumpet laugh": [
+    {
+     "k": "trumpet-laugh-1",
+     "g": 0.686
+    },
+    {
+     "k": "trumpet-laugh-2",
+     "g": 0.684
+    }
+   ],
+   "Applause": [
+    {
+     "k": "applause-1",
+     "loop": [
+      1.2,
+      5.4167574
+     ],
+     "rel": 5.6,
+     "g": 0.525,
+     "hz": 973.0
+    },
+    {
+     "k": "applause-2",
+     "loop": [
+      0.5967347,
+      3.1995238
+     ],
+     "rel": 3.2968,
+     "g": 0.769
+    }
+   ],
+   "Wolf whistle": [
+    {
+     "k": "wolf-whistle-1",
+     "g": 0.368
+    },
+    {
+     "k": "wolf-whistle-2",
+     "g": 0.206
+    }
+   ],
+   "Laugh": [
+    {
+     "k": "laugh-1",
+     "g": 0.521,
+     "hz": 194.4
+    },
+    {
+     "k": "laugh-2",
+     "g": 0.704,
+     "hz": 321.8
+    },
+    {
+     "k": "laugh-3",
+     "g": 0.688,
+     "hz": 241.8
+    },
+    {
+     "k": "laugh-4",
+     "g": 0.516,
+     "hz": 476.4
+    }
+   ],
+   "Cork pop": [
+    {
+     "k": "cork-pop-1",
+     "g": 0.597,
+     "hz": 241.2
+    }
+   ],
+   "Firework": [
+    {
+     "k": "firework-1",
+     "g": 0.509
+    },
+    {
+     "k": "firework-2",
+     "g": 0.95
+    },
+    {
+     "k": "firework-3",
+     "g": 0.56
+    }
+   ],
+   "Slide up": [
+    {
+     "k": "slide-up-1",
+     "g": 0.351
+    }
+   ],
+   "Slide down": [
+    {
+     "k": "slide-down-1",
+     "g": 0.337
+    },
+    {
+     "k": "slide-down-2",
+     "g": 0.282
+    }
+   ],
+   "Ba-dum-tss": [
+    {
+     "k": "ba-dum-tss-1",
+     "g": 0.95,
+     "hz": 215.0
+    },
+    {
+     "k": "ba-dum-tss-2",
+     "g": 0.95,
+     "hz": 2235.2
+    }
+   ],
+   "Ding": [
+    {
+     "k": "ding-1",
+     "g": 0.622,
+     "hz": 688.9
+    },
+    {
+     "k": "ding-2",
+     "g": 0.517
+    }
+   ],
+   "Buzzer": [
+    {
+     "k": "buzzer-1",
+     "loop": [
+      0.12,
+      0.9250567
+     ],
+     "fade": 0.05,
+     "g": 0.403
+    }
+   ],
+   "Boing": [
+    {
+     "k": "boing-1",
+     "g": 0.543,
+     "hz": 97.1
+    },
+    {
+     "k": "boing-2",
+     "g": 0.522
+    }
+   ],
+   "Zap": [
+    {
+     "k": "zap-1",
+     "g": 0.937
+    },
+    {
+     "k": "zap-2",
+     "g": 0.854
+    },
+    {
+     "k": "zap-3",
+     "g": 0.95,
+     "hz": 2445.1
+    }
+   ],
+   "Whoosh": [
+    {
+     "k": "whoosh-1",
+     "g": 0.679
+    },
+    {
+     "k": "whoosh-2",
+     "g": 0.918
+    },
+    {
+     "k": "whoosh-3",
+     "g": 0.71
+    }
+   ],
+   "Splat": [
+    {
+     "k": "splat-1",
+     "g": 0.95
+    },
+    {
+     "k": "splat-2",
+     "g": 0.95,
+     "hz": 2408.1
+    },
+    {
+     "k": "splat-3",
+     "g": 0.95
+    }
+   ],
+   "Bubbles": [
+    {
+     "k": "bubbles-1",
+     "g": 0.95,
+     "hz": 652.7
+    },
+    {
+     "k": "bubbles-2",
+     "g": 0.88,
+     "hz": 525.7
+    }
+   ],
+   "Squeaky toy": [
+    {
+     "k": "squeaky-toy-1",
+     "g": 0.398,
+     "hz": 1025.9
+    }
+   ],
+   "Bomb drop": [
+    {
+     "k": "bomb-drop-1",
+     "g": 0.427
+    },
+    {
+     "k": "bomb-drop-2",
+     "g": 0.526
+    }
+   ],
+   "Siren": [
+    {
+     "k": "siren-1",
+     "g": 0.265
+    },
+    {
+     "k": "siren-2",
+     "g": 0.626,
+     "hz": 696.4
+    }
+   ],
+   "Duck talk": [
+    {
+     "k": "duck-talk-1",
+     "g": 0.668
+    },
+    {
+     "k": "duck-talk-2",
+     "g": 0.543,
+     "hz": 2202.1
+    },
+    {
+     "k": "duck-talk-3",
+     "g": 0.587,
+     "hz": 317.9
+    }
+   ],
+   "Chipmunk": [
+    {
+     "k": "chipmunk-1",
+     "g": 0.495
+    },
+    {
+     "k": "chipmunk-2",
+     "g": 0.722
+    },
+    {
+     "k": "chipmunk-3",
+     "g": 0.301,
+     "hz": 256.9
+    }
+   ],
+   "Giggle": [
+    {
+     "k": "giggle-1",
+     "g": 0.499
+    },
+    {
+     "k": "giggle-2",
+     "g": 0.534
+    },
+    {
+     "k": "giggle-3",
+     "g": 0.427,
+     "hz": 418.9
+    }
+   ],
+   "Evil laugh": [
+    {
+     "k": "evil-laugh-1",
+     "g": 0.366
+    },
+    {
+     "k": "evil-laugh-2",
+     "g": 0.725,
+     "hz": 314.2
+    },
+    {
+     "k": "evil-laugh-3",
+     "g": 0.506,
+     "hz": 679.6
+    }
+   ],
+   "Uh-oh": [
+    {
+     "k": "uh-oh-1",
+     "g": 0.486,
+     "hz": 380.1
+    }
+   ],
+   "Wheee": [
+    {
+     "k": "wheee-1",
+     "g": 0.413
+    }
+   ],
+   "Yoo-hoo": [
+    {
+     "k": "yoo-hoo-1",
+     "g": 0.488
+    }
+   ],
+   "Wow": [
+    {
+     "k": "wow-1",
+     "g": 0.587,
+     "hz": 122.1
+    },
+    {
+     "k": "wow-2",
+     "g": 0.484,
+     "hz": 204.7
+    }
+   ],
+   "Ouch": [
+    {
+     "k": "ouch-1",
+     "g": 0.763,
+     "hz": 156.4
+    },
+    {
+     "k": "ouch-2",
+     "g": 0.434
+    }
+   ],
+   "Grumble": [
+    {
+     "k": "grumble-1",
+     "g": 0.461
+    },
+    {
+     "k": "grumble-2",
+     "g": 0.787
+    },
+    {
+     "k": "grumble-3",
+     "g": 0.481,
+     "hz": 355.0
+    }
+   ],
+   "Fart": [
+    {
+     "k": "fart-1",
+     "g": 0.507,
+     "hz": 191.1
+    },
+    {
+     "k": "fart-2",
+     "g": 0.769,
+     "hz": 2636.6
+    },
+    {
+     "k": "fart-3",
+     "g": 0.95,
+     "hz": 74.7
+    },
+    {
+     "k": "fart-4",
+     "g": 0.95,
+     "hz": 66.9
+    }
+   ],
+   "Long fart": [
+    {
+     "k": "long-fart-1",
+     "loop": [
+      0.3499773,
+      1.1797052
+     ],
+     "rel": 1.3,
+     "g": 0.95
+    },
+    {
+     "k": "long-fart-2",
+     "loop": [
+      0.3499773,
+      1.0829478
+     ],
+     "rel": 1.2,
+     "g": 0.95,
+     "hz": 110.0
+    }
+   ],
+   "Squeaker": [
+    {
+     "k": "squeaker-1",
+     "g": 0.95,
+     "hz": 68.4
+    },
+    {
+     "k": "squeaker-2",
+     "g": 0.95
+    }
+   ],
+   "Wet fart": [
+    {
+     "k": "wet-fart-1",
+     "g": 0.95,
+     "hz": 368.0
+    },
+    {
+     "k": "wet-fart-2",
+     "g": 0.727
+    }
+   ],
+   "Tiny toot": [
+    {
+     "k": "tiny-toot-1",
+     "g": 0.46,
+     "hz": 163.2
+    },
+    {
+     "k": "tiny-toot-2",
+     "g": 0.694
+    },
+    {
+     "k": "tiny-toot-3",
+     "g": 0.632,
+     "hz": 106.5
+    }
+   ],
+   "Burp": [
+    {
+     "k": "burp-1",
+     "g": 0.529,
+     "hz": 460.5
+    },
+    {
+     "k": "burp-2",
+     "g": 0.551
+    },
+    {
+     "k": "burp-3",
+     "g": 0.529,
+     "hz": 377.8
+    },
+    {
+     "k": "burp-4",
+     "g": 0.533,
+     "hz": 388.9
+    }
+   ],
+   "Raspberry": [
+    {
+     "k": "raspberry-1",
+     "g": 0.578
+    },
+    {
+     "k": "raspberry-2",
+     "g": 0.915
+    }
+   ],
+   "Snore": [
+    {
+     "k": "snore-1",
+     "g": 0.892,
+     "hz": 675.7
+    },
+    {
+     "k": "snore-2",
+     "g": 0.95,
+     "hz": 751.2
+    },
+    {
+     "k": "snore-3",
+     "g": 0.774
+    }
+   ],
+   "Kiss": [
+    {
+     "k": "kiss-1",
+     "g": 0.95
+    },
+    {
+     "k": "kiss-2",
+     "g": 0.398,
+     "hz": 1960.1
+    },
+    {
+     "k": "kiss-3",
+     "g": 0.361
+    },
+    {
+     "k": "kiss-4",
+     "g": 0.926,
+     "hz": 2599.9
+    }
+   ],
+   "Dog": [
+    {
+     "k": "dog-1",
+     "g": 0.426,
+     "hz": 563
+    },
+    {
+     "k": "dog-2",
+     "g": 0.663
+    },
+    {
+     "k": "dog-3",
+     "g": 0.488,
+     "hz": 669.6
+    },
+    {
+     "k": "dog-4",
+     "g": 0.314
+    }
+   ],
+   "Little dog": [
+    {
+     "k": "little-dog-1",
+     "g": 0.379,
+     "hz": 655.7
+    },
+    {
+     "k": "little-dog-2",
+     "g": 0.473
+    },
+    {
+     "k": "little-dog-3",
+     "g": 0.584,
+     "hz": 412.3
+    },
+    {
+     "k": "little-dog-4",
+     "g": 0.573
+    }
+   ],
+   "Cat": [
+    {
+     "k": "cat-1",
+     "g": 0.326,
+     "hz": 484.2
+    },
+    {
+     "k": "cat-2",
+     "g": 0.388,
+     "hz": 462.7
+    },
+    {
+     "k": "cat-3",
+     "g": 0.291,
+     "hz": 462.2
+    },
+    {
+     "k": "cat-4",
+     "g": 0.458,
+     "hz": 609.9
+    },
+    {
+     "k": "cat-5",
+     "g": 0.306,
+     "hz": 610.8
+    }
+   ],
+   "Cow": [
+    {
+     "k": "cow-1",
+     "g": 0.517,
+     "hz": 273.2
+    },
+    {
+     "k": "cow-2",
+     "g": 0.608,
+     "hz": 88.8
+    },
+    {
+     "k": "cow-3",
+     "g": 0.587,
+     "hz": 264.1
+    },
+    {
+     "k": "cow-4",
+     "g": 0.52,
+     "hz": 175.1
+    }
+   ],
+   "Sheep": [
+    {
+     "k": "sheep-1",
+     "g": 0.623
+    },
+    {
+     "k": "sheep-2",
+     "g": 0.683,
+     "hz": 563.1
+    },
+    {
+     "k": "sheep-3",
+     "g": 0.611
+    },
+    {
+     "k": "sheep-4",
+     "g": 0.602,
+     "hz": 146.6
+    }
+   ],
+   "Pig": [
+    {
+     "k": "pig-1",
+     "g": 0.739,
+     "hz": 1307.3
+    },
+    {
+     "k": "pig-2",
+     "g": 0.48
+    },
+    {
+     "k": "pig-3",
+     "g": 0.95,
+     "hz": 2321.7
+    }
+   ],
+   "Horse": [
+    {
+     "k": "horse-1",
+     "g": 0.435,
+     "hz": 1857.4
+    },
+    {
+     "k": "horse-2",
+     "g": 0.608,
+     "hz": 424.5
+    },
+    {
+     "k": "horse-3",
+     "g": 0.612,
+     "hz": 427.0
+    }
+   ],
+   "Rooster": [
+    {
+     "k": "rooster-1",
+     "g": 0.498,
+     "hz": 815.8
+    },
+    {
+     "k": "rooster-2",
+     "g": 0.386,
+     "hz": 712.6
+    },
+    {
+     "k": "rooster-3",
+     "g": 0.367,
+     "hz": 887.0
+    }
+   ],
+   "Duck": [
+    {
+     "k": "duck-1",
+     "g": 0.601
+    },
+    {
+     "k": "duck-2",
+     "g": 0.313,
+     "hz": 2063.5
+    },
+    {
+     "k": "duck-3",
+     "g": 0.496
+    }
+   ],
+   "Chicken": [
+    {
+     "k": "chicken-1",
+     "g": 0.496,
+     "hz": 583.5
+    },
+    {
+     "k": "chicken-2",
+     "g": 0.446
+    },
+    {
+     "k": "chicken-3",
+     "g": 0.72
+    },
+    {
+     "k": "chicken-4",
+     "g": 0.41,
+     "hz": 1082.5
+    }
+   ],
+   "Donkey": [
+    {
+     "k": "donkey-1",
+     "g": 0.41
+    },
+    {
+     "k": "donkey-2",
+     "g": 0.373,
+     "hz": 2069.5
+    }
+   ],
+   "Goat": [
+    {
+     "k": "goat-1",
+     "g": 0.749,
+     "hz": 2135.7
+    },
+    {
+     "k": "goat-2",
+     "g": 0.695,
+     "hz": 345.7
+    },
+    {
+     "k": "goat-3",
+     "g": 0.818
+    },
+    {
+     "k": "goat-4",
+     "g": 0.886,
+     "hz": 2427.9
+    }
+   ],
+   "Turkey": [
+    {
+     "k": "turkey-1",
+     "g": 0.516,
+     "hz": 748.9
+    },
+    {
+     "k": "turkey-2",
+     "g": 0.498
+    }
+   ],
+   "Goose": [
+    {
+     "k": "goose-1",
+     "g": 0.55,
+     "hz": 167.6
+    },
+    {
+     "k": "goose-2",
+     "g": 0.95,
+     "hz": 1025.5
+    }
+   ],
+   "Seagull": [
+    {
+     "k": "seagull-1",
+     "g": 0.425
+    },
+    {
+     "k": "seagull-2",
+     "g": 0.366,
+     "hz": 603.9
+    },
+    {
+     "k": "seagull-3",
+     "g": 0.318,
+     "hz": 1249.5
+    }
+   ],
+   "Lion": [
+    {
+     "k": "lion-1",
+     "g": 0.52,
+     "hz": 280.0
+    },
+    {
+     "k": "lion-2",
+     "g": 0.657,
+     "hz": 171.5
+    },
+    {
+     "k": "lion-3",
+     "g": 0.567,
+     "hz": 263.3
+    },
+    {
+     "k": "lion-4",
+     "g": 0.65
+    }
+   ],
+   "Mosquito": [
+    {
+     "k": "mosquito-1",
+     "loop": [
+      0.08,
+      0.5255782
+     ],
+     "fade": 0.08,
+     "g": 0.42,
+     "hz": 588.7
+    }
+   ],
+   "Mouse": [
+    {
+     "k": "mouse-1",
+     "g": 0.303,
+     "hz": 2437.8
+    },
+    {
+     "k": "mouse-2",
+     "g": 0.482,
+     "hz": 2244.1
+    },
+    {
+     "k": "mouse-3",
+     "g": 0.466
+    }
+   ],
+   "Parrot": [
+    {
+     "k": "parrot-1",
+     "g": 0.516,
+     "hz": 924.9
+    },
+    {
+     "k": "parrot-2",
+     "g": 0.491,
+     "hz": 898.9
+    },
+    {
+     "k": "parrot-3",
+     "g": 0.486,
+     "hz": 1527.4
+    },
+    {
+     "k": "parrot-4",
+     "g": 0.509,
+     "hz": 1593.6
+    }
+   ],
+   "Woodpecker": [
+    {
+     "k": "woodpecker-1",
+     "g": 0.95
+    },
+    {
+     "k": "woodpecker-2",
+     "g": 0.95
+    },
+    {
+     "k": "woodpecker-3",
+     "g": 0.689,
+     "hz": 828.9
+    }
+   ],
+   "Frog": [
+    {
+     "k": "frog-1",
+     "g": 0.392,
+     "hz": 1924.2
+    },
+    {
+     "k": "frog-2",
+     "g": 0.406,
+     "hz": 2481.6
+    },
+    {
+     "k": "frog-3",
+     "g": 0.529,
+     "hz": 1456.4
+    },
+    {
+     "k": "frog-4",
+     "g": 0.505,
+     "hz": 1038.7
+    }
+   ],
+   "Owl": [
+    {
+     "k": "owl-1",
+     "g": 0.355,
+     "hz": 382.4
+    },
+    {
+     "k": "owl-2",
+     "g": 0.372,
+     "hz": 362.1
+    },
+    {
+     "k": "owl-3",
+     "g": 0.399,
+     "hz": 311.2
+    }
+   ],
+   "Wolf": [
+    {
+     "k": "wolf-1",
+     "loop": [
+      3.8,
+      5.3723356
+     ],
+     "rel": 5.55,
+     "g": 0.411,
+     "hz": 354.9
+    },
+    {
+     "k": "wolf-2",
+     "loop": [
+      5.3,
+      6.7286621
+     ],
+     "rel": 6.85,
+     "g": 0.388,
+     "hz": 386.0
+    }
+   ],
+   "Crow": [
+    {
+     "k": "crow-1",
+     "g": 0.44,
+     "hz": 1320.1
+    },
+    {
+     "k": "crow-2",
+     "g": 0.514,
+     "hz": 65.9
+    }
+   ],
+   "Songbird": [
+    {
+     "k": "songbird-1",
+     "g": 0.394
+    },
+    {
+     "k": "songbird-2",
+     "g": 0.329,
+     "hz": 2426.3
+    },
+    {
+     "k": "songbird-3",
+     "g": 0.405,
+     "hz": 1956.9
+    },
+    {
+     "k": "songbird-4",
+     "g": 0.535,
+     "hz": 2120.4
+    }
+   ],
+   "Cuckoo": [
+    {
+     "k": "cuckoo-1",
+     "g": 0.464
+    },
+    {
+     "k": "cuckoo-2",
+     "g": 0.449,
+     "hz": 992.1
+    }
+   ],
+   "Cricket": [
+    {
+     "k": "cricket-1",
+     "g": 0.349,
+     "hz": 2298.5
+    },
+    {
+     "k": "cricket-2",
+     "g": 0.446,
+     "hz": 2547.5
+    },
+    {
+     "k": "cricket-3",
+     "g": 0.732
+    }
+   ],
+   "Bee": [
+    {
+     "k": "bee-1",
+     "loop": [
+      1.0,
+      2.8706576
+     ],
+     "fade": 0.12,
+     "g": 0.508,
+     "hz": 143.5
+    },
+    {
+     "k": "bee-2",
+     "loop": [
+      0.25,
+      1.4736281
+     ],
+     "rel": 1.6,
+     "g": 0.516
+    }
+   ],
+   "Elephant": [
+    {
+     "k": "elephant-1",
+     "g": 0.347,
+     "hz": 821.5
+    },
+    {
+     "k": "elephant-2",
+     "g": 0.366,
+     "hz": 790.2
+    }
+   ],
+   "Monkey": [
+    {
+     "k": "monkey-1",
+     "g": 0.64,
+     "hz": 1564.6
+    },
+    {
+     "k": "monkey-2",
+     "g": 0.327,
+     "hz": 1767.9
+    },
+    {
+     "k": "monkey-3",
+     "g": 0.26,
+     "hz": 1039.6
+    }
+   ],
+   "Glass smash": [
+    {
+     "k": "glass-smash-1",
+     "g": 0.517
+    },
+    {
+     "k": "glass-smash-2",
+     "g": 0.488,
+     "hz": 2634.1
+    },
+    {
+     "k": "glass-smash-3",
+     "g": 0.873
+    },
+    {
+     "k": "glass-smash-4",
+     "g": 0.834,
+     "hz": 1781.3
+    }
+   ],
+   "Car crash": [
+    {
+     "k": "car-crash-1",
+     "g": 0.56
+    },
+    {
+     "k": "car-crash-2",
+     "g": 0.479
+    }
+   ],
+   "Pots and pans": [
+    {
+     "k": "pots-and-pans-1",
+     "g": 0.627
+    },
+    {
+     "k": "pots-and-pans-2",
+     "g": 0.542
+    },
+    {
+     "k": "pots-and-pans-3",
+     "g": 0.636,
+     "hz": 816.3
+    },
+    {
+     "k": "pots-and-pans-4",
+     "g": 0.591,
+     "hz": 452.6
+    }
+   ],
+   "Explosion": [
+    {
+     "k": "explosion-1",
+     "g": 0.679,
+     "hz": 88.6
+    },
+    {
+     "k": "explosion-2",
+     "g": 0.907
+    }
+   ],
+   "Door slam": [
+    {
+     "k": "door-slam-1",
+     "g": 0.95,
+     "hz": 2004.1
+    },
+    {
+     "k": "door-slam-2",
+     "g": 0.71
+    },
+    {
+     "k": "door-slam-3",
+     "g": 0.575,
+     "hz": 1577.3
+    },
+    {
+     "k": "door-slam-4",
+     "g": 0.95
+    }
+   ],
+   "Tumble": [
+    {
+     "k": "tumble-1",
+     "g": 0.693
+    },
+    {
+     "k": "tumble-2",
+     "g": 0.788
+    },
+    {
+     "k": "tumble-3",
+     "g": 0.95
+    }
+   ],
+   "Timber": [
+    {
+     "k": "timber-1",
+     "g": 0.73
+    },
+    {
+     "k": "timber-2",
+     "g": 0.389,
+     "hz": 1025.6
+    }
+   ],
+   "Punch": [
+    {
+     "k": "punch-1",
+     "g": 0.928
+    },
+    {
+     "k": "punch-2",
+     "g": 0.905,
+     "hz": 135.2
+    },
+    {
+     "k": "punch-3",
+     "g": 0.95
+    }
+   ],
+   "Clang": [
+    {
+     "k": "clang-1",
+     "g": 0.95,
+     "hz": 1411.4
+    },
+    {
+     "k": "clang-2",
+     "g": 0.472,
+     "hz": 1228.4
+    },
+    {
+     "k": "clang-3",
+     "g": 0.496,
+     "hz": 451.6
+    }
+   ],
+   "Dishes": [
+    {
+     "k": "dishes-1",
+     "g": 0.859
+    },
+    {
+     "k": "dishes-2",
+     "g": 0.665
+    },
+    {
+     "k": "dishes-3",
+     "g": 0.706
+    }
+   ],
+   "Rain": [
+    {
+     "k": "rain-1",
+     "loop": [
+      0.8,
+      8.6220635
+     ],
+     "fade": 0.6,
+     "g": 0.95
+    }
+   ],
+   "Downpour": [
+    {
+     "k": "downpour-1",
+     "loop": [
+      0.8,
+      8.9862585
+     ],
+     "fade": 0.6,
+     "g": 0.682
+    }
+   ],
+   "Wind": [
+    {
+     "k": "wind-1",
+     "loop": [
+      0.8,
+      9.9772562
+     ],
+     "fade": 0.7,
+     "g": 0.95
+    }
+   ],
+   "Howling wind": [
+    {
+     "k": "howling-wind-1",
+     "loop": [
+      0.8,
+      12.0226531
+     ],
+     "fade": 0.7,
+     "g": 0.795,
+     "hz": 116.7
+    }
+   ],
+   "Fire": [
+    {
+     "k": "fire-1",
+     "loop": [
+      0.8,
+      8.988458
+     ],
+     "fade": 0.5,
+     "g": 0.95,
+     "hz": 2548.8
+    }
+   ],
+   "Thunder": [
+    {
+     "k": "thunder-1",
+     "g": 0.64
+    },
+    {
+     "k": "thunder-2",
+     "g": 0.915
+    },
+    {
+     "k": "thunder-3",
+     "g": 0.95,
+     "hz": 99.4
+    }
+   ],
+   "Sea waves": [
+    {
+     "k": "sea-waves-1",
+     "loop": [
+      1.0,
+      13.0187982
+     ],
+     "fade": 0.8,
+     "g": 0.796
+    }
+   ],
+   "Stream": [
+    {
+     "k": "stream-1",
+     "loop": [
+      0.8,
+      7.9861224
+     ],
+     "fade": 0.5,
+     "g": 0.95
+    }
+   ],
+   "Night": [
+    {
+     "k": "night-1",
+     "loop": [
+      0.8,
+      10.9914739
+     ],
+     "fade": 0.6,
+     "g": 0.592
+    }
+   ],
+   "Drips": [
+    {
+     "k": "drips-1",
+     "loop": [
+      0.5,
+      5.4178685
+     ],
+     "fade": 0.3,
+     "g": 0.658,
+     "hz": 948.2
+    }
+   ]
+  }
+ },
+ "credits": [
+  {
+   "what": "Man Snoring",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/man-snoring-s0170.html"
+  },
+  {
+   "what": "Rain and Thunder #2",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/rain-and-storm-2-s0740.html"
+  },
+  {
+   "what": "Robin #4",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/robin-4-s1670.html"
+  },
+  {
+   "what": "Flatulence #1 (no. 0240)",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/s0240.html"
+  },
+  {
+   "what": "Flatulence #1 (no. 0241)",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/s0241.html"
+  },
+  {
+   "what": "Bleating goat #2 (no. 0280)",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/s0280.html"
+  },
+  {
+   "what": "Flatulence #1 (no. 1031)",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/s1031.html"
+  },
+  {
+   "what": "Donkey, braying #1 (no. 1549)",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/s1549.html"
+  },
+  {
+   "what": "Donkey, braying #1 (no. 1550)",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/s1550.html"
+  },
+  {
+   "what": "Sheep #1 (no. 2343)",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/s2343.html"
+  },
+  {
+   "what": "Sheep #1 (no. 2348)",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/s2348.html"
+  },
+  {
+   "what": "Sheep #1 (no. 2349)",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/s2349.html"
+  },
+  {
+   "what": "Cow moos #2 (no. 2382)",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/s2382.html"
+  },
+  {
+   "what": "Cow moos #2 (no. 2385)",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/s2385.html"
+  },
+  {
+   "what": "Cow moos #2 (no. 2386)",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/s2386.html"
+  },
+  {
+   "what": "Small Stream",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/small-stream-s0823.html"
+  },
+  {
+   "what": "Summer Rain on Terrace",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/summer-rain-on-terrace-s1019.html"
+  },
+  {
+   "what": "Thunder #2",
+   "by": "Joseph SARDIN & Axeline T.",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/thunder-2-s3113.html"
+  },
+  {
+   "what": "Thunder #6",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/thunder-6-s3179.html"
+  },
+  {
+   "what": "Whistling of the Wind #2",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/whistling-of-the-wind-2-s0155.html"
+  },
+  {
+   "what": "Wind in Tall Grass",
+   "by": "Joseph SARDIN",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/wind-in-tall-grass-s0908.html"
+  },
+  {
+   "what": "Ducks snatching.ogg",
+   "by": "Wikimedia Commons",
+   "licence": "CC0 1.0",
+   "url": "https://commons.wikimedia.org/wiki/File:Ducks_snatching.ogg"
+  },
+  {
+   "what": "cat meow",
+   "by": "tuberatanka",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/110011/"
+  },
+  {
+   "what": "fireworks",
+   "by": "soundmary",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/117616/"
+  },
+  {
+   "what": "Metallic Clang.aif",
+   "by": "jasonLON",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/125404/"
+  },
+  {
+   "what": "Industrial Air Horn",
+   "by": "mcpable",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/131930/"
+  },
+  {
+   "what": "ELECTRIC_ZAP_001.wav",
+   "by": "JoelAudio",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/136542/"
+  },
+  {
+   "what": "A Tree Falling Down.wav",
+   "by": "ecfike",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/139952/"
+  },
+  {
+   "what": "glass",
+   "by": "avrahamy",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/141563/"
+  },
+  {
+   "what": "Fart 6",
+   "by": "Under7dude",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/163386/"
+  },
+  {
+   "what": "Cow mooing in south of France (Limousin)",
+   "by": "felix.blume",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/163727/"
+  },
+  {
+   "what": "Kiss 13.wav",
+   "by": "deleted_user_2104797",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/166152/"
+  },
+  {
+   "what": "wow.mp3",
+   "by": "willy_ineedthatapp_com",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/167355/"
+  },
+  {
+   "what": "Party horn.wav",
+   "by": "audiosmedia",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/170583/"
+  },
+  {
+   "what": "trombone",
+   "by": "kirbydx",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/175409/"
+  },
+  {
+   "what": "kiss",
+   "by": "gflower",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/179303/"
+  },
+  {
+   "what": "Barking Dog",
+   "by": "SuperStudioBR",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/180977/"
+  },
+  {
+   "what": "cheer",
+   "by": "qubodup",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/182571/"
+  },
+  {
+   "what": "Juicy Fart5",
+   "by": "Zott820",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/183551/"
+  },
+  {
+   "what": "Birdsong Singleshot Denoised Wakeup Alarm",
+   "by": "unfa",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/186024/"
+  },
+  {
+   "what": "Parrots.wav",
+   "by": "castle81",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/187928/"
+  },
+  {
+   "what": "Bicycle Horn",
+   "by": "AntumDeluge",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/188039/"
+  },
+  {
+   "what": "Scream: let's go!",
+   "by": "unfa",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/188488/"
+  },
+  {
+   "what": "Turdus_merula_32.wav",
+   "by": "tinga",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/189553/"
+  },
+  {
+   "what": "giggle",
+   "by": "martian",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/19260/"
+  },
+  {
+   "what": "Dishes.wav",
+   "by": "Nomadyag",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/193060/"
+  },
+  {
+   "what": "Baby goat bleating",
+   "by": "jsbarrett",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/200333/"
+  },
+  {
+   "what": "Farts, loud and flabby x7",
+   "by": "peridactyloptrix",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/202528/"
+  },
+  {
+   "what": "Toddler's Laugh",
+   "by": "LanDub",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/209210/"
+  },
+  {
+   "what": "Loud Burp",
+   "by": "AquaChannel",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/214451/"
+  },
+  {
+   "what": "Glass Break",
+   "by": "unfa",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/221528/"
+  },
+  {
+   "what": "misc_burp",
+   "by": "anas76",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/222022/"
+  },
+  {
+   "what": "Turkey - Gobble 3 - 96kHz.wav",
+   "by": "JarredGibb",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/233125/"
+  },
+  {
+   "what": "witch (laughing).wav",
+   "by": "ZyryTSounds",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/237984/"
+  },
+  {
+   "what": "Wooden blocks falling.wav",
+   "by": "sophiehall3535",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/245919/"
+  },
+  {
+   "what": "Evil_Laugh.flac",
+   "by": "fortnight",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/258017/"
+  },
+  {
+   "what": "Huge Explosion",
+   "by": "unfa",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/259300/"
+  },
+  {
+   "what": "Seagull single call",
+   "by": "steaq",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/263786/"
+  },
+  {
+   "what": "cricket.wav",
+   "by": "ceich93",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/263865/"
+  },
+  {
+   "what": "horse neigh shortened.wav",
+   "by": "shadoWisp",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/269571/"
+  },
+  {
+   "what": "Baddum Tish - Comedy Rimshots - classic rim shot.wav",
+   "by": "OverlookHotelRecords",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/271208/"
+  },
+  {
+   "what": "bike-wheel-free-looped.flac",
+   "by": "yurkobb",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/274481/"
+  },
+  {
+   "what": "sigh.wav",
+   "by": "Ashtalon",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/275055/"
+  },
+  {
+   "what": "Single Dog Bark",
+   "by": "kwahmah_02",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/277058/"
+  },
+  {
+   "what": "Fire Truck Siren",
+   "by": "contramundum",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/315758/"
+  },
+  {
+   "what": "Chicken Alarm Call full with Occasional bird sound",
+   "by": "Rudmer_Rotteveel",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/316921/"
+  },
+  {
+   "what": "Wolf Whistle",
+   "by": "OwlStorm",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/320150/"
+  },
+  {
+   "what": "Two Kazoo Fanfare.wav",
+   "by": "pel2na",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/321937/"
+  },
+  {
+   "what": "raspberry.wav",
+   "by": "Reitanna",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/323710/"
+  },
+  {
+   "what": "Public Domain Jump Sound",
+   "by": "qubodup",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/331381/"
+  },
+  {
+   "what": "Metal Pole Hit",
+   "by": "Ev-Dawg",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/336000/"
+  },
+  {
+   "what": "oooh ooh hoo hoo.wav",
+   "by": "Reitanna",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/343868/"
+  },
+  {
+   "what": "Woosh (stick swung in the air)",
+   "by": "Dalesome",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/352719/"
+  },
+  {
+   "what": "frog_quak.mp3",
+   "by": "katzlbt",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/361117/"
+  },
+  {
+   "what": "G4_cuckoo in clock.mp3",
+   "by": "Iamgiorgio",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/371784/"
+  },
+  {
+   "what": "Dog Shih Tzu Bark Series 01.wav",
+   "by": "Glitchedtones",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/372571/"
+  },
+  {
+   "what": "real horn",
+   "by": "Pól",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/385922/"
+  },
+  {
+   "what": "Rooster Crowing_27112016 [Processed]",
+   "by": "cabled_mess",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/391313/"
+  },
+  {
+   "what": "Champagne Cork",
+   "by": "KenRT",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/392624/"
+  },
+  {
+   "what": "Electric Sparks.wav",
+   "by": "kev_durr",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/396470/"
+  },
+  {
+   "what": "Tada Fanfare A",
+   "by": "plasterbrain",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/397355/"
+  },
+  {
+   "what": "Whoopee Cushion",
+   "by": "FlashTrauma",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/398284/"
+  },
+  {
+   "what": "Wolf howl",
+   "by": "NaturesTemper",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/398430/"
+  },
+  {
+   "what": "WOW male voice",
+   "by": "ahab2000",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/398933/"
+  },
+  {
+   "what": "monkey.wav",
+   "by": "Radio_fragola_gorizia",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/400088/"
+  },
+  {
+   "what": "Cricket Chirp",
+   "by": "Sojan",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/400663/"
+  },
+  {
+   "what": "cat meow short",
+   "by": "skymary",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/412017/"
+  },
+  {
+   "what": "quack",
+   "by": "Mikes-MultiMedia",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/418509/"
+  },
+  {
+   "what": "wolf_whistle.wav",
+   "by": "fauxpress",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/42197/"
+  },
+  {
+   "what": "Car horn beep beep two beeps honk honk",
+   "by": "AmishRob",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/423990/"
+  },
+  {
+   "what": "Whoosh #1",
+   "by": "Kinoton",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/427823/"
+  },
+  {
+   "what": "Woman laugh",
+   "by": "Kalibrk",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/433921/"
+  },
+  {
+   "what": "Distant Fireworks 1",
+   "by": "ted",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/434225/"
+  },
+  {
+   "what": "Rooster Crow 1",
+   "by": "BenjaminNelan",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/435508/"
+  },
+  {
+   "what": "Thunder Clap",
+   "by": "roboroo",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/436790/"
+  },
+  {
+   "what": "Pig Oink",
+   "by": "qubodup",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/442906/"
+  },
+  {
+   "what": "honk.WAV",
+   "by": "cj_ascoli",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/444369/"
+  },
+  {
+   "what": "Cartoon Smooch",
+   "by": "Breviceps",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/444493/"
+  },
+  {
+   "what": "Cartoon - Bat / Mouse Squeak",
+   "by": "Breviceps",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/445958/"
+  },
+  {
+   "what": "Cartoon - Uh-Oh!",
+   "by": "Breviceps",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/445964/"
+  },
+  {
+   "what": "Fart 3",
+   "by": "Breviceps",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/446000/"
+  },
+  {
+   "what": "Dog bark",
+   "by": "rodrigocswm",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/449490/"
+  },
+  {
+   "what": "neon tube smash explode shatter glass debris.flac",
+   "by": "kyles",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/453499/"
+  },
+  {
+   "what": "Success Fanfare Trumpets.mp3",
+   "by": "FunWithSound",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/456966/"
+  },
+  {
+   "what": "Bonk.wav",
+   "by": "facklere",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/458572/"
+  },
+  {
+   "what": "Small applause",
+   "by": "Breviceps",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/462362/"
+  },
+  {
+   "what": "Bumblebee",
+   "by": "Breviceps",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/466795/"
+  },
+  {
+   "what": "Honk! (Vintage Bicycle Horn)",
+   "by": "Breviceps",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/468441/"
+  },
+  {
+   "what": "squeak",
+   "by": "Breviceps",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/468443/"
+  },
+  {
+   "what": "Voice Male humming - Doubting",
+   "by": "bolkmar",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/469605/"
+  },
+  {
+   "what": "R28-18-Single Frog Chirps.wav",
+   "by": "craigsmith",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/479833/"
+  },
+  {
+   "what": "Bee Buzzing",
+   "by": "JonCon_Library",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/481647/"
+  },
+  {
+   "what": "Clown Horn 1_1",
+   "by": "Joao_Janz",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/482657/"
+  },
+  {
+   "what": "Party Pack, Horn Coil 01, Long, 01.wav",
+   "by": "InspectorJ",
+   "licence": "CC BY 4.0",
+   "url": "https://freesound.org/s/484267/"
+  },
+  {
+   "what": "hello",
+   "by": "SumitSwapnil",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/486525/"
+  },
+  {
+   "what": "Big Tree Fall in Forest",
+   "by": "Kinoton",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/494071/"
+  },
+  {
+   "what": "Seagull",
+   "by": "poodaddy69",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/496203/"
+  },
+  {
+   "what": "FX swanee whistle up.wav",
+   "by": "v0idation",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/497092/"
+  },
+  {
+   "what": "FX swanee whistle down.wav",
+   "by": "v0idation",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/497093/"
+  },
+  {
+   "what": "Cooper Creek 20160313_014852 solitary wolf howl very clear.wav",
+   "by": "betchkal",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/500646/"
+  },
+  {
+   "what": "Long Distant Foghorn.aiff",
+   "by": "Danjocross",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/507471/"
+  },
+  {
+   "what": "Great echoing foghorn.aiff",
+   "by": "Danjocross",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/507472/"
+  },
+  {
+   "what": "EffortNoise.wav",
+   "by": "Keskaowl",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/507730/"
+  },
+  {
+   "what": "oink.wav",
+   "by": "krzpia",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/510974/"
+  },
+  {
+   "what": "Electric zap.wav",
+   "by": "michael_grinnell",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/512471/"
+  },
+  {
+   "what": "Slamming Screen Door.mp3",
+   "by": "shelbyshark",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/513358/"
+  },
+  {
+   "what": "SLIDE WHISTLE - 1",
+   "by": "SamuelGremaud",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/517633/"
+  },
+  {
+   "what": "Bird 05.wav",
+   "by": "LilMati",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/519110/"
+  },
+  {
+   "what": "Leo Season",
+   "by": "LilMati",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/527214/"
+  },
+  {
+   "what": "Elephant Trumpets Growls.flac",
+   "by": "D.jones",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/527845/"
+  },
+  {
+   "what": "Laughing (male)",
+   "by": "dastudiospr",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/529818/"
+  },
+  {
+   "what": "Cartoon Kiss_cjohnstone.wav",
+   "by": "trijohnstone",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/536335/"
+  },
+  {
+   "what": "Caw.ogg",
+   "by": "egomassive",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/536732/"
+  },
+  {
+   "what": "Frog.ogg",
+   "by": "egomassive",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/536759/"
+  },
+  {
+   "what": "Squish.ogg",
+   "by": "egomassive",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/536765/"
+  },
+  {
+   "what": "LaughM.ogg",
+   "by": "egomassive",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/536811/"
+  },
+  {
+   "what": "buzzer.wav",
+   "by": "guitarguy1985",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/54047/"
+  },
+  {
+   "what": "Boing 2",
+   "by": "magnuswaker",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/540790/"
+  },
+  {
+   "what": "powerfull horn",
+   "by": "trezz77",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/546528/"
+  },
+  {
+   "what": "quack quack.SRBD.wav",
+   "by": "martian",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/547601/"
+  },
+  {
+   "what": "misc_crow",
+   "by": "davidworksonline",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/54973/"
+  },
+  {
+   "what": "Vuvuzela",
+   "by": "nomerodin1",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/557276/"
+  },
+  {
+   "what": "owl_hooting_000102_0145S3 002-070 000-002 037-044.wav",
+   "by": "Gerent",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/558397/"
+  },
+  {
+   "what": "owl_hooting_000102_0145S3 002-070 000-002 007-015.wav",
+   "by": "Gerent",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/558398/"
+  },
+  {
+   "what": "Car Horn Mercury Marquis.mp3",
+   "by": "DigPro120",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/558842/"
+  },
+  {
+   "what": "Duck quacking.mp3",
+   "by": "DigPro120",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/558858/"
+  },
+  {
+   "what": "yay.mp3",
+   "by": "Disarmenemyships",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/563845/"
+  },
+  {
+   "what": "snoring",
+   "by": "Podcapocalipsis",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/577384/"
+  },
+  {
+   "what": "Metal drop Streetsign 2",
+   "by": "SamsterBirdies",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/581595/"
+  },
+  {
+   "what": "Cat Meows 7x",
+   "by": "Kinoton",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/584895/"
+  },
+  {
+   "what": "Car Crash (with Glass)",
+   "by": "magnuswaker",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/592388/"
+  },
+  {
+   "what": "Train Passing By 104 with Steam Whistle, Pitch Change, Whooshing.mp3",
+   "by": "FunWithSound",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/593047/"
+  },
+  {
+   "what": "horse.mp3",
+   "by": "3bagbrew",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/59569/"
+  },
+  {
+   "what": "Chicken",
+   "by": "D4XX",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/607245/"
+  },
+  {
+   "what": "Pomeranian Small Dog Barking.mp3",
+   "by": "yunjish",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/608732/"
+  },
+  {
+   "what": "bell ding 1.wav",
+   "by": "5ro4",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/611113/"
+  },
+  {
+   "what": "Little Dog Barking.wav",
+   "by": "johnnydekk",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/615307/"
+  },
+  {
+   "what": "2 part fart",
+   "by": "DSISStudios",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/640804/"
+  },
+  {
+   "what": "Nasty fart",
+   "by": "SamsterBirdies",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/645339/"
+  },
+  {
+   "what": "evil laugh",
+   "by": "NinjaSharkStudios",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/646307/"
+  },
+  {
+   "what": "Pig grunts.wav",
+   "by": "nomerodin1",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/652361/"
+  },
+  {
+   "what": "Swing grunt.mp3",
+   "by": "DeqstersLab",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/661242/"
+  },
+  {
+   "what": "Nighttime insects and frogs",
+   "by": "thebruinsbrew",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/671828/"
+  },
+  {
+   "what": "S01-23_Chimpanzee Chatter.wav",
+   "by": "craigsmith",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/675429/"
+  },
+  {
+   "what": "S01-09_Short lion roars.wav",
+   "by": "craigsmith",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/675443/"
+  },
+  {
+   "what": "Nigerian Dwarf Buck Goat",
+   "by": "satoristudios3",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/677220/"
+  },
+  {
+   "what": "Ewe baa",
+   "by": "satoristudios3",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/677221/"
+  },
+  {
+   "what": "Fast Woodpecker",
+   "by": "deleted_user_12579677",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/677524/"
+  },
+  {
+   "what": "S27-29a Chimpanzee-Noisy Before Demo.wav",
+   "by": "craigsmith",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/678059/"
+  },
+  {
+   "what": "Campfire (Position 2)",
+   "by": "SKrafft",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/681367/"
+  },
+  {
+   "what": "goat.mp3",
+   "by": "saha213131",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/683259/"
+  },
+  {
+   "what": "Classic Bike Bell, Single Ding 1",
+   "by": "manofham",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/701042/"
+  },
+  {
+   "what": "Waves at Punggol Beach",
+   "by": "madamdata",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/709210/"
+  },
+  {
+   "what": "Musical, Percussion, Drums, Ba-Dum-Tss",
+   "by": "Vein_Adams",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/713649/"
+  },
+  {
+   "what": "Steam Whistle.mp3",
+   "by": "Bidone",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/71778/"
+  },
+  {
+   "what": "Oof (original)",
+   "by": "unfa",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/719053/"
+  },
+  {
+   "what": "Ducks Quacking To Each Other",
+   "by": "OwennewO",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/719115/"
+  },
+  {
+   "what": "Fast whoosh, bamboo swoosh through air, version 2",
+   "by": "zapsplat.com",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/719637/"
+  },
+  {
+   "what": "Morning rooster crow",
+   "by": "JoMungus",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/719773/"
+  },
+  {
+   "what": "Mini Klaxon Horn \"Ahooga\" sound",
+   "by": "Mastersoundboy2005",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/719876/"
+  },
+  {
+   "what": "Wholesome Genuine Laugh (male)",
+   "by": "JotrainG",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/720133/"
+  },
+  {
+   "what": "Blubberfreak Fart 23",
+   "by": "Blubberfreak",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/732936/"
+  },
+  {
+   "what": "Raspberry",
+   "by": "9voltfan",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/736457/"
+  },
+  {
+   "what": "Goose Honks - Multiple",
+   "by": "el_boss",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/740196/"
+  },
+  {
+   "what": "giggles_girl_daughter",
+   "by": "3LMN_audio",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/754382/"
+  },
+  {
+   "what": "woodpecker taps 20240915",
+   "by": "todorrobot",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/754590/"
+  },
+  {
+   "what": "Generic duck quack sound effect",
+   "by": "Mastersoundboy2005",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/754978/"
+  },
+  {
+   "what": "Astronomical Explosion",
+   "by": "SamsterBirdies",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/760509/"
+  },
+  {
+   "what": "Sydney Fire Truck - 2016",
+   "by": "shortj2001",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/762029/"
+  },
+  {
+   "what": "Owl Recording",
+   "by": "smllfrey84",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/763652/"
+  },
+  {
+   "what": "OBJPBag-Int_TwoHitPunchingBag_Zus_OwSFX_Hard",
+   "by": "ZusIsKing",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/766865/"
+  },
+  {
+   "what": "Chimes 1 - Short",
+   "by": "13712885766",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/789596/"
+  },
+  {
+   "what": "Mark Tree Fast Down Scale",
+   "by": "mbthetd",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/796546/"
+  },
+  {
+   "what": "The fall of a small ten-meter pine tree",
+   "by": "Walking.With.Microphones",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/798282/"
+  },
+  {
+   "what": "Mouse Rodent Squeak Whistle",
+   "by": "SecureSubset",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/800274/"
+  },
+  {
+   "what": "Fear - ohno ohno ohno",
+   "by": "Sadiquecat",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/801386/"
+  },
+  {
+   "what": "goose honk",
+   "by": "jahjahjahjah",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/805297/"
+  },
+  {
+   "what": "car crash long 1",
+   "by": "Logicogonist",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/807437/"
+  },
+  {
+   "what": "animals-hen-rooster-Blaafarveverket-090721.wav",
+   "by": "ra_gun",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/81270/"
+  },
+  {
+   "what": "AAD WATER DRIPPING INTO WATER",
+   "by": "AwenAudio",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/815419/"
+  },
+  {
+   "what": "Elephant sound",
+   "by": "ikbenraar",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/819668/"
+  },
+  {
+   "what": "cricket chirping (slow)",
+   "by": "_sinny_",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/822935/"
+  },
+  {
+   "what": "Chicken Clucking",
+   "by": "Filmscore",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/823065/"
+  },
+  {
+   "what": "Renill de cavall / Horse Neigh",
+   "by": "Salsero_classic",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/826753/"
+  },
+  {
+   "what": "Dog barking",
+   "by": "felix.blume",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/832435/"
+  },
+  {
+   "what": "African lion calling",
+   "by": "geoffvt",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/838526/"
+  },
+  {
+   "what": "Rodents - Brown Rats; Several Babies Squeaking, Close Perspective",
+   "by": "TheKingOfGeeks360",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/841571/"
+  },
+  {
+   "what": "Parrot Screaming Chirps",
+   "by": "samrad20",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/856996/"
+  },
+  {
+   "what": "Gray Treefrog",
+   "by": "ZoundsOK",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/860148/"
+  },
+  {
+   "what": "Hard Glass Break 2",
+   "by": "ElevatorFan2020",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/861043/"
+  },
+  {
+   "what": "Seabirds - Ring-billed Gull; Single Call, Take 2",
+   "by": "TheKingOfGeeks360",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/861350/"
+  },
+  {
+   "what": "Lions Roaring 1",
+   "by": "Filmscore",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/869002/"
+  },
+  {
+   "what": "Comedic Loud Bonk",
+   "by": "cb9382",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/871191/"
+  },
+  {
+   "what": "Fart - Close recording",
+   "by": "Sadiquecat",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/874487/"
+  },
+  {
+   "what": "Macaw Squawks",
+   "by": "loganzsound",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/875522/"
+  },
+  {
+   "what": "small horn.wav",
+   "by": "tm1000",
+   "licence": "CC0 1.0",
+   "url": "https://freesound.org/s/94868/"
+  },
+  {
+   "what": "VS Chamber Orchestra: Community Edition",
+   "by": "Versilian Studios / Sam Gossner",
+   "licence": "CC0 1.0",
+   "url": "https://github.com/sgossner/VSCO-2-CE"
+  },
+  {
+   "what": "RPG Audio",
+   "by": "Kenney",
+   "licence": "CC0 1.0",
+   "url": "https://kenney.nl/assets/rpg-audio"
+  },
+  {
+   "what": "100 CC0 metal and wood SFX",
+   "by": "rubberduck",
+   "licence": "CC0 1.0",
+   "url": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx"
+  },
+  {
+   "what": "100 CC0 SFX",
+   "by": "rubberduck",
+   "licence": "CC0 1.0",
+   "url": "https://opengameart.org/content/100-cc0-sfx"
+  },
+  {
+   "what": "40 CC0 water / splash / slime SFX",
+   "by": "rubberduck",
+   "licence": "CC0 1.0",
+   "url": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx"
+  },
+  {
+   "what": "75 CC0 breaking / falling / hit sfx",
+   "by": "rubberduck",
+   "licence": "CC0 1.0",
+   "url": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx"
+  },
+  {
+   "what": "80 CC0 creature SFX",
+   "by": "rubberduck",
+   "licence": "CC0 1.0",
+   "url": "https://opengameart.org/content/80-cc0-creature-sfx"
+  },
+  {
+   "what": "Bicycle sounds",
+   "by": "AntumDeluge",
+   "licence": "CC0 1.0",
+   "url": "https://opengameart.org/content/bicycle-sounds"
+  }
+ ]
+}
