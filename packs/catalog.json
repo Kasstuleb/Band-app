@@ -1,0 +1,31 @@
+{
+ "musiCatalog": 1,
+ "packs": [
+  {
+   "id": "winds",
+   "name": "Winds & Brass, recorded",
+   "version": "2",
+   "path": "winds/",
+   "kind": "instrument",
+   "access": "free",
+   "bytes": 57291935,
+   "count": 516,
+   "by": "Versilian Studios (VSCO 2 CE) and the Music Technology Group, Universitat Pompeu Fabra (MTG Solo Sax); cut, tuned, cleaned and looped for MUSI",
+   "licence": "CC0 1.0 and CC BY 4.0",
+   "about": "Recordings of real horns for Winds & Brass: trumpet with its mutes, trombone, French horn, four saxophones, flute, clarinet, oboe and bassoon."
+  },
+  {
+   "id": "fun",
+   "name": "Fun: real sounds",
+   "version": "1",
+   "path": "fun/",
+   "kind": "instrument",
+   "access": "free",
+   "bytes": 22051420,
+   "count": 258,
+   "by": "Many recordists; every one is named in the pack",
+   "licence": "CC0 1.0 and CC BY 4.0",
+   "about": "Real recordings for the pads of the Fun instrument: horns, animals, crashes, weather and the rest."
+  }
+ ]
+}
