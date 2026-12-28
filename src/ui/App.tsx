@@ -24,7 +24,7 @@ import { MenuBar } from './MenuBar'
 import { Mixer } from './Mixer'
 import { LoopsBack, PhoneTabs, PhoneTop, PhoneTransport, SongSheet, SoundSwitch } from './Phone'
 import { PianoRoll } from './PianoRoll'
-import { FxChain, SoundPanel } from './Sound'
+import { FxChain, SoundBrowser, SoundPanel } from './Sound'
 import { StepSeq } from './StepSeq'
 import { TooltipHost } from './Tooltip'
 import { TopBar } from './TopBar'
@@ -33,6 +33,7 @@ export function App() {
   const started = useUI((s) => s.started)
   const view = useUI((s) => s.view)
   const skin = useUI((s) => s.skin)
+  const browser = useUI((s) => s.browser)
   const phone = useUI((s) => s.phone)
   const panel = useUI((s) => s.panel)
   const soundPage = useUI((s) => s.soundPage)
@@ -178,6 +179,7 @@ export function App() {
       {/* drawn afresh when the skin changes: the editors paint their canvases in its colours */}
       <main className="main" key={'main-' + skin}>
         {view === 'mixer' ? <Mixer /> : view === 'launcher' ? <Launcher /> : <Arrange />}
+        {browser ? <SoundBrowser /> : null}
       </main>
       <Bottom key={'bottom-' + skin} />
       <VibratoBloom />
@@ -217,6 +219,9 @@ function PanelBody({ panel }: { panel: Exclude<Panel, null> }) {
   return <Loops />
 }
 
+/** The height of the editors when they are made tall: most of the window, with two tracks still in sight above. */
+const tallPanel = () => Math.max(340, Math.round(Math.min(window.innerHeight - 300, window.innerHeight * 0.66)))
+
 function Bottom() {
   const panel = useUI((s) => s.panel)
   const height = useUI((s) => s.panelH)
@@ -247,6 +252,14 @@ function Bottom() {
           </button>
         ))}
         <span className="grow grip" aria-hidden="true" />
+        {open ? (
+          <IconBtn
+            icon="updown"
+            className="panel-size"
+            label={height >= tallPanel() - 8 ? 'Make this panel smaller again' : 'Make this panel taller'}
+            onClick={() => ui.set({ panelH: height >= tallPanel() - 8 ? 340 : tallPanel() })}
+          />
+        ) : null}
         <IconBtn icon={open ? 'down' : 'up'} label={open ? 'Hide the editors' : 'Show the editors'} onClick={() => ui.set({ panel: open ? null : 'editor' })} />
       </div>
       {panel ? (

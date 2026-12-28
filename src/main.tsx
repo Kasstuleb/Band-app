@@ -40,6 +40,11 @@ if (local.get('musi.surface') === 'strings') ui.set({ surface: 'strings' })
 if (local.get('musi.windKeys') === '1') ui.set({ windKeys: true })
 if (local.get('musi.windInKey') === '1') ui.set({ windInKey: true })
 if (local.get('band.example') === '0') ui.set({ example: false })
+{
+  const over = local.get('musi.recOver')
+  if (over === 'replace' || over === 'layer') ui.set({ recOver: over })
+  if (local.get('musi.recLoop') === 'once') ui.set({ recLoop: 'once' })
+}
 if (local.get('band.tapSound') === '0') ui.set({ tapSound: false })
 watchPhone()
 initAutosave()

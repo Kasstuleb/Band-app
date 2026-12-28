@@ -30,6 +30,9 @@ export interface MidiClip extends ClipBase {
   gain?: number
   fadeIn?: number
   fadeOut?: number
+  /** earlier and later recordings of this region, each a whole set of notes; `take` is the one that is in `notes` */
+  takes?: Note[][]
+  take?: number
 }
 
 export interface PatternClip extends ClipBase {
@@ -67,7 +70,7 @@ export interface AudioClip extends ClipBase {
   take?: number
 }
 
-/** One pass of a loop recording. */
+/** One take of a recording: a pass of a loop recording, or an earlier or later recording of the same stretch. */
 export interface Take {
   /** beat on the timeline where this pass began */
   start: number
@@ -75,6 +78,10 @@ export interface Take {
   offset: number
   /** seconds */
   len: number
+  /** the audio file it is in, when that is not the region's own: a take recorded at another time; with its own level and tempo */
+  audioId?: ID
+  gain?: number
+  bpm?: number
 }
 
 export type Clip = MidiClip | PatternClip | AudioClip
@@ -156,7 +163,7 @@ export interface Track {
   /** 0..1 swing for pattern clips */
   swing: number
   /** the settings of the drummer, when it wrote this track's patterns */
-  drummer?: { style: string; complexity: number; loudness: number; fills: number; seed: number }
+  drummer?: { style: string; complexity: number; loudness: number; fills: number; seed: number; kit?: string; autoKit?: boolean }
   /** linear gain, 1 = 0 dB */
   vol: number
   /** -1..1 */

@@ -205,6 +205,27 @@ describe('winds: the sound', () => {
     expect(spread(three)).toBeGreaterThan(spread(alone) + 0.05)
   })
 
+  it('is clean unless breath is asked for: no hiss with the knob at nothing, next to none as it comes, plenty when turned up', () => {
+    // the tone is the same sample for sample whatever the knob says, so what is left when it is taken away is the hiss
+    for (const model of [M_TRUMPET, M_TENOR, M_FLUTE, M_CLARINET]) {
+      const h = HORNS[model]
+      const note = Math.round((h.lo + h.hi) / 2)
+      const play = (p: Record<string, number>) => render({ model, start: S_SOFT, ...p }, [on(0, note, 90)], 1.6)
+      const none = play({ air: 0 })
+      const hissOf = (x: Float32Array) => {
+        let s = 0
+        for (let i = SR; i < 1.5 * SR; i++) s += (x[i] - none[i]) ** 2
+        return Math.sqrt(s / (0.5 * SR))
+      }
+      const tone = rms(none, 1, 1.5)
+      const asItComes = hissOf(play({}))
+      expect(asItComes / tone).toBeLessThan(model === M_FLUTE ? 0.06 : 0.012)
+      expect(hissOf(play({ air: 1 })) / asItComes).toBeGreaterThan(8)
+      // a breathy tone is breathy however low the knob is
+      expect(hissOf(play({ tone: 1, air: 0 }))).toBeGreaterThan(asItComes)
+    }
+  })
+
   it('stays finite and within range whatever is thrown at it', () => {
     for (const pr of winds.presets) {
       const x = render({ ...pr.params, human: 1, vib: 1, room: 1 }, [on(0, 20, 127), on(0.05, 108, 127), on(0.1, 60, 1), off(0.2, 20), [0.25, (d) => d.touch!(60, 9, 3)], off(0.3, 108), off(0.35, 60)], 0.8)

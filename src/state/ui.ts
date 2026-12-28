@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { RecLoop, RecOver } from '../core/takes'
 import type { Scope } from '../core/transpose'
 
 export type View = 'arrange' | 'mixer' | 'launcher'
@@ -99,6 +100,11 @@ export interface UIState {
   prompt: { title: string; value: string | null; ok: string } | null
   /** height of the bottom panel in pixels (0 = collapsed) */
   panelH: number
+  /** the big sound browser lies over the tracks */
+  browser: boolean
+  /** what a new recording does to one it lands on, and what the loop does while recording (core/takes.ts) */
+  recOver: RecOver
+  recLoop: RecLoop
   /** as a Claude artifact: can it be installed as a desktop app ('inside' = this is that app's window) */
   install: 'none' | 'available' | 'installed' | 'inside'
   /** in the installed app: songs kept as files in a folder ('ask' = permission not given yet) */
@@ -158,6 +164,9 @@ class UI {
     midiTrack: null,
     prompt: null,
     panelH: 340,
+    browser: false,
+    recOver: 'takes',
+    recLoop: 'round',
     install: 'none',
     folder: 'none',
   }

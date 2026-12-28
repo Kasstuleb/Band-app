@@ -5,7 +5,7 @@
  */
 import { Capture, writePlayed } from '../core/capture'
 import { follows, isStretched, playProject, playTrack, stretchesNeeded } from '../core/follow'
-import { pickTake, setTake, splitTakes } from '../core/takes'
+import { landAudio, landNotes, pickTake, setTake, splitTakes } from '../core/takes'
 import { audioClip, instTrack, midiClip, note } from '../core/factory'
 import { isOnboardMic, isTabletMic, takeGain } from '../core/level'
 import { KEY_DEFAULT, loopBeats, loopNotes, type Loop, type LoopNote } from '../core/loops'
@@ -26,7 +26,9 @@ import { store } from '../state/store'
 import { local } from '../state/claude'
 import { ui } from '../state/ui'
 
+/** Notes being recorded on one track: those of the pass that is running, and the passes of the loop before it. */
 interface RecNotes {
+  passes?: Note[][]
   open: Map<number, { beat: number; vel: number }>
   notes: Note[]
 }
@@ -66,6 +68,8 @@ class Host {
   private seekAt = -1e9
   /** the loop that was on when recording began: each pass through it becomes a take */
   recLoop: { start: number; end: number } | null = null
+  /** this recording stops by itself where the loop ends */
+  private recOnce = false
   recAudio = new Map<ID, RecAudio>()
   /** extra recording latency compensation set by the user, ms */
   latencyMs = Number(local.get('band.latency') ?? 0)
@@ -202,8 +206,12 @@ class Host {
       }
     }
     for (const t of p.tracks) {
-      for (const c of t.clips) if (c.kind === 'audio') ids.add(c.audioId)
-      for (const c of t.slots) if (c && c.kind === 'audio') ids.add(c.audioId)
+      for (const c of [...t.clips, ...t.slots]) {
+        if (!c || c.kind !== 'audio') continue
+        ids.add(c.audioId)
+        // takes recorded at other times have files of their own
+        for (const k of c.takes ?? []) if (k.audioId) ids.add(k.audioId)
+      }
       if (t.inst) scan(t.inst.data)
     }
     return ids
@@ -691,6 +699,7 @@ class Host {
       this.capture.clear()
       this.recStart = this.now()
       this.recLoop = loopNow(this.recStart)
+      this.recOnce = false
       this.post({ t: 'recOn' })
       this.recording = true
       ui.set({ recording: true })
@@ -729,7 +738,8 @@ class Host {
     this.capture.clear()
     this.recStart = this.beat
     this.recLoop = loopNow(this.beat)
-    this.post({ t: 'play', beat: this.beat, rec: true, countIn: p.countIn ? barBeats(p) : 0 })
+    this.recOnce = !!this.recLoop && ui.state.recLoop === 'once'
+    this.post({ t: 'play', beat: this.beat, rec: true, countIn: p.countIn ? barBeats(p) : 0, once: this.recOnce })
     this.playing = true
     this.recording = true
     this.tickAt = performance.now()
@@ -976,6 +986,12 @@ class Host {
         if (wasRec && !m.rec) {
           this.finishNotes()
           this.finishCapture()
+          // it stopped by itself at the end of the loop: ready to hear it, or to go again, from where the loop begins
+          if (this.recOnce && this.recLoop && !m.playing && Math.abs(m.beat - this.recLoop.end) < 0.05) {
+            this.jam?.transport('stop', this.recLoop.start, 0)
+            this.seek(this.recLoop.start)
+          }
+          this.recOnce = false
         }
         break
       }
@@ -1036,6 +1052,13 @@ class Host {
         break
       case 'wrapped':
         this.capture.wrapped(m.from, m.to)
+        // each time round the loop is a pass of its own: keys still held end with it
+        for (const r of this.recNotes.values()) {
+          for (const [pitch, o] of r.open) r.notes.push({ id: uid(), start: o.beat, len: Math.max(0.05, m.from - o.beat), pitch, vel: o.vel })
+          r.open.clear()
+          ;(r.passes ??= []).push(r.notes)
+          r.notes = []
+        }
         break
     }
   }
@@ -1055,30 +1078,46 @@ class Host {
     this.recNotes = new Map()
     const endBeat = this.beat
     const start = this.recStart
-    const any = [...rec.values()].some((r) => r.notes.length || r.open.size)
+    const lp = this.recLoop
+    const over = ui.state.recOver
+    const any = [...rec.values()].some((r) => r.notes.length || r.open.size || r.passes?.some((x) => x.length))
     if (!any) return
+    let most = 1
     store.update((p) => {
       const bar = barBeats(p)
       for (const [id, r] of rec) {
         for (const [pitch, o] of r.open) r.notes.push({ id: uid(), start: o.beat, len: Math.max(0.1, endBeat - o.beat), pitch, vel: o.vel })
-        if (!r.notes.length) continue
         const t = p.tracks.find((x) => x.id === id)
         if (!t) continue
-        for (const n of r.notes) if (n.start < start) n.start = start
-        const first = Math.min(...r.notes.map((n) => n.start))
-        const last = Math.max(...r.notes.map((n) => n.start + n.len))
-        let clip = t.clips.find((c) => c.kind === 'midi' && c.start <= first + 1e-6 && c.start + c.len > first)
-        if (!clip || clip.kind !== 'midi') {
-          const cs = floorTo(first, bar)
-          clip = midiClip(cs, Math.max(bar, Math.ceil((last - cs) / bar - 1e-6) * bar), [], 'Take')
-          t.clips.push(clip)
-        } else if (last > clip.start + clip.len) clip.len = Math.ceil((last - clip.start) / bar - 1e-6) * bar
-        for (const n of r.notes) clip.notes.push({ ...n, start: n.start - clip.start })
-        clip.notes.sort((a, b) => a.start - b.start)
-        if (ui.state.selTrack === id) ui.set({ selClip: clip.id })
+        // the passes of a loop, in the order they were played; the first began where recording did, the rest where the loop does
+        const passes = [...(r.passes ?? []), r.notes].map((notes, i) => ({ notes, from: i === 0 ? start : lp!.start, to: r.passes && i < r.passes.length ? lp!.end : Math.max(endBeat, i === 0 ? start : lp!.start) }))
+        for (const { notes, from, to } of passes) {
+          if (!notes.length) continue
+          for (const n of notes) if (n.start < from) n.start = from
+          const first = Math.min(...notes.map((n) => n.start))
+          const last = Math.max(...notes.map((n) => n.start + n.len))
+          let clip = t.clips.find((c) => c.kind === 'midi' && c.start <= first + 1e-6 && c.start + c.len > first)
+          if (!clip || clip.kind !== 'midi') {
+            const cs = floorTo(first, bar)
+            clip = midiClip(cs, Math.max(bar, Math.ceil((last - cs) / bar - 1e-6) * bar), [], 'Take')
+            t.clips.push(clip)
+          } else if (last > clip.start + clip.len) clip.len = Math.ceil((last - clip.start) / bar - 1e-6) * bar
+          const at = clip.start
+          most = Math.max(most, landNotes(clip, notes.map((n) => ({ ...n, start: n.start - at })), from, Math.max(to, last), over))
+          if (ui.state.selTrack === id) ui.set({ selClip: clip.id })
+        }
       }
     })
+    if (most > 1 && over === 'takes') this.tellTakes(most)
   }
+
+  /** Say, the first few times, that the earlier take is still there and where. */
+  private tellTakes(n: number) {
+    if (this.toldTakes >= 3) return
+    this.toldTakes++
+    ui.toast(`Take ${n}. The earlier one${n > 2 ? 's are' : ' is'} kept: press and hold the region to pick a take.`, 5000)
+  }
+  private toldTakes = 0
 
   /** Turn recorded audio into a file, a buffer and a region. */
   private async finishAudio(trackId: ID) {
@@ -1108,6 +1147,7 @@ class Host {
       const bpm = store.project.bpm
       const takes = lp ? splitTakes(total, lat, startBeat, lp, bpm) : []
       let made = ''
+      let stacked = 0
       let gain = 1
       const onboard = isOnboardMic(this.inputName())
       store.update((p) => {
@@ -1127,10 +1167,15 @@ class Host {
           c.takes = takes
           setTake(c, pickTake(takes, beatsToSec(lp.end - lp.start, bpm)))
         }
-        t.clips.push(c)
-        made = c.id
+        // onto the track: as a take of what lies there, in its place, or over it (core/takes.ts)
+        const landed = landAudio(p, t, c, ui.state.recOver)
+        made = landed.id
+        stacked = landed.takes > (c.takes?.length ?? 1) ? landed.takes : 0
       })
-      if (takes.length > 1) {
+      if (stacked) {
+        if (ui.state.selTrack === trackId) ui.set({ selClip: made })
+        this.tellTakes(stacked)
+      } else if (takes.length > 1) {
         if (ui.state.selTrack === trackId) ui.set({ selClip: made })
         ui.toast(`${takes.length} takes recorded. Pick the one to keep in the region’s menu or in the editor.`, 4500)
       } else if (gain > 1 && !this.toldGain) {

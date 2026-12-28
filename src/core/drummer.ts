@@ -21,7 +21,15 @@ export interface DrummerSettings {
   fills: number
   /** a different number gives a different take of the same settings */
   seed: number
+  /** the kit the drummer last put on the track for a style: as long as that is still the kit, a new style may bring its own */
+  kit?: string
+  /** false once the player has said the kit is theirs to choose */
+  autoKit?: boolean
 }
+
+/** The kinds of style, in the order they are offered. */
+export const DRUMMER_GROUPS = ['Band', 'Quiet', 'Beats', 'World'] as const
+export type DrummerGroup = (typeof DRUMMER_GROUPS)[number]
 
 export const DRUMMER_DEFAULT: DrummerSettings = { style: 'rock', complexity: 0.45, loudness: 0.6, fills: 0.5, seed: 1 }
 
@@ -39,25 +47,47 @@ export interface DrummerStyle {
   g: Record<string, string>
   /** played softly, the snare becomes a rim click */
   softRim?: boolean
+  /** where it is found: a band's drummer, quiet playing, programmed beats, or rhythms from elsewhere */
+  group: DrummerGroup
+  /** the kit it sounds right on (a preset of the drum machine); the drummer puts it on unless the player chose a kit */
+  kit: string
 }
 
 export const DRUMMER_STYLES: DrummerStyle[] = [
-  { id: 'rock', name: 'Rock', desc: 'Straight eighths, snare on two and four.', bpm: 120, swing: 0, g: { k: '9.....5.9.5....3', s: '....9.......9...', g: '.......3.3....2.', h: '9.9.9.9.9.9.9.9.', o: '..............4.' } },
-  { id: 'pop', name: 'Pop', desc: 'A tidy backbeat with claps.', bpm: 110, swing: 0, g: { k: '9.....7.5.7.....', s: '....9.......9...', c: '....6.......6...', h: '9.9.9.9.9.9.9.9.', o: '..............5.', a: '3.3.3.3.3.3.3.3.' } },
-  { id: 'halftime', name: 'Half-time', desc: 'Heavy and slow: the snare lands once a bar.', bpm: 140, swing: 0, g: { k: '9.....6...5..4..', s: '........9.......', g: '..............3.', h: '9.9.9.9.9.9.9.9.', o: '......5.........', y: '4...............' } },
-  { id: 'funk', name: 'Funk', desc: 'Sixteenths on the hat, a kick that dodges the beat, quiet ghost notes.', bpm: 100, swing: 0.15, g: { k: '9..6......8..5..', s: '....9.......9...', g: '..3....5.5....4.', h: '9797979797979797', o: '......5.......5.' } },
-  { id: 'boombap', name: 'Boom bap', desc: 'Swung hip-hop: fat kick, cracking snare.', bpm: 90, swing: 0.55, g: { k: '9......5..8..3..', s: '....9.......9...', g: '...............2', h: '9.9.9.9.9.9.9.9.', o: '......4.........' } },
-  { id: 'lofi', name: 'Lo-fi', desc: 'Dusty, lazy and soft.', bpm: 78, swing: 0.6, softRim: true, g: { k: '9......6..7.....', s: '....9.......9...', h: '9.9.9.9.9.9.9.9.', a: '.4.4.4.4.4.4.4.4', o: '..............3.' } },
-  { id: 'trap', name: 'Trap', desc: 'Slow snare on three, busy hats, long low kicks.', bpm: 140, swing: 0, g: { k: '9......6..7....4', s: '........9.......', c: '........9.......', h: '9797979797979797', o: '..............5.', r: '...3......3.....' } },
-  { id: 'house', name: 'House', desc: 'Four on the floor, clap on two and four, open hat between.', bpm: 124, swing: 0, g: { k: '9...9...9...9...', c: '....9.......9...', o: '..9...9...9...9.', h: '8..58..58..58..5', a: '4444444444444444', r: '.......3......3.' } },
-  { id: 'techno', name: 'Techno', desc: 'Relentless kick, ticking hats, rim shots off the beat.', bpm: 130, swing: 0, g: { k: '9...9...9...9...', o: '..9...9...9...9.', h: '7777777777777777', r: '...6..6...6..6..', c: '....6.......6...' } },
-  { id: 'garage', name: 'Two-step', desc: 'Skipping kick, swung hats, snare on two and four.', bpm: 132, swing: 0.5, g: { k: '9.........9..4..', s: '....9.......9...', h: '9.99.99.9.99.99.', o: '......5.........', r: '.......4......3.' } },
-  { id: 'dnb', name: 'Drum and bass', desc: 'Fast breakbeat: kick, snare, kick-kick, snare.', bpm: 172, swing: 0, g: { k: '9.4.......9...3.', s: '....9.......9...', g: '.......4.4....3.', h: '9.9.9.9.9.9.9.9.', o: '..............4.' } },
-  { id: 'disco', name: 'Disco', desc: 'Four on the floor with open hats on every off-beat.', bpm: 118, swing: 0, g: { k: '9...9...9...9...', s: '....9.......9...', c: '....5.......5...', o: '..9...9...9...9.', h: '9..69..69..69..6' } },
-  { id: 'motown', name: 'Soul stomp', desc: 'Snare on all four beats, tambourine-like shaker.', bpm: 126, swing: 0, g: { k: '9.....6.9.6.....', s: '9...9...9...9...', h: '9.9.9.9.9.9.9.9.', a: '6.6.6.6.6.6.6.6.' } },
-  { id: 'reggae', name: 'One drop', desc: 'Kick and rim together on three, nothing on one.', bpm: 76, swing: 0.4, softRim: true, g: { k: '3.......9.......', r: '........9.......', s: '..............2.', h: '9.9.9.9.9.9.9.9.', o: '..............4.' } },
-  { id: 'bossa', name: 'Bossa', desc: 'Gentle Latin: rim clicks, a soft two-note kick, shaker.', bpm: 130, swing: 0, softRim: true, g: { k: '9..9....9..9....', r: '9..9..9...9.9...', h: '9.9.9.9.9.9.9.9.', a: '5555555555555555' } },
-  { id: 'ballad', name: 'Ballad', desc: 'Slow and open, with room for a voice.', bpm: 70, swing: 0, softRim: true, g: { k: '9.........6.....', s: '........9.......', h: '9.9.9.9.9.9.9.9.', o: '..............3.', y: '3...............' } },
+  // --- a band's drummer, on a kit of real drums
+  { id: 'rock', name: 'Rock', group: 'Band', kit: 'Rehearsal Room Kit', desc: 'Straight eighths, snare on two and four.', bpm: 120, swing: 0, g: { k: '9.....5.9.5....3', s: '....9.......9...', g: '.......3.3....2.', h: '9.9.9.9.9.9.9.9.', o: '..............4.' } },
+  { id: 'pop', name: 'Pop', group: 'Band', kit: 'Rehearsal Room Kit', desc: 'A tidy backbeat with claps.', bpm: 110, swing: 0, g: { k: '9.....7.5.7.....', s: '....9.......9...', c: '....6.......6...', h: '9.9.9.9.9.9.9.9.', o: '..............5.', a: '3.3.3.3.3.3.3.3.' } },
+  { id: 'halftime', name: 'Half-time', group: 'Band', kit: 'Big Room Rock Kit', desc: 'Heavy and slow: the snare lands once a bar.', bpm: 140, swing: 0, g: { k: '9.....6...5..4..', s: '........9.......', g: '..............3.', h: '9.9.9.9.9.9.9.9.', o: '......5.........', y: '4...............' } },
+  { id: 'funk', name: 'Funk', group: 'Band', kit: 'Dead Seventies Kit', desc: 'Sixteenths on the hat, a kick that dodges the beat, quiet ghost notes.', bpm: 100, swing: 0.15, g: { k: '9..6......8..5..', s: '....9.......9...', g: '..3....5.5....4.', h: '9797979797979797', o: '......5.......5.' } },
+  { id: 'disco', name: 'Disco', group: 'Band', kit: 'Dead Seventies Kit', desc: 'Four on the floor with open hats on every off-beat.', bpm: 118, swing: 0, g: { k: '9...9...9...9...', s: '....9.......9...', c: '....5.......5...', o: '..9...9...9...9.', h: '9..69..69..69..6' } },
+  { id: 'motown', name: 'Soul stomp', group: 'Band', kit: 'Dead Seventies Kit', desc: 'Snare on all four beats, tambourine-like shaker.', bpm: 126, swing: 0, g: { k: '9.....6.9.6.....', s: '9...9...9...9...', h: '9.9.9.9.9.9.9.9.', a: '6.6.6.6.6.6.6.6.' } },
+  { id: 'shuffle', name: 'Shuffle', group: 'Band', kit: 'Rehearsal Room Kit', desc: 'A rolling blues shuffle: every beat leans into the next.', bpm: 104, swing: 0.6, g: { k: '9......59......5', s: '....9.......9...', g: '.......3.......3', h: '9..99..99..99..9', o: '..............3.' } },
+  { id: 'train', name: 'Train beat', group: 'Band', kit: 'Rehearsal Room Kit', desc: 'Country: the snare chugs along in sixteenths, with a push on two and four.', bpm: 108, swing: 0, g: { k: '9.......9.....5.', s: '....9.......9...', g: '9999999999999999', h: '....6.......6...', o: '......3.......4.', y: '4...............' } },
+  { id: 'motorik', name: 'Motorik', group: 'Band', kit: 'Garage Kit', desc: 'Steady and driving, on and on: made for long roads.', bpm: 148, swing: 0, g: { k: '9...9.7.9...9.7.', s: '....9.......9...', g: '...3.......3....', h: '9.9.9.9.9.9.9.9.', o: '..............4.' } },
+  { id: 'punk', name: 'Punk', group: 'Band', kit: 'Garage Kit', desc: 'Fast and loud, open hats, no time to think.', bpm: 176, swing: 0, g: { k: '9.9...7.9.9...7.', s: '....9.......9...', g: '.......4.......4', o: '9.9.9.9.9.9.9.9.', y: '5...............' } },
+  // --- quiet playing: brushes, rim clicks and shakers, with room for a voice
+  { id: 'ballad', name: 'Ballad', group: 'Quiet', kit: 'Quiet Brushes Kit', desc: 'Slow and open, with room for a voice.', bpm: 70, swing: 0, softRim: true, g: { k: '9.........6.....', s: '........9.......', h: '9.9.9.9.9.9.9.9.', o: '..............3.', y: '3...............' } },
+  { id: 'brushes', name: 'Brushes', group: 'Quiet', kit: 'Brushes Kit', desc: 'Jazz with brushes: the ride keeps time, the snare whispers and stirs.', bpm: 124, swing: 0.45, g: { b: '9...9..79...9..7', h: '....9.......9...', a: '7.......7.......', k: '6.......4.....3.', s: '..........5.....', g: '......4......3.4' } },
+  { id: 'lounge', name: 'Late lounge', group: 'Quiet', kit: 'Quiet Brushes Kit', desc: 'Half asleep: a brushed snare stirred in circles, a soft kick now and then.', bpm: 76, swing: 0.4, softRim: true, g: { a: '9...9...9...9...', k: '9.........5.....', s: '........7.......', h: '....7.......7...', b: '..4...4...4...4.', g: '...............3' } },
+  { id: 'folk', name: 'Campfire', group: 'Quiet', kit: 'Quiet Brushes Kit', desc: 'A soft kick, a rim click and a shaker: just enough for a guitar and a song.', bpm: 96, swing: 0, softRim: true, g: { k: '9.......9.6.....', r: '....9.......9...', a: '9.7.9.7.9.7.9.7.', g: '......3......2..', h: '..............3.' } },
+  { id: 'softpop', name: 'Soft pop', group: 'Quiet', kit: 'Quiet Brushes Kit', desc: 'A gentle backbeat that stays out of the way.', bpm: 100, swing: 0, softRim: true, g: { k: '9.....6.9.......', s: '....9.......9...', h: '9.9.9.9.9.9.9.9.', o: '..............3.', a: '....5.......5...' } },
+  { id: 'toms', name: 'Low toms', group: 'Quiet', kit: 'Brushes Kit', desc: 'A slow roll round the toms instead of hats: dark and patient.', bpm: 88, swing: 0, softRim: true, g: { k: '9.......9.......', l: '..9.9.....9.9...', m: '......7.......7.', t: '...............3', s: '............9...', a: '5.5.5.5.5.5.5.5.' } },
+  { id: 'pulse', name: 'Heartbeat', group: 'Quiet', kit: 'Quiet Brushes Kit', desc: 'Almost nothing: a pulse on the kick and a tick now and then.', bpm: 84, swing: 0, softRim: true, g: { k: '9.....7.9.....5.', h: '..9...5...9...5.', r: '............6...', a: '....4.......3...' } },
+  // --- programmed beats, on drum machines
+  { id: 'boombap', name: 'Boom bap', group: 'Beats', kit: 'Boom Bap Kit', desc: 'Swung hip-hop: fat kick, cracking snare.', bpm: 90, swing: 0.55, g: { k: '9......5..8..3..', s: '....9.......9...', g: '...............2', h: '9.9.9.9.9.9.9.9.', o: '......4.........' } },
+  { id: 'lofi', name: 'Lo-fi', group: 'Beats', kit: 'Dusty Lo-Fi Kit', desc: 'Dusty, lazy and soft.', bpm: 78, swing: 0.6, softRim: true, g: { k: '9......6..7.....', s: '....9.......9...', h: '9.9.9.9.9.9.9.9.', a: '.4.4.4.4.4.4.4.4', o: '..............3.' } },
+  { id: 'trap', name: 'Trap', group: 'Beats', kit: 'Sub Trap Kit', desc: 'Slow snare on three, busy hats, long low kicks.', bpm: 140, swing: 0, g: { k: '9......6..7....4', s: '........9.......', c: '........9.......', h: '9797979797979797', o: '..............5.', r: '...3......3.....' } },
+  { id: 'house', name: 'House', group: 'Beats', kit: 'House Classic Kit', desc: 'Four on the floor, clap on two and four, open hat between.', bpm: 124, swing: 0, g: { k: '9...9...9...9...', c: '....9.......9...', o: '..9...9...9...9.', h: '8..58..58..58..5', a: '4444444444444444', r: '.......3......3.' } },
+  { id: 'techno', name: 'Techno', group: 'Beats', kit: 'Techno Thump Kit', desc: 'Relentless kick, ticking hats, rim shots off the beat.', bpm: 130, swing: 0, g: { k: '9...9...9...9...', o: '..9...9...9...9.', h: '7777777777777777', r: '...6..6...6..6..', c: '....6.......6...' } },
+  { id: 'garage', name: 'Two-step', group: 'Beats', kit: 'Tight Dance Kit', desc: 'Skipping kick, swung hats, snare on two and four.', bpm: 132, swing: 0.5, g: { k: '9.........9..4..', s: '....9.......9...', h: '9.99.99.9.99.99.', o: '......5.........', r: '.......4......3.' } },
+  { id: 'dnb', name: 'Drum and bass', group: 'Beats', kit: 'Club Punch Kit', desc: 'Fast breakbeat: kick, snare, kick-kick, snare.', bpm: 172, swing: 0, g: { k: '9.4.......9...3.', s: '....9.......9...', g: '.......4.4....3.', h: '9.9.9.9.9.9.9.9.', o: '..............4.' } },
+  // --- rhythms from elsewhere, on hand drums as much as on a kit
+  { id: 'reggae', name: 'One drop', group: 'World', kit: 'Half-Time Dub Kit', desc: 'Kick and rim together on three, nothing on one.', bpm: 76, swing: 0.4, softRim: true, g: { k: '3.......9.......', r: '........9.......', s: '..............2.', h: '9.9.9.9.9.9.9.9.', o: '..............4.' } },
+  { id: 'bossa', name: 'Bossa', group: 'World', kit: 'Quiet Brushes Kit', desc: 'Gentle Latin: rim clicks, a soft two-note kick, shaker.', bpm: 130, swing: 0, softRim: true, g: { k: '9..9....9..9....', r: '9..9..9...9.9...', h: '9.9.9.9.9.9.9.9.', a: '5555555555555555' } },
+  { id: 'afro', name: 'Afrobeat', group: 'World', kit: 'Rehearsal Room Kit', desc: 'A kick that talks, a snare that answers late, hats that never stop.', bpm: 104, swing: 0.1, g: { k: '9..7..9...7.9...', s: '....9..5....9.5.', h: '9.979.979.979.97', a: '5555555555555555', o: '..............4.' } },
+  { id: 'samba', name: 'Samba', group: 'World', kit: 'Rumba Night Kit', desc: 'A heartbeat on the low drum under a shaker that runs and a click that dances.', bpm: 100, swing: 0, g: { k: '9..99..99..99..9', a: '9797979797979797', r: '9.9.99.9.9.99.9.', t: '......5.......5.', b: '....6.......6...' } },
+  { id: 'cumbia', name: 'Cumbia', group: 'World', kit: 'Street Percussion Kit', desc: 'A lazy gallop: the scraper goes chk, chk-chk and the low drum walks.', bpm: 92, swing: 0, g: { k: '9...9...9...9...', o: '9.999.999.999.99', r: '....9.......9...', m: '..7...7...7...7.', b: '9.......6.......' } },
+  { id: 'march', name: 'Slow march', group: 'World', kit: 'Taiko Temple Kit', desc: 'Big drums far apart, for something that is coming.', bpm: 72, swing: 0, g: { k: '9.......9.....6.', l: '....9.......9.9.', s: '..........5.....', h: '..6...6...6...6.', y: '3...............' } },
 ]
 
 export const drummerStyle = (id: string) => DRUMMER_STYLES.find((s) => s.id === id) ?? DRUMMER_STYLES[0]
@@ -69,6 +99,9 @@ function rnd(seed: number, a: number, b: number, c = 0): number {
   x ^= x >>> 16
   return (x >>> 0) / 4294967296
 }
+
+/** How hard the main hits land with Loudness at nothing (of 127). */
+const SOFTEST = 34
 
 const clampVel = (v: number) => Math.max(1, Math.min(127, Math.round(v)))
 
@@ -84,7 +117,8 @@ const clampVel = (v: number) => Math.max(1, Math.min(127, Math.round(v)))
  */
 export function drummerBar(style: DrummerStyle, s: DrummerSettings, steps: number, take: number): number[][] {
   const lanes: number[][] = Array.from({ length: 12 }, () => new Array<number>(steps).fill(0))
-  const base = 52 + 72 * s.loudness
+  // from a whisper to a full hit: softly played is properly soft, not only a little less loud
+  const base = SOFTEST + (124 - SOFTEST) * s.loudness
   const rim = !!style.softRim && s.loudness < 0.35
   // how much each place in the bar matters (0 = always played, 1 = only at full complexity), and whether it is a ghost note
   const need: (number | undefined)[][] = Array.from({ length: 12 }, () => new Array<number | undefined>(steps).fill(undefined))
@@ -140,7 +174,7 @@ export function drummerBar(style: DrummerStyle, s: DrummerSettings, steps: numbe
       const beat = i % 4 === 0
       const eighth = i % 4 === 2
       let vel: number
-      if (ghosts[lane][i]) vel = 30 + 24 * s.loudness
+      if (ghosts[lane][i]) vel = 18 + 34 * s.loudness
       else if (lane === 4 || lane === 11) vel = base * (beat ? 0.86 : eighth ? 0.66 : 0.5) // hats and shaker lean on the beat
       else if (lane === 5) vel = base * 0.8
       else vel = base * (n === 0 ? 1 : 0.84)
@@ -157,7 +191,7 @@ export function drummerFill(lanes: number[][], s: DrummerSettings, steps: number
   const out = lanes.map((l) => l.slice())
   const len = Math.min(steps, s.fills > 0.7 ? 8 : s.complexity < 0.25 ? 2 : 4)
   const from = steps - len
-  const base = 60 + 67 * s.loudness
+  const base = SOFTEST + 8 + (127 - SOFTEST - 8) * s.loudness
   for (let i = from; i < steps; i++) for (const lane of [1, 2, 3, 4, 5, 6, 7, 8, 11]) out[lane][i] = 0
   for (let k = 0; k < len; k++) {
     const i = from + k
@@ -202,12 +236,12 @@ export function drummerPart(s: DrummerSettings, steps = 16, bars = 8): { pattern
   const main = drummerBar(style, s, steps, 1)
   const alt = drummerBar(style, { ...s, complexity: Math.min(1, s.complexity + 0.12) }, steps, 2)
   // the variation leans into the next bar: a kick just before it
-  if (s.complexity > 0.4 && !alt[0][steps - 1] && !alt[0][steps - 2]) alt[0][steps - 1] = clampVel((52 + 72 * s.loudness) * 0.8)
+  if (s.complexity > 0.4 && !alt[0][steps - 1] && !alt[0][steps - 2]) alt[0][steps - 1] = clampVel((SOFTEST + (124 - SOFTEST) * s.loudness) * 0.8)
   const fill = s.fills > 0.05 ? drummerFill(alt, s, steps) : alt.map((l) => l.slice())
   const land = main.map((l) => l.slice())
   if (s.fills > 0.05 && s.loudness > 0.25) {
     // after a fill the groove comes back with a crash
-    land[10][0] = clampVel(70 + 55 * s.loudness)
+    land[10][0] = clampVel(52 + 73 * s.loudness)
     land[4][0] = 0
   }
   return { patterns: [main, alt, fill, land], chain: drummerChain(bars, s.fills), swing: style.swing }

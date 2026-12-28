@@ -8,7 +8,7 @@ import { saveItem } from '../state/library'
 import { exportProject, flushSave, importProject, openProject } from '../state/projects'
 import { store } from '../state/store'
 import { askText, ui, type Panel } from '../state/ui'
-import { addRegion, AUDIO_TYPES, importAudioFile, importSoundPack, zoomBy, goHome, setSkin } from './actions'
+import { addRegion, AUDIO_TYPES, importAudioFile, importSoundPack, zoomBy, goHome, recordMenu, setSkin } from './actions'
 import { key, MAC, type CtxItem } from './ContextMenu'
 import { PACK_TYPES } from './PackHint'
 import { clipMenu, trackMenu } from './menus'
@@ -214,6 +214,7 @@ export function transportMenu(): CtxItem[] {
     { label: 'Loop', checked: p.loop.on, sep: true, onClick: () => store.update((d) => void (d.loop.on = !d.loop.on), { undo: false }) },
     { label: 'Metronome', checked: p.metro, hint: 'M', onClick: () => store.update((d) => void (d.metro = !d.metro), { undo: false }) },
     { label: 'Count in before recording', checked: p.countIn, onClick: () => store.update((d) => void (d.countIn = !d.countIn), { undo: false }) },
+    ...recordMenu().map((m, i) => ({ ...m, sep: i === 0 || m.sep })),
   ]
 }
 

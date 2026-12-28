@@ -1846,9 +1846,13 @@ def more(browser, BASE, SHOTS, check, band):
     page.get_by_role('button', name='Set tempo to 100').click()
     check('drummer: it offers the tempo the style feels best at', band(page, 'store.project.bpm') == 100)
     page.locator('.transport .play').click()
-    time.sleep(1.2)
-    pk = band(page, 'Math.max(host.peaks[4], host.peaks[5])')
+    # the loudest moment of a bar and a half: one look can fall between two soft hits
+    pk = 0
+    for _ in range(30):
+        time.sleep(0.05)
+        pk = max(pk, band(page, 'Math.max(host.peaks[4], host.peaks[5])'))
     check('drummer: the part plays', pk > 0.05, f'peak={pk:.3f}')
+    check('drummer: a style brings the kit it sounds right on', band(page, 'store.project.tracks[1].inst.preset') == 'Dead Seventies Kit', band(page, 'store.project.tracks[1].inst.preset'))
     page.locator('.drummer-styles button', has_text='House').click()
     time.sleep(0.8)
     still = band(page, '({playing: host.playing, style: store.project.tracks[1].drummer.style, kick: store.project.tracks[1].patterns[0].lanes[0].map(v => v > 0 ? 1 : 0).join("")})')

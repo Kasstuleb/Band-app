@@ -22,11 +22,11 @@ songs and recordings stay on your device.
   and never the same twice, or one sound spread over the keys to play a tune
   with (a cat piano, a fart organ). The Cartoon Voice effect turns a recorded
   voice into a chipmunk, a duck or a giant.
-  The app makes these sounds itself until you load the Fun sound pack, once on
-  each device: then nearly all of them are real recordings, with several takes
-  of most. The recordings are not in this repository;
-  `scripts/make_fun_pack.py` fetches them from freely licensed collections and
-  makes the pack, and `scripts/funpack/credits.json` names every author.
+  Nearly all of them are real recordings, with several takes of most. The app
+  fetches a recording from its own web address the first time a pad plays it
+  and keeps it on the device; until one has arrived, and where there is no
+  network, it makes the sound itself. `scripts/make_fun_pack.py` builds the
+  pack from freely licensed collections, and Settings names every author.
 - **Instruments:** keyboards (grand and upright pianos, tine and reed
   electric pianos, clavichord, harpsichord, vibraphone, marimba and other
   mallets), guitars and basses (nylon, steel-string, twelve-string, electric,
@@ -35,12 +35,14 @@ songs and recordings stay on your device.
   winds and brass (trumpet with mutes, flugelhorn, trombone, French horn, four
   saxophones, flute, clarinet, oboe, bassoon, and sections of them),
   drum machine with a step sequencer, and a sampler that slices and maps your
-  own audio. All of them are synthesized or modelled: there are no recordings
-  of real instruments in the app itself.
-- **A drummer:** pick one of sixteen styles, slide a pad between simple and
-  complex and between soft and loud, say how often to fill, and it writes the
-  beat: four patterns and the order they play in, which you can then change
-  by hand in the grid.
+  own audio. All of them are synthesized or modelled, except the horns and
+  the brushes kits, which play recordings of real ones.
+- **A drummer:** pick one of thirty styles (a band's drummer, quiet playing
+  with brushes and rim clicks, programmed beats, rhythms from elsewhere),
+  slide a pad between simple and complex and between soft and loud, say how
+  often to fill, and it writes the beat: four patterns and the order they
+  play in, which you can then change by hand in the grid. Each style brings
+  the kit it sounds right on, unless you chose a kit yourself.
 - **Loops:** more than sixty ready-made parts (drums, bass, chords and tunes)
   in twelve sets whose parts fit together. They are notes and drum patterns,
   not recordings, so they follow the song's tempo and key, play on any sound,
@@ -48,7 +50,10 @@ songs and recordings stay on your device.
   set.
 - **Recording:** microphone or audio interface, with a live waveform, latency
   compensation, trim, split, fades, loop and gain. Record with the loop on
-  and every pass is kept as a take. Recordings follow the song's tempo
+  and every pass is kept as a take; record over something and both are kept
+  as takes of one region (or the new one replaces the old, or is added to
+  it: the arrow beside Record chooses). A recording can stop by itself where
+  the loop ends. Recordings follow the song's tempo
   without changing pitch, and so can any audio file once you say its tempo.
 - **Effects:** a guitar and bass amp with twelve amps and nine cabinets,
   overdrive, distortion, fuzz, octaver, filter and wah, compressor, gate,
@@ -296,8 +301,9 @@ track, so one person plays it while the other plays the screen.
 Besides the drum-machine kits there are hand percussion, big drums, found
 sounds, beatbox, 8-bit, digital and glitch kits, and the Showpieces: film
 trailer hits, water, singing metal, a factory, tabla and outer space (all
-synthesized, in `src/engine/instruments/drumhits.ts`), and four recorded ones (Rehearsal Room,
-Garage, Dead Seventies, Big Room Rock). The arrow beside a drum in the step
+synthesized, in `src/engine/instruments/drumhits.ts`), and seven recorded ones (Rehearsal Room,
+Garage, Dead Seventies, Big Room Rock, a quiet Coffee House kit, and a jazz kit played with brushes,
+firmly and softly). The arrow beside a drum in the step
 grid gives that one drum the sound of any other kit. **Kit from files…** in the Sound tab
 makes a kit from your own WAV, MP3, FLAC or OGG files, or from a zip of them:
 files are matched to drums by their names (kick, snare, hat, tom…). Any single
@@ -307,6 +313,16 @@ drum hits.
 
 **Effects for these drums**, above the knobs in a drum track's Sound tab, puts
 a whole chain on the drums in one tap.
+
+**Sounds, side by side.** The name of a track's sound, in the Sound tab and in
+the Keys tab, is a button. It opens every sound of the instrument as tiles
+over the tracks, sorted into kinds. The panel underneath stays as it is, so
+with the keys open each sound can be tried the moment it is picked.
+
+**Your own sounds, handed on.** The export arrow beside a sound under *Your
+sounds* saves it with its sound files as one `.musipack.zip`. Anyone with MUSI
+opens it with *File > Import sound pack*. `docs/PACKS.md` has the formats, and
+what a library of shared or sold packs would need.
 
 ## Moving music up or down
 
@@ -375,17 +391,27 @@ keeps the note, how hard it was plucked and how long it was held.
 flugelhorn, trombone, French horn, soprano, alto, tenor and baritone sax,
 flute, clarinet, oboe and bassoon.
 
-**The sound.** With the *MUSI-winds* sound pack on the device, the notes are
-recordings of real horns: each note's own attack, then the held note for as
-long as you hold it, with a softer or a louder take depending on the breath.
-Bring the pack in once per device with **Load real sounds…** in the Keys tab
-of a wind track (or *File > Import sound pack*). The recordings are not part
-of the app or of this repository: `scripts/winds_pack.py` builds the pack
+**The sound.** The notes are recordings of real horns: each note's own
+attack, then the held note for as long as you hold it, with a softer or a
+louder take depending on the breath. Nobody has to bring anything in: the
+app fetches the notes of a horn from its own web address the first time a
+track plays that horn, and keeps them on the device. **Settings > Recorded
+sounds** fetches all of them at once, for playing without a network. (A copy
+of MUSI that has no shelf of packs beside it, such as the one inside Claude,
+still takes the pack as a zip: **Load real sounds…** or *File > Import sound
+pack*.) The recordings are kept on the `sound-packs` branch, away from the
+code; `scripts/winds_pack.py` builds the pack
 from two freely licensed collections, the Versilian Studios Chamber Orchestra
 2 Community Edition (CC0) and MTG Solo Sax by the Music Technology Group,
 Universitat Pompeu Fabra (CC BY 4.0, SFZ by kinwie).
 
-Without the pack, and for anything nobody recorded, each note is built from
+The recordings come with their hiss taken out, and the sound is a clean one
+as it comes. **Breath** puts air beside the tone when it is wanted, and the
+**Breathy** tone is airy however the knob stands. **Loose** is how unsteady
+the player is: at nothing every note is dead steady, turned up the pitch
+drifts a little and a section is never quite together.
+
+Until a note has arrived, and for anything nobody recorded, each note is built from
 the harmonics the real instrument gives off, which change with the breath as
 they do on a real one. A song is the same either way and never says which it
 used. Not recorded: the flugelhorn (the trumpet's soft takes, darkened), the
@@ -507,7 +533,7 @@ Either way everyone gets updates the same way as now: see "Updates" below.
 ## Checks
 
 ```sh
-npm test               # unit tests: timing, scheduling, instruments, effects, drummer, loops, fades, MIDI files, edits
+npm test               # unit tests: timing, scheduling, instruments, effects, drummer, loops, fades, MIDI files, edits, takes, packs
 npm run bench          # CPU cost and garbage per plugin, 16-track engine run
 npm run check:browser  # end-to-end run in headless Chrome (needs Python + Playwright)
 python3 scripts/webkit_check.py   # a shorter run in WebKit, the engine behind Safari

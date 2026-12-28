@@ -703,6 +703,26 @@ const presets: Preset[] = [
     { kick_lvl: 1, kick_tune: -1, snare_lvl: 0.95, snare_tune: -1, chat_lvl: 0.68, ohat_lvl: 0.7, bell_lvl: 0.95, cym_lvl: 0.72, shk_lvl: 0.55, clap_lvl: 0.7, rim_lvl: 0.6, ltom_lvl: 0.85, mtom_lvl: 0.82, htom_lvl: 0.82, ltom_tune: -1, drive: 0.3, vol: 0.76 },
     { bell: 'Ride', cym: 'Crash', shk: 'Tambourine', ltom: 'Floor Tom' },
   ),
+  // --- a jazz kit played with brushes, firmly and softly (public domain: Karoryfer Samples' Swirly Drums; scripts/make_brush_kits.py)
+  recorded(
+    'Brushes Kit',
+    { kick: 'brush-kick', snare: 'brush-snare', clap: 'brush-hat-foot', rim: 'brush-edge', chat: 'brush-hat', ohat: 'brush-hat-open', ltom: 'brush-tom-floor', mtom: 'brush-tom-mid', htom: 'brush-tom-high', bell: 'brush-ride', cym: 'brush-crash', shk: 'brush-swirl' },
+    { kick_lvl: 0.9, snare_lvl: 0.85, clap_lvl: 0.55, rim_lvl: 0.7, chat_lvl: 0.7, ohat_lvl: 0.7, bell_lvl: 0.85, cym_lvl: 0.7, shk_lvl: 0.75, ltom_lvl: 0.8, mtom_lvl: 0.8, htom_lvl: 0.8, vol: 0.8 },
+    { clap: 'Hat Foot', rim: 'Snare Edge', bell: 'Ride', cym: 'Crash', shk: 'Brush Swirl', ltom: 'Floor Tom' },
+  ),
+  recorded(
+    'Quiet Brushes Kit',
+    { kick: 'hush-kick', snare: 'hush-snare', clap: 'brush-hat-foot', rim: 'hush-edge', chat: 'hush-hat', ohat: 'hush-hat-open', ltom: 'hush-tom-floor', mtom: 'hush-tom-mid', htom: 'hush-tom-high', bell: 'hush-ride', cym: 'brush-crash', shk: 'brush-swirl' },
+    { kick_lvl: 0.9, snare_lvl: 0.8, clap_lvl: 0.4, rim_lvl: 0.75, chat_lvl: 0.7, ohat_lvl: 0.65, bell_lvl: 0.85, cym_lvl: 0.4, cym_tone: 0.4, shk_lvl: 0.5, ltom_lvl: 0.8, mtom_lvl: 0.8, htom_lvl: 0.8, vol: 0.74 },
+    { clap: 'Hat Foot', rim: 'Snare Edge', bell: 'Ride', cym: 'Crash', shk: 'Brush Swirl', ltom: 'Floor Tom' },
+  ),
+  // the rehearsal room's kit, played with a light hand in a small room
+  recorded(
+    'Coffee House Kit',
+    { kick: 'kick-24', snare: 'snare-12', clap: 'clap-hands', rim: 'rim-timbale', chat: 'hat-tight', ohat: 'hat-open', ltom: 'tom-18', mtom: 'tom-15', htom: 'tom-14', bell: 'ride-22', cym: 'crash-17', shk: 'jingles' },
+    { kick_lvl: 0.8, kick_decay: 0.34, kick_tone: 0.3, snare_lvl: 0.62, snare_tune: -2, snare_decay: 0.36, snare_tone: 0.32, chat_lvl: 0.5, chat_decay: 0.3, chat_tone: 0.34, ohat_lvl: 0.45, ohat_decay: 0.4, ohat_tone: 0.36, rim_lvl: 0.6, rim_tune: -3, rim_tone: 0.4, clap_lvl: 0.5, bell_lvl: 0.7, bell_tone: 0.4, cym_lvl: 0.42, cym_decay: 0.45, cym_tone: 0.36, shk_lvl: 0.45, ltom_lvl: 0.6, mtom_lvl: 0.6, htom_lvl: 0.6, ltom_tone: 0.36, mtom_tone: 0.36, htom_tone: 0.36, vol: 0.7 },
+    { bell: 'Ride', cym: 'Crash', shk: 'Tambourine', ltom: 'Floor Tom' },
+  ),
   // --- kits that are not a drum machine (drumhits.ts)
   family('Street Percussion Kit', 'Percussion', 3, { ltom_pan: -0.35, htom_pan: 0.35, bell_pan: 0.4, shk_pan: -0.3, chat_pan: 0.2 }),
   family('Rumba Night Kit', 'Percussion', 3, { kick_tune: -4, kick_decay: 0.7, snare_src: 5, snare_tune: 4, snare_lvl: 0.6, clap_tune: 3, ltom_tune: -3, mtom_tune: -2, htom_tune: 3, ltom_decay: 0.65, mtom_decay: 0.65, bell_tune: 5, chat_tune: 3, ohat_decay: 0.6, ltom_pan: -0.45, htom_pan: 0.45 }),

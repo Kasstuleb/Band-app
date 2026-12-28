@@ -59,7 +59,8 @@ export type ToEngine =
   | TrackMsg
   | ClipsMsg
   | { t: 'rmTrack'; id: ID }
-  | { t: 'play'; beat: number; rec?: boolean; countIn?: number }
+  /** `once`: a recording stops by itself where the loop ends, instead of going round */
+  | { t: 'play'; beat: number; rec?: boolean; countIn?: number; once?: boolean }
   /** start recording without stopping: launched clips keep playing and are reported from here on */
   | { t: 'recOn' }
   | { t: 'stop' }
@@ -203,6 +204,8 @@ export class Engine {
   // transport
   playing = false
   rec = false
+  /** the recording stops where the loop ends */
+  private recOnce = false
   private recStart = 0
   private countInEnd = -Infinity
   private anchorBeat = 0
@@ -311,6 +314,7 @@ export class Engine {
         this.since = 0
         this.playing = true
         this.rec = !!m.rec
+        this.recOnce = !!m.rec && !!m.once
         this.recStart = m.beat
         this.countInEnd = ci > 0 ? m.beat : -Infinity
         break
@@ -423,6 +427,7 @@ export class Engine {
       tr.autoPan = -2
     }
     this.rec = false
+    this.recOnce = false
     this.countInEnd = -Infinity
   }
 
@@ -505,7 +510,11 @@ export class Engine {
       done += seg
       if (this.playing) {
         this.since += seg
-        if (this.since === endIdx) this.wrap()
+        if (this.since === endIdx) {
+          // a recording that is to stop at the end of the loop stops here, on the sample; what still rings, rings on
+          if (this.rec && this.recOnce) this.stop()
+          else this.wrap()
+        }
       }
     }
     outL.set(n === BLOCK ? this.mL : this.mL.subarray(0, n))

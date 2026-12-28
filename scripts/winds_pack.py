@@ -25,6 +25,8 @@ import zipfile
 import numpy as np
 
 SR = 44100
+# --raw leaves the hiss of the recordings in (see clean)
+RAW = False
 SOURCES = {
     'VSCO-2-CE': ('https://github.com/sgossner/VSCO-2-CE', '52ceb8232052f43e60090dbdccc6eff7d0252ac2'),
     'MTG.SoloSax': ('https://github.com/sfzinstruments/MTG.SoloSax', 'b494d256549b3d088fdec176ce82867f8a1f58b2'),
@@ -124,6 +126,61 @@ def pitch(x):
     return t
 
 
+def clean(x, f0, att):
+    """
+    Takes the hiss out from between the harmonics of a held note: the room, the microphone and most of the air beside
+    the tone. What a recording has of these comes up with every soft take that is brought to full strength, and is
+    heard as a steady hiss under the horn. The instrument has a Breath control that puts air back for whoever wants it.
+
+    The hiss is measured where the note is not: in the gaps between its harmonics, over the whole held stretch. Each
+    moment of each frequency then keeps what stands clear of that, and whatever is no louder than the hiss goes down
+    by 15 dB (never to nothing: a gate that shuts is heard as it opens and closes). The start of the note is let off
+    more lightly, since the burst of a tongue is noise that belongs there.
+    """
+    n = 2048
+    while n < 8192 and f0 * n / SR < 10:
+        n *= 2
+    hop = n // 4
+    win = np.hanning(n + 1)[:n]
+    pad = np.concatenate([np.zeros(n), x, np.zeros(n)])
+    count = 1 + (len(pad) - n) // hop
+    idx = np.arange(n)[None, :] + hop * np.arange(count)[:, None]
+    spec = np.fft.rfft(pad[idx] * win, axis=1)
+    power = np.abs(spec) ** 2
+    hz = np.fft.rfftfreq(n, 1 / SR)
+    k = hz / f0
+    gap = (np.abs(k - np.round(k)) > 0.3) | (k < 0.6)
+    # frames of the held note (the padding in front shifts everything by n)
+    t = (np.arange(count) * hop - n + n / 2) / SR
+    held = t > att / SR
+    if held.sum() < 4 or gap.sum() < 8:
+        return x
+    floor = np.median(power[held][:, gap], axis=0)
+    noise = np.interp(hz, hz[gap], floor)
+    # the hiss changes slowly with frequency: even it out over about a harmonic's width
+    w = max(3, int(round(f0 * n / SR)) | 1)
+    noise = np.convolve(np.pad(noise, w // 2, mode='edge'), np.ones(w) / w, mode='valid')
+    # a median of something that swings sits under its mean; 2.5 times covers that and the swing itself
+    g = np.clip(1 - 2.5 * noise[None, :] / (power + 1e-30), 0.0, 1.0)
+    # gains that flicker from frame to frame are heard as a twitter: lean each on its neighbours in time and frequency
+    g = (np.roll(g, 1, axis=0) + 2 * g + np.roll(g, -1, axis=0)) / 4
+    g[0], g[-1] = g[1], g[-2]
+    g = (np.pad(g, ((0, 0), (1, 1)), mode='edge')[:, :-2] + 2 * g + np.pad(g, ((0, 0), (1, 1)), mode='edge')[:, 2:]) / 4
+    lowest = 10 ** (-15 / 20)
+    g = lowest + (1 - lowest) * g
+    # the start keeps more of its air
+    light = np.clip(1 - (t - (att / SR - 0.06)) / 0.12, 0, 1)[:, None] * 0.6
+    g = g + (1 - g) * light
+    out = np.zeros(len(pad))
+    norm = np.zeros(len(pad))
+    frames = np.fft.irfft(spec * g, n, axis=1) * win
+    for i in range(count):
+        out[i * hop : i * hop + n] += frames[i]
+        norm[i * hop : i * hop + n] += win * win
+    out = out / np.maximum(norm, 1e-9)
+    return out[n : n + len(x)]
+
+
 def prepare(path, label):
     x = decode(path)
     hop = 220
@@ -155,6 +212,8 @@ def prepare(path, label):
     hz = np.fft.rfftfreq(len(x), 1 / SR)
     edge = np.clip((hz - 0.45 * SR / t) / (0.3 * SR / t), 0, 1)
     x = np.fft.irfft(spec * edge * edge * (3 - 2 * edge), len(x))
+    if not RAW:
+        x = clean(x, SR / t, att)
     # the stretch that goes round: up to 2.2 s of the held note, taken where it is most even
     fine = envelope(x, 441)
     smooth_n = 8
@@ -238,7 +297,11 @@ def main():
     ap.add_argument('--src', required=True, help='a folder outside the repository for the fetched recordings')
     ap.add_argument('--out', default='MUSI-winds.zip')
     ap.add_argument('--only', default='', help='horn numbers to build, for a quick try: 0,6')
+    ap.add_argument('--raw', action='store_true', help='leave the hiss of the recordings in')
+    ap.add_argument('--folder', default='', help='also write the pack unzipped into this folder, for putting on the web')
     args = ap.parse_args()
+    global RAW
+    RAW = args.raw
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for p in (args.src, args.out):
         if os.path.abspath(p).startswith(here + os.sep):
@@ -284,10 +347,13 @@ def main():
         for sets in horns.values():
             for zs in sets.values():
                 zs.sort(key=lambda q: (q['n'], q['l']))
-        pack = {'musiPack': 1, 'id': 'winds', 'name': 'Winds & Brass, recorded', 'version': 1, 'files': files, 'data': {'horns': horns}, 'credits': CREDITS}
+        pack = {'musiPack': 1, 'id': 'winds', 'name': 'Winds & Brass, recorded', 'version': 2, 'files': files, 'data': {'horns': horns}, 'credits': CREDITS}
         z.writestr('musi-pack.json', json.dumps(pack, separators=(',', ':')))
         z.writestr('CREDITS.txt', '\n\n'.join(f"{c['what']}\n{c['by']}\n{c['licence']}  {c['url']}" for c in CREDITS) + '\n')
     print(f'{len(files)} notes, {os.path.getsize(args.out) / 1e6:.1f} MB -> {args.out}')
+    if args.folder:
+        with zipfile.ZipFile(args.out) as z:
+            z.extractall(args.folder)
 
 
 if __name__ == '__main__':

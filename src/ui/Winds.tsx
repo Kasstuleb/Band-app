@@ -28,7 +28,7 @@ import {
 import { local } from '../state/claude'
 import { useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
-import { usePack } from '../state/packs'
+import { usePack, usePackBusy } from '../state/packs'
 import { PackHint } from './PackHint'
 import { setParam } from './actions'
 
@@ -245,10 +245,11 @@ function Picture({ horn, note, mute }: { horn: Horn; note: number | null; mute: 
 /** Where a wind track's sound comes from: the button that brings in the recordings, or a word that they are there. */
 export function WindSound() {
   const real = usePack('winds')
+  const busy = usePackBusy('winds')
   if (real)
     return (
-      <span className="wd-real" title="Notes are recordings of real horns, from the sound pack on this device. Where nobody recorded a note, the app builds it.">
-        Recorded sound
+      <span className="wd-real" role={busy ? 'status' : undefined} title="Notes are recordings of real horns. Each is fetched the first time it is needed and then kept on this device. Where nobody recorded a note, or one has not arrived yet, the app builds it.">
+        {busy ? `Getting real sounds… ${busy}` : 'Recorded sound'}
       </span>
     )
   // (an upright phone has no room for it in this row: there the pack comes in through the menu's "Import sound pack")

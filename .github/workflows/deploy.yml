@@ -35,6 +35,17 @@ jobs:
             export VITE_LOCK_HASH="$(printf '%s' "band:$BAND_PASSPHRASE" | sha256sum | cut -d' ' -f1)"
           fi
           npm run build
+      - name: Add the sound packs
+        # The recordings the instruments play (Winds & Brass, Fun) are kept on the sound-packs branch, away from the
+        # code. They are served beside the app, at packs/, where it fetches the ones a song needs: src/state/packs.ts.
+        run: |
+          if git fetch --depth 1 origin sound-packs; then
+            mkdir -p dist/packs
+            git archive FETCH_HEAD | tar -x -C dist/packs
+            du -sh dist/packs
+          else
+            echo "No sound-packs branch: the instruments play their built sounds."
+          fi
       - name: Publish dist to the gh-pages branch
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

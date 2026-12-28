@@ -1,7 +1,8 @@
-import { useRef, type CSSProperties } from 'react'
-import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_STYLES, drummerStyle, type DrummerSettings } from '../core/drummer'
+import { useRef, useState, type CSSProperties } from 'react'
+import { applyDrummer, DRUMMER_DEFAULT, DRUMMER_GROUPS, DRUMMER_STYLES, drummerStyle, type DrummerSettings } from '../core/drummer'
 import type { Track } from '../core/types'
-import { P } from '../engine/plugin'
+import { defaults, P } from '../engine/plugin'
+import { getPlugin } from '../engine/registry'
 import { store, useProject } from '../state/store'
 import { ui } from '../state/ui'
 import { Knob } from './controls'
@@ -20,13 +21,31 @@ export function DrummerPanel({ track, clipKey }: { track: Track; clipKey: string
   const s: DrummerSettings = track.drummer ?? DRUMMER_DEFAULT
   const style = drummerStyle(s.style)
 
+  const [group, setGroup] = useState<string>(on ? style.group : 'All')
+  const autoKit = s.autoKit !== false
+  // the kit is the drummer's to change for as long as nobody else chose it: the one a new track comes with, or the one it put on
+  const kitIsOurs = !!track.inst && track.inst.preset === (track.drummer?.kit ?? 'Deep Analog Kit')
+
   const write = (next: Partial<DrummerSettings>, key?: string) => {
     let region: string | null = null
     const hadRegion = track.clips.some((c) => c.kind === 'pattern')
     store.update(
       (p) => {
         const t = p.tracks.find((x) => x.id === track.id)
-        if (t) region = applyDrummer(p, t, { ...(t.drummer ?? DRUMMER_DEFAULT), ...next }, clipKey)
+        if (!t) return
+        const now = { ...(t.drummer ?? DRUMMER_DEFAULT), ...next }
+        // a new style brings the kit it sounds right on: a brushed ballad on a drum machine is not a brushed ballad
+        const def = getPlugin('drums')
+        const kit = def?.presets.find((k) => k.name === drummerStyle(now.style).kit)
+        const ours = !!t.inst && t.inst.preset === (t.drummer?.kit ?? 'Deep Analog Kit')
+        if (kit && def && t.inst && now.autoKit !== false && (next.style !== undefined || next.autoKit === true) && (ours || next.autoKit === true) && t.inst.preset !== kit.name) {
+          t.inst.params = { ...defaults(def), ...kit.params }
+          t.inst.preset = kit.name
+          if (kit.data !== undefined) t.inst.data = kit.data
+          else delete t.inst.data
+          now.kit = kit.name
+        }
+        region = applyDrummer(p, t, now, clipKey)
       },
       { key },
     )
@@ -46,13 +65,22 @@ export function DrummerPanel({ track, clipKey }: { track: Track; clipKey: string
 
   return (
     <div className="drummer" style={{ '--c': track.color } as CSSProperties}>
+      <div className="drummer-pick">
+      <div className="chips drummer-groups" role="group" aria-label="Kind of drumming">
+        {['All', ...DRUMMER_GROUPS].map((g) => (
+          <button type="button" key={g} className={`chip ${g === group ? 'on' : ''}`} aria-pressed={g === group} onClick={() => setGroup(g)}>
+            {g}
+          </button>
+        ))}
+      </div>
       <div className="drummer-styles" role="group" aria-label="Drummer style">
-        {DRUMMER_STYLES.map((st) => (
+        {DRUMMER_STYLES.filter((st) => group === 'All' || st.group === group).map((st) => (
           <button type="button" key={st.id} className={on && st.id === s.style ? 'on' : ''} aria-pressed={on && st.id === s.style} onClick={() => write({ style: st.id })}>
             <strong>{st.name}</strong>
             <span>{st.desc}</span>
           </button>
         ))}
+      </div>
       </div>
       <div className="drummer-feel">
         <div className="drummer-pad-wrap">
@@ -103,6 +131,10 @@ export function DrummerPanel({ track, clipKey }: { track: Track; clipKey: string
             Set tempo to {style.bpm}
           </button>
         ) : null}
+        <label className="example-tick drummer-kit" title={`Each style has a kit it sounds right on: ${style.name} is played on the ${style.kit}. A kit you pick yourself in the Sound tab is left alone.`}>
+          <input type="checkbox" checked={autoKit && kitIsOurs} onChange={(e) => write({ autoKit: e.target.checked })} />
+          <span>The style picks the kit</span>
+        </label>
         <p className="hint">{on ? 'The drummer writes patterns A to D and the order they play in. Open the grid to change any hit by hand.' : 'Pick a style and the drummer writes this track’s beat. Patterns A to D are replaced; undo brings them back.'}</p>
       </div>
     </div>

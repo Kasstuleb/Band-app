@@ -971,3 +971,55 @@ of both: late vibrato, a pitch that is never still, slurs, scoops, falls, doits,
 - Two players side by side still get piano keys only.
 - On V8 the sound code allocates a little memory per voice and block (about 16 bytes); the cause was not found.
 
+
+## Clean horns, packs that arrive by themselves, quiet drums, takes (0.7.0)
+
+Asked for after playing the winds and the Fun box on an iPad: less hiss, the recordings without bringing zips in,
+a more comfortable way to choose sounds, drums that are not all drum machines, a playhead that can be moved, and
+recording that does not punish letting go late.
+
+### Works
+
+| What | Checked by |
+| --- | --- |
+| Winds, built sound: no hiss at all with Breath at nothing; as it comes, the hiss is 40 to 55 dB under the tone (it was 17 to 35 dB, and 3 dB on the flute); Breath turned up and the Breathy tone are as airy as before | unit test `is clean unless breath is asked for`; measured on every horn |
+| Winds, recordings: hiss between the harmonics taken out when the pack is built (`clean` in `scripts/winds_pack.py`), 6 to 10 dB less on every horn and mute, the tone itself within 0.35 dB | measured on the built pack against the pack before; not a kept test, the recordings are not on `main` |
+| Breath adds air to recorded notes too, so there is one control for both sources | by reading; unit tests of recorded notes still pass |
+| The knob called Human is called Loose | browser check `winds` |
+| Packs from the app's own address: the catalogue is read, a pack is known by its list, each recording is fetched the first time it is played and kept; a later version replaces an earlier one; nothing is fetched twice; with no network the built sound plays and the recording is asked for again later | unit tests `packs from the shelf on the web`; a run in Chrome against a build with the packs beside it (52 trumpet notes in under a second, none on the second visit) |
+| The packs themselves: 516 wind notes (57 MB) and 258 Fun takes (22 MB) on the `sound-packs` branch, copied beside the app by the deploy; not precached | the deploy step has not run yet: it runs when this is merged |
+| Settings, Recorded sounds: what there is, "Keep all of it on this device", who recorded what | a run in Chrome |
+| The sound browser: every sound of the instrument as tiles over the tracks, by kind, opened from the name of the sound in the Sound and Keys tabs; the panel under it stays live; Escape and Done close it | a run in Chrome at 1180x820 and 820x1180, screenshots |
+| The sounds list in the Sound tab stands in columns with whole names (twelve in view where there were three) | screenshots |
+| A button that makes the editors tall and small again | by eye |
+| Thirty drummer styles in four kinds (Band, Quiet, Beats, World); a style brings its kit unless the player chose one; softly played is properly soft (hardest hit 34 of 127 at nothing, it was 52) | unit tests; browser check `more`; peaks measured: the quiet styles 6 to 10 dB under Rock |
+| Three more recorded kits: Brushes, Quiet Brushes (the same jazz kit played softly), Coffee House | they load and sound in Chrome; cut by `scripts/make_brush_kits.py` |
+| The playhead has a handle; the bar numbers move it, at a touch and while dragging; only the strip under them draws a loop; a finger has to travel 12 points before a tap on the loop strip becomes a drag | a run in Chrome with touch on |
+| Recording over a recording: both kept as takes of one region (sound and notes), or the new one in its place, or added; the passes of a loop are takes of their own for notes too; takes made at different times keep their own file, level and place | unit tests `recording over something that is there`; a run in Chrome for notes |
+| A recording that stops by itself where the loop ends: on the sample, nothing recorded past it, a held note ends there, the playhead goes back to the start of the loop | unit test with the engine; a run in Chrome |
+| A sound of one's own saved with its files as one `.musipack.zip`, and opened on another device | unit tests of the format; the two ends were not run against each other in a browser |
+
+### Not checked
+
+- **Nobody has listened to any of it.** The hiss was measured, not heard. Whether the cleaned recordings sound
+  natural, whether 15 dB is the right amount, and whether the brushes sit well in a song are for ears.
+- No real iPad: the handle of the playhead, the browser of sounds and the fetching of packs over a real network
+  were tried in desktop Chrome with touch switched on.
+- Fetching a pack in Safari, and how an iPad's storage takes 80 MB of recordings.
+- Takes of sound recorded at different times were tested as data only: no microphone was used.
+- The Fun pack was built as before; its recordings were not cleaned or listened to.
+
+### Rough
+
+- A take of notes is the whole region as it was. Recording over the second half of a region and then picking the
+  earlier take brings back the whole earlier region, not only that half.
+- A region of notes keeps at most eight takes; older ones are dropped without a word.
+- With "replace", the old sound is cut away where the new one lies and is gone from the track (undo brings it back).
+- The engine stops a recording at the end of the loop only when recording began inside the loop.
+- The drummer changes the kit only while the kit is the one a track came with or one the drummer chose. A kit
+  whose knobs were turned, but which still has its name, is taken for the drummer's and replaced.
+- Styles are written for four beats in a bar. In three they play their first twelve steps, as before.
+- The catalogue lists premium packs and packs of whole instruments, and nothing installs either from a shelf yet.
+  `docs/PACKS.md` says what is there and what a library of shared or sold packs needs.
+- The sound browser is not on a phone: there the sounds already have a screen of their own.
+- The copy of MUSI inside Claude cannot fetch from a shelf: there the zips are still brought in by hand.

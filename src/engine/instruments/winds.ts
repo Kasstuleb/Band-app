@@ -100,7 +100,7 @@ const VOICES: Voicing[] = [
   // baritone sax
   V(330, 0.15, -0.6, 0.5, 3.6, 1.4, [[420, 4, 0.5], [1400, 5, 0.6], [2600, 3, 0.5]], { air: 0.1, chiff: 0.24, airHz: 2400, atk: 0.022, slur: 0.022, vibP: 28, vibA: 0.08, sharp: 5 }),
   // flute: little more than the note itself and the air across the hole; its vibrato is in the breath
-  V(620, 0.86, 0, 0, 4.7, 1.9, [[900, 3, 0.7]], { air: 0.32, chiff: 0.7, airHz: 5200, atk: 0.03, slur: 0.014, vibP: 9, vibA: 0.22, sharp: 12, gain: 0.72 }),
+  V(620, 0.86, 0, 0, 4.7, 1.9, [[900, 3, 0.7]], { air: 0.2, chiff: 0.6, airHz: 5200, atk: 0.03, slur: 0.014, vibP: 9, vibA: 0.22, sharp: 12, gain: 0.72 }),
   // clarinet: a closed tube, so the even harmonics are missing low down
   V(1500, 0.05, -0.75, -0.35, 4.4, 2.2, [[1250, 2, 0.5], [3000, 3, 0.6]], { even: 0.045, air: 0.05, chiff: 0.1, airHz: 3800, atk: 0.026, slur: 0.012, vibP: 12, vibA: 0.05, sharp: -5 }),
   // oboe: a narrow double reed; thin fundamental low down, two strong resonances
@@ -119,11 +119,11 @@ const params: ParamDef[] = [
   E('tone', 'Tone', TONES, 0, { group: 'Notes' }),
   P('slur', 'Slide between notes', 0, 1, 0.3, { unit: '%', group: 'Notes' }),
   P('bright', 'Brightness', 0, 1, 0.5, { unit: '%', group: 'Sound', macro: 'Brightness' }),
-  P('air', 'Breath noise', 0, 1, 0.5, { unit: '%', group: 'Sound', macro: 'Breath' }),
+  P('air', 'Breath noise', 0, 1, 0.2, { unit: '%', group: 'Sound', macro: 'Breath' }),
   P('vib', 'Vibrato', 0, 1, 0.4, { unit: '%', group: 'Vibrato', macro: 'Vibrato' }),
   P('vibr', 'Vibrato speed', 3.5, 7.5, 5.2, { unit: 'Hz', group: 'Vibrato' }),
   P('vibd', 'Vibrato comes in after', 0, 1.5, 0.35, { unit: 's', group: 'Vibrato' }),
-  P('human', 'Unsteadiness', 0, 1, 0.5, { unit: '%', group: 'Sound', macro: 'Human' }),
+  P('human', 'Unsteadiness', 0, 1, 0.5, { unit: '%', group: 'Sound', macro: 'Loose' }),
   P('room', 'Room', 0, 1, 0.22, { unit: '%', group: 'Sound', macro: 'Room' }),
   P('oct', 'Octave', -2, 2, 0, { int: true, group: 'Sound' }),
   P('vol', 'Volume', 0, 1, 0.75, { unit: '%', group: 'Sound', macro: 'Volume' }),
@@ -823,7 +823,9 @@ class Winds extends Base implements PluginDSP {
     const human = p.human
     const oct = 12 * Math.round(p.oct)
     const slurTc = h.slur * (0.35 + 2.2 * p.slur)
-    const airAmt = h.air * (0.25 + 1.5 * p.air) * (tone === 1 ? 2.4 : 1)
+    // the hiss of the breath beside the tone: none at all with the knob at nothing, and little until it is well up,
+    // so that the plain sound is a clean one; a breathy tone asks for it, and keeps a share however low the knob is
+    const airAmt = h.air * (tone === 1 ? 2.4 * (0.3 + 1.45 * p.air * p.air) : 1.75 * p.air * p.air)
     const step = this.step
     const slope = this.slope
     const nyq = sr * 0.45
@@ -981,7 +983,9 @@ class Winds extends Base implements PluginDSP {
       if (this.smp[k]) {
         // ---- a recorded note: the breath sets how loud, which take, and how much of its top comes through
         const loudT = done ? 0 : 0.26 * h.gain * br * Math.sqrt(br) * Math.sqrt(Math.sqrt(br)) * am * (1 + h.vibA * vibIn * vibS) * v[b + LEVEL]
-        const nzT = done || tone !== 1 ? 0 : h.gain * airAmt * Math.sqrt(br) * Math.sqrt(Math.sqrt(br)) * 0.25 * v[b + LEVEL]
+        // the recordings come with their hiss taken out (scripts/winds_pack.py), so the Breath control is what puts
+        // air beside them: next to none as it comes, and as much as is wanted when it is turned up
+        const nzT = done ? 0 : h.gain * airAmt * Math.sqrt(br) * Math.sqrt(Math.sqrt(br)) * 0.25 * v[b + LEVEL]
         const xw = (6.2832 * (1500 + 1500 * br)) / sr
         this.seed[k] = seed
         this.taped(k, n, f, sus, loudT, nzT, 1 + (p.bright - 0.5) * 1.6 - this.tapeDark, xw / (1 + xw * 0.5))
@@ -1261,30 +1265,30 @@ class Winds extends Base implements PluginDSP {
 const M = { tpt: 0, flg: 1, tbn: 2, hrn: 3, sop: 4, alto: 5, ten: 6, bari: 7, fl: 8, cl: 9, ob: 10, bsn: 11 }
 
 const presets: Preset[] = [
-  { name: 'Trumpet, Open', cat: 'Trumpet', params: { model: M.tpt, vib: 0.3, vibd: 0.5, bright: 0.5, air: 0.45, room: 0.25 } },
-  { name: 'Harmon Mute, Close and Cool', cat: 'Trumpet', params: { model: M.tpt, mute: 1, vib: 0.08, vibd: 0.9, bright: 0.45, air: 0.8, human: 0.65, room: 0.3, start: S_SOFT, end: E_FADE, vol: 0.85 } },
-  { name: 'Cup Mute Ballad', cat: 'Trumpet', params: { model: M.tpt, mute: 2, vib: 0.35, vibd: 0.45, bright: 0.4, air: 0.6, room: 0.3, vol: 0.8 } },
-  { name: 'Lead Trumpet, Bright', cat: 'Trumpet', params: { model: M.tpt, vib: 0.45, vibd: 0.3, vibr: 5.8, bright: 0.72, air: 0.3, start: S_ACCENT, room: 0.2 } },
+  { name: 'Trumpet, Open', cat: 'Trumpet', params: { model: M.tpt, vib: 0.3, vibd: 0.5, bright: 0.5, air: 0.27, room: 0.25 } },
+  { name: 'Harmon Mute, Close and Cool', cat: 'Trumpet', params: { model: M.tpt, mute: 1, vib: 0.08, vibd: 0.9, bright: 0.45, air: 0.48, human: 0.65, room: 0.3, start: S_SOFT, end: E_FADE, vol: 0.85 } },
+  { name: 'Cup Mute Ballad', cat: 'Trumpet', params: { model: M.tpt, mute: 2, vib: 0.35, vibd: 0.45, bright: 0.4, air: 0.36, room: 0.3, vol: 0.8 } },
+  { name: 'Lead Trumpet, Bright', cat: 'Trumpet', params: { model: M.tpt, vib: 0.45, vibd: 0.3, vibr: 5.8, bright: 0.72, air: 0.18, start: S_ACCENT, room: 0.2 } },
   { name: 'Trumpet, Scoops and Falls', cat: 'Trumpet', params: { model: M.tpt, vib: 0.3, bright: 0.55, start: S_SCOOP, end: E_FALL } },
   { name: 'Plunger-Style Growl Trumpet', cat: 'Trumpet', params: { model: M.tpt, mute: 3, tone: 2, vib: 0.4, bright: 0.5, start: S_SCOOP, end: E_FALL } },
-  { name: 'Flugelhorn, Warm', cat: 'Trumpet', params: { model: M.flg, vib: 0.3, vibd: 0.5, bright: 0.45, air: 0.6, start: S_SOFT, room: 0.3 } },
-  { name: 'Tenor Sax, Full', cat: 'Saxophone', params: { model: M.ten, vib: 0.45, vibd: 0.4, bright: 0.5, air: 0.5 } },
+  { name: 'Flugelhorn, Warm', cat: 'Trumpet', params: { model: M.flg, vib: 0.3, vibd: 0.5, bright: 0.45, air: 0.36, start: S_SOFT, room: 0.3 } },
+  { name: 'Tenor Sax, Full', cat: 'Saxophone', params: { model: M.ten, vib: 0.45, vibd: 0.4, bright: 0.5, air: 0.3 } },
   { name: 'Tenor Sax, Smoky Subtone', cat: 'Saxophone', params: { model: M.ten, tone: 1, vib: 0.55, vibd: 0.3, vibr: 4.8, bright: 0.4, air: 0.7, start: S_SOFT, end: E_FADE, room: 0.3, vol: 0.85 } },
-  { name: 'Tenor Sax, Growl', cat: 'Saxophone', params: { model: M.ten, tone: 2, vib: 0.4, bright: 0.62, air: 0.6, start: S_SCOOP, end: E_FALL } },
-  { name: 'Alto Sax, Bright Bop', cat: 'Saxophone', params: { model: M.alto, vib: 0.3, vibd: 0.45, bright: 0.62, air: 0.4, start: S_TONGUE } },
-  { name: 'Alto Sax, Sweet Ballad', cat: 'Saxophone', params: { model: M.alto, vib: 0.6, vibd: 0.25, vibr: 5.4, bright: 0.42, air: 0.55, start: S_SOFT, room: 0.3 } },
-  { name: 'Soprano Sax', cat: 'Saxophone', params: { model: M.sop, vib: 0.4, vibd: 0.4, bright: 0.48, air: 0.45 } },
-  { name: 'Baritone Sax, Honk', cat: 'Saxophone', params: { model: M.bari, vib: 0.25, bright: 0.6, air: 0.5, start: S_ACCENT, end: E_SHORT } },
-  { name: 'Flute', cat: 'Woodwind', params: { model: M.fl, vib: 0.5, vibd: 0.3, bright: 0.5, air: 0.4, room: 0.3 } },
+  { name: 'Tenor Sax, Growl', cat: 'Saxophone', params: { model: M.ten, tone: 2, vib: 0.4, bright: 0.62, air: 0.36, start: S_SCOOP, end: E_FALL } },
+  { name: 'Alto Sax, Bright Bop', cat: 'Saxophone', params: { model: M.alto, vib: 0.3, vibd: 0.45, bright: 0.62, air: 0.24, start: S_TONGUE } },
+  { name: 'Alto Sax, Sweet Ballad', cat: 'Saxophone', params: { model: M.alto, vib: 0.6, vibd: 0.25, vibr: 5.4, bright: 0.42, air: 0.33, start: S_SOFT, room: 0.3 } },
+  { name: 'Soprano Sax', cat: 'Saxophone', params: { model: M.sop, vib: 0.4, vibd: 0.4, bright: 0.48, air: 0.27 } },
+  { name: 'Baritone Sax, Honk', cat: 'Saxophone', params: { model: M.bari, vib: 0.25, bright: 0.6, air: 0.3, start: S_ACCENT, end: E_SHORT } },
+  { name: 'Flute', cat: 'Woodwind', params: { model: M.fl, vib: 0.5, vibd: 0.3, bright: 0.5, air: 0.24, room: 0.3 } },
   { name: 'Flute, Breathy Jazz', cat: 'Woodwind', params: { model: M.fl, tone: 1, vib: 0.4, vibd: 0.4, bright: 0.55, air: 0.6, start: S_TONGUE, room: 0.25 } },
-  { name: 'Flutter Flute', cat: 'Woodwind', params: { model: M.fl, tone: 3, vib: 0.1, bright: 0.55, air: 0.5 } },
-  { name: 'Clarinet, Woody Low Register', cat: 'Woodwind', params: { model: M.cl, vib: 0.1, bright: 0.42, air: 0.5, start: S_SOFT, room: 0.3 } },
-  { name: 'Clarinet, Swing', cat: 'Woodwind', params: { model: M.cl, vib: 0.4, vibd: 0.3, vibr: 5.8, bright: 0.58, air: 0.4, start: S_SCOOP } },
-  { name: 'Oboe', cat: 'Woodwind', params: { model: M.ob, vib: 0.4, vibd: 0.35, bright: 0.5, air: 0.4, room: 0.3 } },
-  { name: 'Bassoon', cat: 'Woodwind', params: { model: M.bsn, vib: 0.25, vibd: 0.4, bright: 0.5, air: 0.4, room: 0.3 } },
-  { name: 'Trombone, Smooth', cat: 'Low brass', params: { model: M.tbn, vib: 0.3, vibd: 0.4, bright: 0.45, air: 0.4, start: S_SOFT, slur: 0.4 } },
+  { name: 'Flutter Flute', cat: 'Woodwind', params: { model: M.fl, tone: 3, vib: 0.1, bright: 0.55, air: 0.3 } },
+  { name: 'Clarinet, Woody Low Register', cat: 'Woodwind', params: { model: M.cl, vib: 0.1, bright: 0.42, air: 0.3, start: S_SOFT, room: 0.3 } },
+  { name: 'Clarinet, Swing', cat: 'Woodwind', params: { model: M.cl, vib: 0.4, vibd: 0.3, vibr: 5.8, bright: 0.58, air: 0.24, start: S_SCOOP } },
+  { name: 'Oboe', cat: 'Woodwind', params: { model: M.ob, vib: 0.4, vibd: 0.35, bright: 0.5, air: 0.24, room: 0.3 } },
+  { name: 'Bassoon', cat: 'Woodwind', params: { model: M.bsn, vib: 0.25, vibd: 0.4, bright: 0.5, air: 0.24, room: 0.3 } },
+  { name: 'Trombone, Smooth', cat: 'Low brass', params: { model: M.tbn, vib: 0.3, vibd: 0.4, bright: 0.45, air: 0.24, start: S_SOFT, slur: 0.4 } },
   { name: 'Trombone, Tailgate Slides', cat: 'Low brass', params: { model: M.tbn, vib: 0.2, bright: 0.6, slur: 1, start: S_SCOOP, end: E_FALL } },
-  { name: 'French Horn', cat: 'Low brass', params: { model: M.hrn, vib: 0.1, bright: 0.45, air: 0.4, start: S_SOFT, room: 0.45 } },
+  { name: 'French Horn', cat: 'Low brass', params: { model: M.hrn, vib: 0.1, bright: 0.45, air: 0.24, start: S_SOFT, room: 0.45 } },
   { name: 'Sax Section', cat: 'Sections', params: { model: M.ten, players: 2, poly: 1, vib: 0.3, bright: 0.5, room: 0.3, vol: 0.7 } },
   { name: 'Trumpet Section', cat: 'Sections', params: { model: M.tpt, players: 2, poly: 1, vib: 0.3, bright: 0.6, room: 0.3, vol: 0.7 } },
   { name: 'Horn Stabs', cat: 'Sections', params: { model: M.tpt, players: 1, poly: 1, vib: 0.1, bright: 0.72, start: S_ACCENT, end: E_SHORT, room: 0.25, vol: 0.7 } },
