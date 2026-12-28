@@ -190,18 +190,140 @@ async function savePreset(plugin: PluginState, def: PluginDef) {
 
 const MINE = 'Your sounds'
 
-function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState; def: PluginDef }) {
+/** The sounds of an instrument, sorted into kinds, and what picking one does: the same for the list and for the big browser. */
+function usePresets(trackId: ID, plugin: PluginState, def: PluginDef) {
   const lib = useLibrary()
   const [cat, setCat] = useState('All')
   const mine = lib.filter((i) => i.kind === 'preset' && i.plugin === def.id)
   // the instruments a sound pack becomes: their own sounds have a place here before there are any, saying how to get them
   const ownSounds = def.id === 'drums' || def.id === 'sampler'
   const cats = useMemo(() => ['All', ...(mine.length || ownSounds ? [MINE] : []), ...new Set(def.presets.map((p) => p.cat ?? 'Other'))], [def, mine.length, ownSounds])
-  const shown = cat === MINE ? [] : def.presets.filter((p) => cat === 'All' || (p.cat ?? 'Other') === cat)
+  const now = cats.includes(cat) ? cat : 'All'
+  const shown = now === MINE ? [] : def.presets.filter((p) => now === 'All' || (p.cat ?? 'Other') === now)
   const pick = (p: { name: string; params: Record<string, number>; data?: unknown; cat?: string }) => {
     applyPreset(trackId, plugin.id, p)
     playExample(trackId, auditionKind(def.id, p.cat))
   }
+  return { cat: now, setCat, cats, mine, ownSounds, shown, pick }
+}
+
+/** The name of the sound a track plays, as a button that opens the big browser of sounds. */
+export function SoundName({ track }: { track: Track }) {
+  const open = useUI((u) => u.browser)
+  if (!track.inst) return null
+  return (
+    <button type="button" className={`btn small sound-name ${open ? 'on' : ''}`} aria-pressed={open} title="All the sounds of this instrument, side by side. The keys stay live while it is open, to try each one." onClick={() => ui.set({ browser: !open, view: 'arrange' })}>
+      <Icon n="grid" size={15} />
+      <span className="ellipsis">{track.inst.preset || 'Sounds'}</span>
+    </button>
+  )
+}
+
+/**
+ * Every sound of the selected track's instrument, as large tiles over the tracks. The panel underneath stays as it is,
+ * so with the keys open a sound can be tried the moment it is picked.
+ */
+export function SoundBrowser() {
+  const selTrack = useUI((u) => u.selTrack)
+  const track = useProject((p) => p.tracks.find((t) => t.id === selTrack))
+  const plugin = track?.inst
+  const def = plugin ? getPlugin(plugin.type) : null
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && ui.set({ browser: false })
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [])
+  // a track with no instrument has no sounds to show
+  useEffect(() => {
+    if (!track || !plugin || !def) ui.set({ browser: false })
+  }, [track, plugin, def])
+  if (!track || !plugin || !def) return null
+  return <BrowserBody key={track.id + def.id} track={track} plugin={plugin} def={def} />
+}
+
+function BrowserBody({ track, plugin, def }: { track: Track; plugin: PluginState; def: PluginDef }) {
+  const { cat, setCat, cats, mine, shown, pick } = usePresets(track.id, plugin, def)
+  const example = useUI((u) => u.example)
+  const panel = useUI((u) => u.panel)
+  // under "All" the sounds stand in their kinds, each under its heading, so a long list still reads at a glance
+  const groups = useMemo(() => {
+    const out: { name: string; items: typeof shown }[] = []
+    for (const p of shown) {
+      const g = cat === 'All' ? (p.cat ?? 'Other') : ''
+      let grp = out.find((x) => x.name === g)
+      if (!grp) out.push((grp = { name: g, items: [] }))
+      grp.items.push(p)
+    }
+    return out
+  }, [shown, cat])
+  const own = cat === 'All' || cat === MINE ? mine : []
+  return (
+    <section className="sound-browser" style={{ '--c': track.color } as CSSProperties} aria-label={`Sounds of ${def.name}`}>
+      <header className="sb-head">
+        <strong className="sb-title">
+          {track.name}
+          {def.name !== track.name ? <span className="hint">{def.name}</span> : null}
+        </strong>
+        <div className="chips sb-cats" role="group" aria-label="Kind of sound">
+          {cats.map((c) => (
+            <button type="button" key={c} className={`chip ${c === cat ? 'on' : ''}`} aria-pressed={c === cat} onClick={() => setCat(c)}>
+              {c}
+            </button>
+          ))}
+        </div>
+        <span className="grow" />
+        <label className="example-tick" title="A track that already has music stays quiet: press Play to hear the sound in the song.">
+          <input type="checkbox" checked={example} onChange={(e) => setExample(e.target.checked)} />
+          <span>Play an example</span>
+        </label>
+        {panel !== 'keys' ? (
+          <button type="button" className="btn small" title="Open the keys underneath, to try each sound yourself" onClick={() => ui.set({ panel: 'keys' })}>
+            Keys
+          </button>
+        ) : null}
+        {track.kind === 'inst' ? (
+          <button type="button" className="btn small" title="Give this track another instrument and keep its music" onClick={() => ui.set({ dialog: 'instrument' })}>
+            Change instrument
+          </button>
+        ) : null}
+        <button type="button" className="btn small primary" onClick={() => ui.set({ browser: false })}>
+          Done
+        </button>
+      </header>
+      <div className="sb-scroll">
+        {own.length ? (
+          <>
+            <h3 className="sb-kind">{MINE}</h3>
+            <div className="sb-grid">
+              {own.map((it) => (
+                <button type="button" key={it.id} className={`sb-tile ${plugin.preset === it.name ? 'on' : ''}`} aria-pressed={plugin.preset === it.name} onClick={() => pick({ name: it.name, params: it.params ?? {}, data: it.data })}>
+                  {it.name}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : cat === MINE ? (
+          <p className="hint sb-none">Nothing here yet. “Save as…” in the Sound tab keeps the sound you have made; “Import sound pack” in the File menu brings in your own.</p>
+        ) : null}
+        {groups.map((g) => (
+          <div key={g.name}>
+            {g.name ? <h3 className="sb-kind">{g.name}</h3> : null}
+            <div className="sb-grid">
+              {g.items.map((p) => (
+                <button type="button" key={p.name} className={`sb-tile ${plugin.preset === p.name ? 'on' : ''}`} aria-pressed={plugin.preset === p.name} onClick={() => pick(p)}>
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState; def: PluginDef }) {
+  const { cat, setCat, cats, mine, ownSounds, shown, pick } = usePresets(trackId, plugin, def)
   const example = useUI((u) => u.example)
   return (
     <div className="presets">
@@ -283,6 +405,7 @@ function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState
 // ---------------------------------------------------------------- sound tab
 
 export function SoundPanel({ track }: { track: Track }) {
+  const phone = useUI((u) => u.phone)
   const plugin = track.inst
   const def = plugin ? getPlugin(plugin.type) : null
   if (track.kind === 'audio') return <AudioInput track={track} />
@@ -293,7 +416,7 @@ export function SoundPanel({ track }: { track: Track }) {
       <div className="sound-main">
         <div className="toolbar">
           <strong className="plugin-name">{def.name}</strong>
-          <span className="hint ellipsis">{plugin.preset}</span>
+          {phone ? <span className="hint ellipsis">{plugin.preset}</span> : <SoundName track={track} />}
           <span className="grow" />
           {track.kind === 'inst' ? (
             <button type="button" className="btn small" title="Give this track another instrument and keep its music" onClick={() => ui.set({ dialog: 'instrument' })}>

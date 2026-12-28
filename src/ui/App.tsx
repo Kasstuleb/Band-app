@@ -24,7 +24,7 @@ import { MenuBar } from './MenuBar'
 import { Mixer } from './Mixer'
 import { LoopsBack, PhoneTabs, PhoneTop, PhoneTransport, SongSheet, SoundSwitch } from './Phone'
 import { PianoRoll } from './PianoRoll'
-import { FxChain, SoundPanel } from './Sound'
+import { FxChain, SoundBrowser, SoundPanel } from './Sound'
 import { StepSeq } from './StepSeq'
 import { TooltipHost } from './Tooltip'
 import { TopBar } from './TopBar'
@@ -33,6 +33,7 @@ export function App() {
   const started = useUI((s) => s.started)
   const view = useUI((s) => s.view)
   const skin = useUI((s) => s.skin)
+  const browser = useUI((s) => s.browser)
   const phone = useUI((s) => s.phone)
   const panel = useUI((s) => s.panel)
   const soundPage = useUI((s) => s.soundPage)
@@ -178,6 +179,7 @@ export function App() {
       {/* drawn afresh when the skin changes: the editors paint their canvases in its colours */}
       <main className="main" key={'main-' + skin}>
         {view === 'mixer' ? <Mixer /> : view === 'launcher' ? <Launcher /> : <Arrange />}
+        {browser ? <SoundBrowser /> : null}
       </main>
       <Bottom key={'bottom-' + skin} />
       <VibratoBloom />

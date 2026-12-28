@@ -99,6 +99,8 @@ export interface UIState {
   prompt: { title: string; value: string | null; ok: string } | null
   /** height of the bottom panel in pixels (0 = collapsed) */
   panelH: number
+  /** the big sound browser lies over the tracks */
+  browser: boolean
   /** as a Claude artifact: can it be installed as a desktop app ('inside' = this is that app's window) */
   install: 'none' | 'available' | 'installed' | 'inside'
   /** in the installed app: songs kept as files in a folder ('ask' = permission not given yet) */
@@ -158,6 +160,7 @@ class UI {
     midiTrack: null,
     prompt: null,
     panelH: 340,
+    browser: false,
     install: 'none',
     folder: 'none',
   }

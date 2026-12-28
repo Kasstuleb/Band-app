@@ -17,6 +17,7 @@ import { FunBack, FunPads, funTune } from './Fun'
 import { Strings } from './Strings'
 import { Winds, WindSound } from './Winds'
 import { VibratoButton } from './Vibrato'
+import { SoundName } from './Sound'
 
 const WHITE = [0, 2, 4, 5, 7, 9, 11]
 const BLACK_AFTER: Record<number, number> = { 0: 1, 1: 3, 3: 6, 4: 8, 5: 10 }
@@ -257,6 +258,7 @@ function WindSwitch({ horn }: { horn: Horn }) {
 
 /** On-screen keyboard for instruments, pads for the drum machine. Multi-touch. With two players, one of each side by side. */
 export function Keys({ track }: { track: Track | undefined }) {
+  const phone = useUI((s) => s.phone)
   const octave = useUI((s) => s.octave)
   const octave2 = useUI((s) => s.octave2)
   const duo = useUI((s) => s.duo)
@@ -323,6 +325,7 @@ export function Keys({ track }: { track: Track | undefined }) {
       <MidiLine />
       <div className="toolbar">
         <strong className="plugin-name">{first.name}</strong>
+        {phone ? null : <SoundName track={first} />}
         {hint ? <span className="hint">{hint}</span> : null}
         <span className="grow" />
         <MidiPin />

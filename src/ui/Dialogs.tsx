@@ -25,6 +25,7 @@ import { Icon, IconBtn, Seg } from './controls'
 import carpetArt from './art/carpet.webp'
 import hatArt from './art/hat.webp'
 import { PACK_TYPES } from './PackHint'
+import { PackShelf } from './PackShelf'
 import thumbArt from './art/thumb.webp'
 
 export function Dialog({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
@@ -339,6 +340,10 @@ function Settings() {
             </>
           )}
         </dd>
+        <dt>Recorded sounds</dt>
+        <dd>
+          <PackShelf />
+        </dd>
         <dt>Installed</dt>
         <dd>
           {inClaude ? (
@@ -374,7 +379,7 @@ function Settings() {
           <Icon n="import" /> Import presets, kits, chains or templates…
         </button>
       </div>
-      <p className="hint">Open source under the MIT licence. Every sound is synthesized in your browser.</p>
+      <p className="hint">Open source under the MIT licence. Most sounds are built in your browser as you play; the recorded ones are credited in Settings.</p>
     </Dialog>
   )
 }
