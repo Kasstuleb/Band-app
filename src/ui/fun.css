@@ -48,7 +48,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 0 8px 6px;
+  padding: 2px 8px;
   line-height: 1.15;
 }
 
@@ -62,17 +62,15 @@
   pointer-events: none;
 }
 
-/* the picture of the sound, cut out of paper: it jumps when the pad is hit */
+/* the picture of the sound, cut like a lino block: it jumps when the pad is hit */
 .pad-icon {
   flex: none;
-  width: 40px;
-  height: 40px;
+  /* as big as the pad allows */
+  height: 88%;
+  max-height: 64px;
+  aspect-ratio: 1;
   pointer-events: none;
   transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-
-.fun-defs {
-  position: absolute;
 }
 
 .fi {
@@ -80,57 +78,16 @@
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: url(#fun-cut);
-  /* what is cut out shows the pad through */
-  --k: var(--panel-3);
-}
-
-.fi-ink {
-  color: var(--text);
-}
-
-.fi-red {
-  color: #e3002b;
-}
-
-.fi-blue {
-  color: #1f3fd6;
-}
-
-:root:not([data-skin='light']) .fi-blue {
-  color: #6f8bff;
-}
-
-:root:not([data-skin='light']) .fi-red {
-  color: #ff3b4f;
-}
-
-.fi * {
-  fill: currentColor;
-}
-
-.fi .k {
-  fill: var(--k);
-}
-
-.fi .l {
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.fi .l.k {
-  stroke: var(--k);
+  /* one ink: black on the light skin, white on the dark one, and what is carved shows the pad through */
+  fill: var(--text);
 }
 
 .pad.down .fi {
-  color: var(--on-c);
-  --k: var(--c);
+  fill: var(--on-c);
 }
 
 .pad.down .pad-icon {
-  transform: scale(1.45) rotate(-10deg);
+  transform: scale(1.16) rotate(-8deg);
   transition-duration: 0.05s;
 }
 
@@ -191,14 +148,13 @@
   }
   .fun .pad {
     flex-direction: column;
-    gap: 6px;
+    gap: 3px;
   }
   .pad-text {
     align-items: center;
     text-align: center;
   }
   .pad-icon {
-    width: 58px;
-    height: 58px;
+    height: 56px;
   }
 }
