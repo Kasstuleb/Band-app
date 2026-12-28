@@ -61,7 +61,7 @@ export function App() {
       return true
     }
     shortcuts.onSave = () => {
-      void flushSave().then(() => ui.toast('Saved. MUSI saves by itself as you work.'))
+      void flushSave().then((ok) => ok && ui.toast('Saved. MUSI saves by itself as you work.'))
       return true
     }
   }, [])
@@ -179,7 +179,7 @@ export function App() {
       {/* drawn afresh when the skin changes: the editors paint their canvases in its colours */}
       <main className="main" key={'main-' + skin}>
         {view === 'mixer' ? <Mixer /> : view === 'launcher' ? <Launcher /> : <Arrange />}
-        {browser ? <SoundBrowser /> : null}
+        {browser && view === 'arrange' ? <SoundBrowser /> : null}
       </main>
       <Bottom key={'bottom-' + skin} />
       <VibratoBloom />

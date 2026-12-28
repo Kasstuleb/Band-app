@@ -76,11 +76,17 @@ async function putLocal(id: string, blob: Blob): Promise<void> {
     try {
       const fh = await d.getFileHandle(id, { create: true })
       const w = await fh.createWritable()
-      await w.write(blob)
-      await w.close()
+      try {
+        await w.write(blob)
+        await w.close()
+      } catch (err) {
+        await w.abort?.().catch(() => {})
+        throw err
+      }
       return
     } catch {
-      /* fall through to IndexedDB */
+      // no room, say. The file is there all the same, and empty: it must not hide the copy that goes into IndexedDB
+      await d.removeEntry(id).catch(() => {})
     }
   }
   await dbPut('audio', id, blob)
@@ -91,7 +97,9 @@ async function getLocal(id: string): Promise<Blob | undefined> {
   if (d) {
     try {
       const fh = await d.getFileHandle(id)
-      return await fh.getFile()
+      const file = await fh.getFile()
+      // an empty one is still being written, or never was
+      if (file.size) return file
     } catch {
       /* not in OPFS */
     }

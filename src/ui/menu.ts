@@ -4,11 +4,10 @@ import { shortcuts } from '../audio/keyboard'
 import { findClip } from '../core/ops'
 import { claudeRuntime } from '../state/claude'
 import { pickFile, safeName, saveFile } from '../state/files'
-import { saveItem } from '../state/library'
 import { exportProject, flushSave, importProject, openProject } from '../state/projects'
 import { store } from '../state/store'
 import { askText, ui, type Panel } from '../state/ui'
-import { addRegion, AUDIO_TYPES, importAudioFile, importSoundPack, zoomBy, goHome, recordMenu, setSkin } from './actions'
+import { addRegion, AUDIO_TYPES, importAudioFile, importSoundPack, keepItem, zoomBy, goHome, recordMenu, setSkin } from './actions'
 import { key, MAC, type CtxItem } from './ContextMenu'
 import { PACK_TYPES } from './PackHint'
 import { clipMenu, trackMenu } from './menus'
@@ -98,8 +97,7 @@ export function fileMenu(): CtxItem[] {
           t.clips = t.clips.filter((c) => c.kind !== 'audio')
           t.slots = t.slots.map((c) => (c && c.kind === 'audio' ? null : c))
         }
-        await saveItem({ kind: 'template', name: n, project: p })
-        ui.toast(`Template “${n}” saved`)
+        await keepItem({ kind: 'template', name: n, project: p }, `Template “${n}” saved`)
       },
     },
     { label: 'Export audio (WAV)…', icon: 'wave', sep: true, onClick: () => ui.set({ dialog: 'export' }) },

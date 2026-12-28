@@ -61,11 +61,17 @@ function releaseAll() {
   down.clear()
 }
 
+/** the last thing that moved the focus was the Tab key, not a click or a touch */
+let tabbed = false
+
 export function initKeyboard() {
+  window.addEventListener('pointerdown', () => (tabbed = false), true)
+  window.addEventListener('keydown', (e) => e.key === 'Tab' && (tabbed = true), true)
   window.addEventListener('keydown', (e) => {
     // a Mac never says that a key was let go while Command is down, so its note would sound for ever: end it now
     if (e.key === 'Meta') releaseAll()
-    if (typing(e) || !ui.state.started) return
+    // a question on screen has the keys to itself
+    if (typing(e) || !ui.state.started || ui.state.prompt) return
     const mod = e.metaKey || e.ctrlKey
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
     if (mod) {
@@ -102,6 +108,10 @@ export function initKeyboard() {
       return
     }
     if (k === 'Enter') {
+      // a button someone walked to with Tab is pressed with it; one that was only clicked last is not pressed again
+      const on = (e.target as HTMLElement | null)?.closest?.('button, a, [role=button]')
+      if (on && (ui.state.dialog || tabbed)) return
+      e.preventDefault()
       host.seek(store.project.loop.on ? store.project.loop.start : 0)
       return
     }
@@ -140,12 +150,14 @@ export function initKeyboard() {
       return
     }
     if (e.repeat) return
-    if (k === 'r') return void host.record()
-    if (k === 'm') return store.update((p) => void (p.metro = !p.metro), { undo: false })
-    if (k === 'z') return ui.set({ octave: Math.max(0, ui.state.octave - 1) })
-    if (k === 'x') return ui.set({ octave: Math.min(8, ui.state.octave + 1) })
-    if (k === 'c') return void (velocity = Math.max(20, velocity - 20))
-    if (k === 'v') return void (velocity = Math.min(127, velocity + 20))
+    // these too go by where they sit: on a German or French keyboard some of their letters are on the piano's keys
+    const at = /^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : e.code in CODES ? '' : k
+    if (at === 'r') return void host.record()
+    if (at === 'm') return store.update((p) => void (p.metro = !p.metro), { undo: false })
+    if (at === 'z') return ui.set({ octave: Math.max(0, ui.state.octave - 1) })
+    if (at === 'x') return ui.set({ octave: Math.min(8, ui.state.octave + 1) })
+    if (at === 'c') return void (velocity = Math.max(20, velocity - 20))
+    if (at === 'v') return void (velocity = Math.min(127, velocity + 20))
     const pk = pianoKey(e)
     if (pk in KEYS && !down.has(pk)) {
       const id = host.playTarget()

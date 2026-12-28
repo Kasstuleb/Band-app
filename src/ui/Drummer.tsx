@@ -23,6 +23,8 @@ export function DrummerPanel({ track, clipKey }: { track: Track; clipKey: string
 
   const [group, setGroup] = useState<string>(on ? style.group : 'All')
   const autoKit = s.autoKit !== false
+  /** what the box about the kit was set to before there was a drummer to remember it */
+  const [kitFirst, setKitFirst] = useState<boolean | null>(null)
   // the kit is the drummer's to change for as long as nobody else chose it: the one a new track comes with, or the one it put on
   const kitIsOurs = !!track.inst && track.inst.preset === (track.drummer?.kit ?? 'Deep Analog Kit')
 
@@ -38,14 +40,18 @@ export function DrummerPanel({ track, clipKey }: { track: Track; clipKey: string
         const def = getPlugin('drums')
         const kit = def?.presets.find((k) => k.name === drummerStyle(now.style).kit)
         const ours = !!t.inst && t.inst.preset === (t.drummer?.kit ?? 'Deep Analog Kit')
-        if (kit && def && t.inst && now.autoKit !== false && (next.style !== undefined || next.autoKit === true) && (ours || next.autoKit === true) && t.inst.preset !== kit.name) {
-          t.inst.params = { ...defaults(def), ...kit.params }
-          t.inst.preset = kit.name
-          if (kit.data !== undefined) t.inst.data = kit.data
-          else delete t.inst.data
+        if (kit && def && t.inst && now.autoKit !== false && (next.style !== undefined || next.autoKit === true) && (ours || next.autoKit === true)) {
           now.kit = kit.name
+          if (t.inst.preset !== kit.name) {
+            t.inst.params = { ...defaults(def), ...kit.params }
+            t.inst.preset = kit.name
+            if (kit.data !== undefined) t.inst.data = kit.data
+            else delete t.inst.data
+          }
         }
-        region = applyDrummer(p, t, now, clipKey)
+        // the box about the kit is about the kit: a beat that was changed by hand stays as it is
+        if (next.autoKit !== undefined && next.style === undefined) t.drummer = now
+        else region = applyDrummer(p, t, now, clipKey)
       },
       { key },
     )
@@ -75,7 +81,7 @@ export function DrummerPanel({ track, clipKey }: { track: Track; clipKey: string
       </div>
       <div className="drummer-styles" role="group" aria-label="Drummer style">
         {DRUMMER_STYLES.filter((st) => group === 'All' || st.group === group).map((st) => (
-          <button type="button" key={st.id} className={on && st.id === s.style ? 'on' : ''} aria-pressed={on && st.id === s.style} onClick={() => write({ style: st.id })}>
+          <button type="button" key={st.id} className={on && st.id === s.style ? 'on' : ''} aria-pressed={on && st.id === s.style} onClick={() => write({ style: st.id, ...(!on && kitFirst !== null ? { autoKit: kitFirst } : {}) })}>
             <strong>{st.name}</strong>
             <span>{st.desc}</span>
           </button>
@@ -106,6 +112,7 @@ export function DrummerPanel({ track, clipKey }: { track: Track; clipKey: string
               if (e.buttons || e.pointerType === 'touch') move(e)
             }}
             onPointerUp={() => store.commit()}
+            onPointerCancel={() => store.commit()}
             onKeyDown={(e) => {
               const d = e.shiftKey ? 0.1 : 0.05
               const k = e.key
@@ -132,7 +139,7 @@ export function DrummerPanel({ track, clipKey }: { track: Track; clipKey: string
           </button>
         ) : null}
         <label className="example-tick drummer-kit" title={`Each style has a kit it sounds right on: ${style.name} is played on the ${style.kit}. A kit you pick yourself in the Sound tab is left alone.`}>
-          <input type="checkbox" checked={autoKit && kitIsOurs} onChange={(e) => write({ autoKit: e.target.checked })} />
+          <input type="checkbox" checked={on || kitFirst === null ? autoKit && kitIsOurs : kitFirst} onChange={(e) => (on ? write({ autoKit: e.target.checked }) : setKitFirst(e.target.checked))} />
           <span>The style picks the kit</span>
         </label>
         <p className="hint">{on ? 'The drummer writes patterns A to D and the order they play in. Open the grid to change any hit by hand.' : 'Pick a style and the drummer writes this track’s beat. Patterns A to D are replaced; undo brings them back.'}</p>

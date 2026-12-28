@@ -48,6 +48,13 @@ type AudioSessionNav = Navigator & { audioSession?: { type: string } }
 /** The engine track a loop from the library is heard on before it is used. It is not part of the song. */
 const AUDITION = AUDITION_ID
 
+/** A sound file was read, but this device could not keep it. */
+export class NoRoom extends Error {
+  constructor() {
+    super('There is no room left on this device to keep that file.')
+  }
+}
+
 class Host {
   ctx: AudioContext | null = null
   node: AudioWorkletNode | null = null
@@ -323,11 +330,11 @@ class Host {
     }
   }
 
-  private async loadAudio(id: ID) {
+  private async loadAudio(id: ID, sound?: Blob) {
     if (!this.ctx) return
     this.loading.add(id)
     try {
-      let blob = await getAudio(id)
+      let blob = sound ?? (await getAudio(id))
       if (!blob) {
         // a sound that ships with the app (a recorded drum kit) is fetched once and then kept like any other audio
         const url = builtinAudio(id)
@@ -361,7 +368,12 @@ class Host {
     const data = await file.arrayBuffer()
     const buf = await this.ctx!.decodeAudioData(data.slice(0))
     const id = uid()
-    await putAudio(id, file)
+    try {
+      await putAudio(id, file)
+    } catch (err) {
+      console.warn(err)
+      throw new NoRoom()
+    }
     this.addBuffer(id, buf)
     return { id, buf }
   }
@@ -450,8 +462,8 @@ class Host {
     this.guests.clear()
   }
   /** Audio that was missing has arrived (from the other device): take it in. */
-  gotAudio(id: ID) {
-    if (!this.buffers.has(id) && !this.loading.has(id)) void this.loadAudio(id)
+  gotAudio(id: ID, sound?: Blob) {
+    if (!this.buffers.has(id) && !this.loading.has(id)) void this.loadAudio(id, sound)
   }
 
   stop() {

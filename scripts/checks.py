@@ -3412,3 +3412,180 @@ def winds(browser, BASE, SHOTS, check, band):
         ok = g['board'][0] >= 0 and g['board'][2] <= g['w'] and g['board'][3] <= g['h'] and g['board'][3] - g['board'][1] >= 110 and g['strip'] >= 30 and g['scroll'] <= g['w']
         check(f'winds: on a phone {w}x{h} the notes fit the screen and are wide enough for a finger', ok, json_s(g))
         ctx.close()
+
+
+def sweep(browser, BASE, check, band):
+    """What the bug sweep after 0.7.0 found on screen: Escape and Enter, other keyboards, the big sound browser, the drummer's kit, saving that fails."""
+    import io, pathlib, re, zipfile
+    ctx = browser.new_context(viewport={'width': 1366, 'height': 768}, device_scale_factor=1)
+    page = ctx.new_page()
+    errs = []
+    page.on('pageerror', lambda e: errs.append(str(e)))
+    page.goto(BASE)
+    page.wait_for_selector('.start h1')
+    page.get_by_role('button', name='Empty song').click()
+    page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+    page.wait_for_selector('.track-head')
+    band(page, 'ui.set({panel: "sound"})')
+    page.wait_for_selector('.sound-name')
+
+    # --- Escape puts away what is on top, and only that
+    page.locator('.sound-name').click()
+    page.wait_for_selector('.sound-browser')
+    page.locator('.sound-browser').get_by_role('button', name='Change instrument').click()
+    page.wait_for_selector('.dialog')
+    page.keyboard.press('Escape')
+    time.sleep(0.15)
+    st = [page.locator('.dialog').count(), page.locator('.sound-browser').count()]
+    check('sounds: Escape closes the dialog on top and leaves the sound browser open', st == [0, 1], json_s(st))
+    page.keyboard.press('Escape')
+    time.sleep(0.15)
+    check('sounds: Escape again closes the sound browser', page.locator('.sound-browser').count() == 0)
+
+    # --- the sound browser lies over the tracks, not over the mixer or the clips, nor over the next song
+    page.locator('.sound-name').click()
+    page.wait_for_selector('.sound-browser')
+    page.get_by_role('button', name='Mixer', exact=True).first.click()
+    time.sleep(0.15)
+    check('sounds: the mixer is not covered by an open sound browser', page.locator('.mixer').count() == 1 and page.locator('.sound-browser').count() == 0)
+    band(page, 'ui.set({view: "arrange", panel: "sound"})')
+    time.sleep(0.15)
+    if not page.locator('.sound-browser').count():
+        page.locator('.sound-name').click()
+    page.wait_for_selector('.sound-browser')
+    page.keyboard.press('Control+s')
+    page.get_by_role('button', name='File', exact=True).click()
+    page.get_by_role('menuitem', name='All songs').click()
+    page.wait_for_selector('.start h1')
+    page.get_by_role('button', name='Open the last song').click()
+    page.wait_for_selector('.track-head')
+    check('sounds: a song opens on its tracks, not on a sound browser left open before', page.locator('.sound-browser').count() == 0)
+    band(page, 'ui.set({browser: false, panel: "sound"})')
+
+    # --- a question can be left with Escape, and what is behind it hears no keys
+    page.locator('.sound').get_by_role('button', name='Save as…').click()
+    page.wait_for_selector('.prompt-title')
+    page.keyboard.press('Escape')
+    time.sleep(0.15)
+    check('questions: Escape is Cancel', page.locator('.prompt-title').count() == 0)
+    if page.locator('.prompt-title').count():
+        page.locator('.dialog.small').get_by_role('button', name='Cancel').click()
+    band(page, """(() => { const t = store.project.tracks[0]; store.update(p => void p.tracks[0].clips.push({id: 'keep', kind: 'midi', name: 'Keep', start: 0, len: 4, notes: [], loop: 0})); ui.set({selTrack: t.id, selClip: 'keep'}); host.seek(6) })()""")
+    page.locator('.track-head').first.click(button='right', position={'x': 8, 'y': 8})
+    page.get_by_role('menuitem', name='Delete track').click()
+    page.wait_for_selector('.prompt-title')
+    page.keyboard.press('Delete')
+    st = band(page, 'store.project.tracks[0].clips.length')
+    check('questions: Delete does not reach the region behind the question', st == 1, str(st))
+    page.locator('.dialog.small').get_by_role('button', name='Cancel').focus()
+    page.keyboard.press('Enter')
+    time.sleep(0.15)
+    st = band(page, '[host.beat, store.project.tracks.length]')
+    check('questions: Enter answers, and does not move the playhead', st == [6, 2], json_s(st))
+
+    # --- Enter goes back to the start; it does not press the button that was clicked last as well
+    page.get_by_role('button', name=re.compile('^Metronome')).first.click()
+    was = band(page, 'store.project.metro')
+    page.keyboard.press('Enter')
+    time.sleep(0.1)
+    st = band(page, '[host.beat, store.project.metro]')
+    check('keys: Enter after a click goes to the start, and leaves the button that was clicked alone', st == [0, was], json_s(st))
+    page.keyboard.press('Tab')
+    page.keyboard.press('Shift+Tab')
+    band(page, 'host.seek(5)')
+    page.keyboard.press('Enter')
+    time.sleep(0.1)
+    st = band(page, '[host.beat, store.project.metro]')
+    check('keys: a button reached with Tab is pressed with Enter', st == [5, not was], json_s(st))
+
+    # --- German and French keyboards: the piano keys play, whatever letter is on them
+    band(page, '(() => { window.__heard = []; host.onNote.add((t, n, on) => on && window.__heard.push(n)); ui.set({octave: 3}) })()')
+    def press(code, key):
+        page.evaluate("""([code, key]) => { for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, {code, key, bubbles: true})) }""", [code, key])
+    press('KeyY', 'z')
+    press('KeyZ', 'y')
+    st = band(page, '[window.__heard, ui.state.octave]')
+    check('keys: on a German keyboard the key right of T plays, and the one at the bottom left shifts the octave', st == [[56], 2], json_s(st))
+    band(page, '(() => { window.__heard.length = 0; ui.set({octave: 3}) })()')
+    metro = band(page, 'store.project.metro')
+    press('KeyW', 'z')
+    press('Semicolon', 'm')
+    st = band(page, '[window.__heard, ui.state.octave, store.project.metro]')
+    check('keys: on a French keyboard Z and M are piano keys', st == [[49, 64], 3, metro], json_s(st))
+
+    # --- the drummer: who picks the kit
+    page.locator('.track-head').nth(1).click(position={'x': 8, 'y': 8})
+    band(page, 'ui.set({panel: "editor"})')
+    page.get_by_role('button', name='Drummer', exact=True).click()
+    page.wait_for_selector('.drummer')
+    box = page.locator('.drummer-kit input')
+    box.click()
+    time.sleep(0.15)
+    st = band(page, '[store.project.tracks[1].clips.length, store.project.tracks[1].patterns[0].lanes.flat().some(v => v > 0)]')
+    check('drummer: before a style is picked, the box about the kit writes no beat', st == [0, False] and not box.is_checked(), json_s(st))
+    page.locator('.drummer-styles button', has_text='Funk').click()
+    time.sleep(0.15)
+    check('drummer: a kit that was to be left alone is', band(page, 'store.project.tracks[1].inst.preset') == 'Deep Analog Kit')
+    band(page, "store.update(p => void (p.tracks[1].patterns[0].lanes[9][3] = 99))")
+    box.click()
+    time.sleep(0.15)
+    st = band(page, '[store.project.tracks[1].inst.preset, store.project.tracks[1].patterns[0].lanes[9][3]]')
+    check('drummer: ticking the box brings the kit of the style and keeps a beat changed by hand', st == ['Dead Seventies Kit', 99] and box.is_checked(), json_s(st))
+    # the player picks the very kit the style has: then ticks the box
+    box.click()
+    band(page, "store.update(p => { delete p.tracks[1].drummer.kit; p.tracks[1].inst.preset = 'Dead Seventies Kit' })")
+    box.click()
+    time.sleep(0.15)
+    check('drummer: the box can be ticked when the kit is the right one already', box.is_checked())
+
+    # --- files that are not what they say, and a device with no room
+    band(page, 'ui.set({panel: "sound", toast: ""})')
+    with page.expect_file_chooser() as fc:
+        page.get_by_role('button', name='Kit from files…').click()
+    fc.value.set_files({'name': 'kit.zip', 'mimeType': 'application/zip', 'buffer': b'this is no zip'})
+    time.sleep(0.4)
+    st = band(page, 'ui.state.toast')
+    check('files: a zip that is broken is said to be', 'could not be opened' in st, st)
+    band(page, "store.update(p => void p.tracks.push({...JSON.parse(JSON.stringify(p.tracks[0])), id: 'bus1', kind: 'bus', name: 'Reverb', inst: null, clips: []}))")
+    wav = pathlib.Path('/tmp/sweep.wav')
+    make_wav(wav)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as z:
+        z.write(wav, 'Bells/C4.wav')
+    page.get_by_role('button', name='File', exact=True).click()
+    with page.expect_file_chooser() as fc:
+        page.get_by_role('menuitem', name='Import sound pack…').click()
+    fc.value.set_files({'name': 'bells.zip', 'mimeType': 'application/zip', 'buffer': buf.getvalue()})
+    page.wait_for_function("window.__band.store.project.tracks.length === 4", timeout=8000)
+    st = band(page, 'store.project.tracks.map(t => t.kind)')
+    check('files: the tracks of a sound pack go above the buses, as every new track does', st == ['inst', 'inst', 'inst', 'bus'], json_s(st))
+    page.evaluate("""() => {
+      const no = () => { throw new DOMException('full', 'QuotaExceededError') }
+      IDBObjectStore.prototype.put = no
+      FileSystemFileHandle.prototype.createWritable = async () => no()
+    }""")
+    band(page, 'ui.set({toast: "", panel: "sound"})')
+    page.locator('.sound').get_by_role('button', name='Save as…').click()
+    page.wait_for_selector('.prompt-title')
+    page.keyboard.type('Mine')
+    page.keyboard.press('Enter')
+    time.sleep(0.4)
+    st = band(page, 'ui.state.toast')
+    check('no room: a sound that could not be saved is said not to be', 'could not be saved' in st, st)
+    page.get_by_role('button', name='File', exact=True).click()
+    with page.expect_file_chooser() as fc:
+        page.get_by_role('menuitem', name='Import audio file…').click()
+    band(page, "(() => { window.__said = []; ui.subscribe(() => window.__said.push(ui.state.toast)) })()")
+    fc.value.set_files(str(wav))
+    time.sleep(0.6)
+    # the song itself cannot be saved either, and says so in its turn
+    st = page.evaluate("[...new Set(window.__said)].join(' | ')")
+    check('no room: a sound file that could not be kept is not called unreadable', 'no room' in st, st)
+    band(page, "store.update(p => void (p.name = 'Unsaved'))")
+    page.get_by_role('button', name='File', exact=True).click()
+    page.get_by_role('menuitem', name='All songs').click()
+    time.sleep(0.5)
+    st = [page.locator('.start h1').count(), page.locator('.prompt-title').count()]
+    check('no room: leaving a song that could not be saved asks first', st == [0, 1], json_s(st))
+    check('sweep: no page errors', not errs, '; '.join(errs[:3]))
+    ctx.close()

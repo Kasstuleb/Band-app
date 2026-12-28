@@ -97,19 +97,20 @@ export function exportItem(item: LibItem) {
   return saveFile(blob, `${safeName(item.name)}.${EXT[item.kind]}.json`)
 }
 
-/** Import one or more exported items. Returns how many were added. */
+/** Import one or more exported items. Returns how many were added. Throws when one could not be kept. */
 export async function importItems(files: File[]): Promise<number> {
   let n = 0
   for (const f of files) {
+    let raw: LibItem | LibItem[]
     try {
-      const raw = JSON.parse(await f.text()) as LibItem | LibItem[]
-      for (const it of Array.isArray(raw) ? raw : [raw]) {
-        if (!it || !it.kind || !it.name) continue
-        await saveItem({ ...it, id: uid() })
-        n++
-      }
+      raw = JSON.parse(await f.text()) as LibItem | LibItem[]
     } catch {
-      /* skip unreadable files */
+      continue // not one of ours
+    }
+    for (const it of Array.isArray(raw) ? raw : [raw]) {
+      if (!it || !it.kind || !it.name) continue
+      await saveItem({ ...it, id: uid() })
+      n++
     }
   }
   return n
