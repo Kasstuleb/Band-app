@@ -1,0 +1,7 @@
+Trumpet (open, Harmon mute, straight mute), trombone, French horn, flute, clarinet, oboe, bassoon
+Versilian Studios Chamber Orchestra 2 Community Edition, Sam Gossner and contributors
+CC0 1.0  https://github.com/sgossner/VSCO-2-CE
+
+Soprano, alto, tenor and baritone saxophone
+Music Technology Group, Universitat Pompeu Fabra (MTG Solo Sax; SFZ by kinwie). The notes were cut, tuned and looped for MUSI.
+CC BY 4.0  https://github.com/sfzinstruments/MTG.SoloSax
