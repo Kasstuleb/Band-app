@@ -217,3 +217,107 @@ describe('Cartoon Voice', () => {
     for (const pre of def.presets) for (const k of Object.keys(pre.params)) expect(def.params.some((d) => d.id === k), `${pre.name}: ${k}`).toBe(true)
   })
 })
+
+describe('the Fun box with its recordings', () => {
+  const at = (name: string) => FUN_NAMES.indexOf(name)
+  const sine = (hz: number, seconds: number, sr = 44100) => ({ sr, pcm: Int16Array.from({ length: Math.round(seconds * sr) }, (_, i) => Math.round(20000 * Math.sin((2 * Math.PI * hz * i) / sr))) })
+  const files: Record<string, { sr: number; pcm: Int16Array }> = {
+    'cat-1': sine(500, 0.5),
+    'cat-2': sine(1000, 0.5),
+    // 50 waves go round; the ending is an octave down
+    'horn-1': { sr: 44100, pcm: Int16Array.from([...sine(441, 1).pcm, ...sine(220.5, 0.3).pcm]) },
+    'rain-1': sine(441, 1),
+  }
+  const data = {
+    sounds: {
+      Cat: [{ k: 'cat-1', g: 0.4, hz: 500 }, { k: 'cat-2', g: 0.4, hz: 1000 }],
+      'Air horn': [{ k: 'horn-1', g: 0.4, loop: [0.5, 1], rel: 1 }],
+      Rain: [{ k: 'rain-1', g: 0.4, loop: [0.5, 1], fade: 0.2 }],
+    },
+  }
+  const start = (params: Record<string, number> = {}, get = (k: string) => files[k]) => {
+    const dsp = fun.create(SR)
+    for (const [k, v] of Object.entries({ ...defaults(fun), room: 0, wild: 0, ...params })) dsp.set(k, v)
+    dsp.pack!(data, get)
+    return dsp
+  }
+  const run = (dsp: ReturnType<typeof start>, seconds: number) => {
+    const n = Math.round(seconds * SR)
+    const L = new Float32Array(n)
+    for (let i = 0; i < n; i += 128) dsp.process(L, new Float32Array(n), i, Math.min(n, i + 128))
+    return L
+  }
+  const ends = (a: Float32Array) => a.reduce((m, x, i) => (Math.abs(x) > 1e-3 ? i : m), 0) / SR
+
+  it('plays the recording, and the built sound where there is none', () => {
+    const dsp = start()
+    dsp.noteOn!(FUN_BASE + at('Cat'), 100)
+    const cat = run(dsp, 1)
+    expect(crossings(cat.subarray(0, SR / 4)) / 2).toBeCloseTo(500, -1)
+    expect(ends(cat)).toBeCloseTo(0.5, 1)
+    dsp.noteOn!(FUN_BASE + at('Dog'), 100)
+    expect(peak(run(dsp, 1))).toBeGreaterThan(0.1)
+    // still on its way: the built sound plays meanwhile
+    const early = start({}, () => undefined as never)
+    early.noteOn!(FUN_BASE + at('Cat'), 100)
+    expect(peak(run(early, 1))).toBeGreaterThan(0.1)
+  })
+
+  it('takes turns between takes with Surprise, and keeps to one without', () => {
+    const heard = (wild: number) => {
+      const dsp = start({ wild })
+      return Array.from({ length: 8 }, () => {
+        dsp.noteOn!(FUN_BASE + at('Cat'), 100)
+        return crossings(run(dsp, 0.6).subarray(0, SR / 4)) / 2 > 750 ? 2 : 1
+      })
+    }
+    expect(heard(0)).toEqual([1, 1, 1, 1, 1, 1, 1, 1])
+    const wild = heard(0.4)
+    wild.forEach((t, i) => i && expect(t).not.toBe(wild[i - 1]))
+  })
+
+  it('holds as long as the pad is down, then plays its ending or fades', () => {
+    for (const name of ['Air horn', 'Rain']) {
+      const dsp = start()
+      const note = FUN_BASE + at(name)
+      dsp.noteOn!(note, 100)
+      const held = run(dsp, 5)
+      expect(crossings(held.subarray(4 * SR)) / 2, name).toBeCloseTo(441, -1)
+      // no click where it goes round
+      const steps = (a: Float32Array) => a.reduce((m, x, i) => (i ? Math.max(m, Math.abs(x - a[i - 1])) : 0), 0)
+      expect(steps(held.subarray(SR)), name).toBeLessThan(steps(held.subarray(0.1 * SR, 0.4 * SR)) * 1.1)
+      dsp.noteOff!(note)
+      const after = run(dsp, 1)
+      expect(ends(after), name).toBeGreaterThan(0.1)
+      expect(ends(after), name).toBeLessThan(0.4)
+      if (name === 'Air horn') expect(crossings(after.subarray(0.1 * SR, 0.25 * SR)) / 2).toBeCloseTo(220, -1)
+    }
+  })
+
+  it('Tune moves the pitch, Speed only the time', () => {
+    const cat = (params: Record<string, number>) => {
+      const dsp = start(params)
+      dsp.noteOn!(FUN_BASE + at('Cat'), 100)
+      return run(dsp, 1.5)
+    }
+    const hz = (a: Float32Array) => crossings(a.subarray(0.02 * SR, 0.2 * SR)) / 2
+    expect(hz(cat({ tune: 12 })) / 1000).toBeCloseTo(1, 1)
+    for (const [speed, len] of [[0.5, 1], [2, 0.25]]) {
+      expect(hz(cat({ speed })) / 500).toBeCloseTo(1, 1)
+      expect(Math.abs(ends(cat({ speed })) - len)).toBeLessThan(0.06)
+    }
+  })
+
+  it('as a tune: in key, and it asks for that one recording only', () => {
+    const one = at('Cat') + 1
+    const dsp = start({ one })
+    for (const [note, want] of [[60, 523.25], [67, 783.99], [48, 261.63]]) {
+      dsp.noteOn!(note, 100)
+      const got = crossings(run(dsp, 1.2).subarray(0, 0.2 * SR)) / 2
+      expect(Math.abs(Math.log2(got / want)) * 12, String(note)).toBeLessThan(0.3)
+    }
+    expect(fun.pack!.need!({ ...defaults(fun), one }, data)).toEqual(['cat-1'])
+    expect(fun.pack!.need!(defaults(fun), data).sort()).toEqual(['cat-1', 'cat-2', 'horn-1', 'rain-1'])
+    expect(fun.pack!.need!(defaults(fun), undefined)).toEqual([])
+  })
+})

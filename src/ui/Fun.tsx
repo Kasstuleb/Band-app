@@ -7,6 +7,7 @@ import { ui, useUI } from '../state/ui'
 import { setParam } from './actions'
 import { FUN_ICONS } from './funicons'
 import { Pads } from './Keys'
+import { PackHint } from './PackHint'
 import './fun.css'
 
 /** The picture of a sound, printed in the ink of the skin: black on the light one, white on the dark one. */
@@ -25,10 +26,11 @@ export function funTune(track: Track): string | null {
   return track.inst?.type === 'fun' ? (FUN_NAMES[funOne(track.inst.params)] ?? null) : null
 }
 
-/** Back from one sound on the keys to the whole box. */
+/** Above the pads: a way to bring in the recordings, until they are here. Above the keys: back from one sound to the whole box. */
 export function FunBack({ track }: { track: Track }) {
   const inst = track.inst
-  if (!inst || funTune(track) === null) return null
+  if (!inst || inst.type !== 'fun') return null
+  if (funTune(track) === null) return <PackHint id="fun">Swaps these sounds for real recordings. Choose the file MUSI-fun.zip, once on each device.</PackHint>
   return (
     <button type="button" className="btn small" title="Every sound on a pad of its own again" onClick={() => setParam(track.id, inst.id, 'one', 0)}>
       All sounds

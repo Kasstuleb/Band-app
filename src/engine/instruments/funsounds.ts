@@ -1,6 +1,7 @@
 /**
  * The sounds of the Fun instrument. Each is a few voices: what buzzes, whistles or hisses, how its pitch and
- * loudness move in time, and the horn, throat or room it sounds through. No recordings.
+ * loudness move in time, and the horn, throat or room it sounds through. This is what plays
+ * on a device that does not have the recordings (fun.ts).
  *
  * Sounds are saved by their place in this list ("Keys play" and the key each one sits on), so a new one may only
  * be added at the end of the list.
