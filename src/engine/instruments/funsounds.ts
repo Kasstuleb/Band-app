@@ -1,5 +1,5 @@
 /**
- * The sixty sounds of the Fun instrument. Each is a few voices: what buzzes, whistles or hisses, how its pitch and
+ * The sounds of the Fun instrument. Each is a few voices: what buzzes, whistles or hisses, how its pitch and
  * loudness move in time, and the horn, throat or room it sounds through. No recordings.
  *
  * Sounds are saved by their place in this list ("Keys play" and the key each one sits on), so a new one may only
@@ -25,8 +25,12 @@ export interface Layer {
   drift?: [number, number]
   /** [times a second, half steps, seconds before it starts] */
   vib?: [number, number, number?]
-  /** loudness shaken: [times a second, depth 0..1, 1 = switched on and off instead of swaying] */
-  trem?: [number, number, number?]
+  /** loudness shaken: [times a second, depth 0..1, 1 = switched on and off instead of swaying, where in its swing it starts (0..1)] */
+  trem?: [number, number, number?, number?]
+  /** loudness that comes and goes by itself: [changes a second, depth 0..1] */
+  adrift?: [number, number]
+  /** what it sounds through wanders: [changes a second, octaves] */
+  fdrift?: [number, number]
   /** a second tone shaking the first (sine only): [times the pitch, how far] */
   fm?: [number, Curve]
   /** breath let through with the buzz */
@@ -104,7 +108,7 @@ const W = 'Wild'
 const PT = 'Party'
 const CT = 'Cartoon'
 
-export const FUN: FunSound[] = [
+const FIRST: FunSound[] = [
   // ------------------------------------------------------------ horns
   {
     name: 'Air horn', cat: H, g: 0.28, hold: 0.25,
@@ -484,3 +488,400 @@ export const FUN: FunSound[] = [
   },
   { name: 'UFO', cat: CT, g: 0.51, L: [{ s: 'sine', vib: [8, 4], trem: [16, 0.3], fm: [1.5, 0.8], hz: [0, 400, 1.2, 900, 1.6, 1400], a: [0, 0, 0.1, 1, 1.3, 0.9, 1.7, 0] }] },
 ]
+
+// ---------------------------------------------------------------- the second round
+
+const CM = 'Comedy'
+const V = 'Voices'
+const Z = 'Zoo'
+const CR = 'Crashes'
+const N = 'Nature'
+
+/** The shapes of a mouth: where its three resonances sit for each vowel. */
+const MOUTH: Record<string, [number, number, number]> = {
+  i: [300, 2300, 3000],
+  e: [450, 2000, 2700],
+  a: [800, 1250, 2600],
+  o: [500, 900, 2500],
+  u: [330, 850, 2400],
+  x: [620, 1200, 2500],
+  m: [250, 1100, 2200],
+}
+/** One syllable: the vowel ('_' for a rest), seconds, pitch at its start and end, and how loud. */
+type Syl = [string, number, number?, number?, number?]
+
+/**
+ * A cartoon voice saying nothing in particular: vowels run together (u into a is "wa", i into a is "ya"),
+ * with rests between words. `k` moves the whole mouth up or down: a small creature or a big one.
+ */
+function speak(syl: Syl[], k = 1, o: Partial<Layer> = {}): Layer {
+  const hz: number[] = []
+  const a: number[] = []
+  const f: number[][] = [[], [], []]
+  let t = 0
+  syl.forEach(([v, d, f0 = 200, f1 = f0, lvl = 1], i) => {
+    if (v !== '_') {
+      const first = i === 0 || syl[i - 1][0] === '_'
+      const last = i === syl.length - 1 || syl[i + 1][0] === '_'
+      const l = v === 'm' ? lvl * 0.4 : lvl
+      hz.push(t, f0, t + d, f1)
+      if (first) a.push(t, 0, t + Math.min(0.02, d * 0.3), l)
+      else a.push(t + Math.min(0.02, d * 0.3), l)
+      if (last) a.push(t + d * 0.7, l * 0.8, t + d, 0)
+      const m = MOUTH[v]
+      for (let n = 0; n < 3; n++) {
+        if (first) f[n].push(t, m[n] * k)
+        f[n].push(t + d * 0.35, m[n] * k, t + d * 0.85, m[n] * k)
+      }
+    }
+    t += d
+  })
+  return voice(hz, a, [[f[0], 5, 1], [f[1], 6, 0.8], [f[2], 5, 0.4]], o)
+}
+
+/** Something hard struck again and again: each strike rings until the next. */
+const strikes = (times: number[], ring: number, lvl: (i: number) => number = () => 1): number[] =>
+  times.flatMap((t, i) => {
+    const end = Math.min(t + ring, (times[i + 1] ?? 1e9) - 0.004)
+    return [t, 0, t + 0.003, lvl(i), t + (end - t) * 0.35, lvl(i) * 0.3, end, 0]
+  })
+
+/** Weather that goes on for as long as the pad is held: fades in, waits at one second, fades out. */
+const SWELL = [0, 0, 0.6, 1, 1.4, 1, 2.6, 0]
+
+const SECOND: FunSound[] = [
+  // ------------------------------------------------------------ comedy
+  {
+    name: 'Ahooga', cat: CM, g: 0.41, wild: 0.4,
+    L: [{ s: 'pulse', w: 0.25, jit: 0.01, drive: 3, trem: [38, 0.25], hz: [0, 180, 0.25, 430, 0.33, 440, 0.42, 300, 0.5, 290, 1.0, 300, 1.15, 200], a: [0, 0, 0.03, 1, 0.33, 1, 0.4, 0.5, 0.45, 1, 1.0, 1, 1.15, 0], bp: [[500, 2, 1], [1000, 3, 1], [2000, 3, 0.8], [3200, 2, 0.5]] }],
+  },
+  {
+    name: 'Party blower', cat: CM, g: 0.69,
+    L: [
+      { s: 'pulse', w: 0.1, jit: 0.025, drive: 2, trem: [27, 0.35], hz: [0, 300, 0.1, 380, 0.9, 400, 1.0, 330], a: [0, 0, 0.02, 1, 0.9, 0.9, 1.02, 0], bp: [[700, 4, 1], [1500, 5, 0.9], [2800, 4, 0.7], [4300, 3, 0.4]] },
+      { s: 'crackle', den: [0, 500, 0.5, 100, 1, 0], a: [0, 0.5, 0.5, 0.25, 1, 0], bp: [[3500, 1.5, 1], [6000, 1.5, 0.7]], g: 0.6 },
+      { s: 'noise', a: [1.05, 0, 1.08, 0.5, 1.22, 0], bp: [[[1.05, 3000, 1.2, 800], 3, 1]] },
+    ],
+  },
+  {
+    name: 'Kazoo', cat: CM, g: 0.49, hold: 0.3, wild: 0.3,
+    L: [{ s: 'pulse', w: 0.2, jit: 0.03, air: 0.3, drive: 2.5, vib: [5.5, 0.3, 0.3], trem: [90, 0.3], hz: [0, 330, 0.05, 349, 0.8, 349, 0.9, 330], a: [0, 0, 0.03, 1, 0.8, 1, 0.92, 0], bp: [[700, 3, 1], [1500, 4, 1], [2600, 4, 0.8], [3600, 3, 0.5]] }],
+  },
+  {
+    name: 'Whoopee cushion', cat: CM, g: 0.74,
+    L: [fart([0, 180, 0.1, 240, 0.5, 200, 0.9, 230, 1.2, 160, 1.32, 150, 1.42, 340], [0, 0, 0.02, 1, 1.2, 0.8, 1.44, 0], { w: 0.2, tilt: 3000, bp: [[400, 2.5, 1], [900, 3, 0.8], [1800, 3, 0.5], [3000, 2, 0.2]] })],
+  },
+  {
+    name: 'Ratchet', cat: CM, g: 1.89, hold: 0.4,
+    L: [{ s: 'pulse', w: 0.03, jit: 0.05, hz: [0, 24, 0.3, 30, 0.9, 30, 1.0, 20], a: [0, 0, 0.02, 1, 0.9, 1, 1.02, 0], bp: [[700, 6, 0.5], [1200, 10, 1], [2300, 9, 0.8], [3500, 8, 0.5]] }],
+  },
+  {
+    name: 'Slip and crash', cat: CM, g: 0.43,
+    L: [
+      ...whistle([0, 500, 0.35, 2200], [0, 0, 0.03, 1, 0.33, 1, 0.37, 0]),
+      { s: 'noise', a: [0.45, 0, 0.455, 1, 0.6, 0.4, 1.0, 0], lp: [0.45, 6000, 0.6, 1500, 1.0, 400], drive: 3 },
+      ...bell(0.45, 420, [[1, 0.6, 0.7], [2.31, 0.5, 0.5], [3.9, 0.4, 0.35]]),
+      { s: 'crackle', den: [0.5, 200, 1.2, 10], a: [0.5, 0.7, 1.3, 0], bp: [[1100, 9, 1], [1900, 9, 0.8], [3100, 8, 0.6]] },
+    ],
+  },
+  {
+    name: 'Tiptoe', cat: CM, g: 0.56, wild: 0.2,
+    L: (() => {
+      const notes = [523, 587, 659, 698, 784, 880, 988, 1047]
+      const times = notes.map((_, i) => i * 0.14)
+      const hz = (m: number) => each(times, (t, i) => [t, notes[i] * m, t + 0.13, notes[i] * m])
+      return [
+        { s: 'sine', hz: hz(1), a: each(times, (t) => [t, 0, t + 0.004, 1, t + 0.1, 0.1, t + 0.135, 0]) },
+        { s: 'sine', hz: hz(3.93), a: each(times, (t) => [t, 0, t + 0.003, 0.3, t + 0.04, 0]) },
+      ] as Layer[]
+    })(),
+  },
+  {
+    name: 'Bonk', cat: CM, g: 0.60,
+    L: [
+      { s: 'sine', hz: [0, 700, 0.01, 520], a: [0, 0, 0.002, 1, 0.06, 0.2, 0.12, 0] },
+      { s: 'sine', hz: [0, 1680, 0.01, 1250], a: [0, 0, 0.002, 0.5, 0.05, 0] },
+      { s: 'sine', hz: [0.08, 300, 0.6, 250], vib: [9, 2], a: [0.08, 0, 0.1, 0.5, 0.6, 0] },
+    ],
+  },
+  {
+    name: 'Magic twinkle', cat: CM, g: 0.36, wild: 0.2,
+    L: (() => {
+      const scale = [1047, 1175, 1319, 1568, 1760, 2093, 2349, 2637, 3136, 3520, 4186, 4699]
+      const part = (k: number): Layer => {
+        const idx = scale.map((_, i) => i).filter((i) => i % 4 === k)
+        return { s: 'sine', hz: idx.flatMap((i) => [i * 0.055, scale[i], i * 0.055 + 0.2, scale[i]]), a: strikes(idx.map((i) => i * 0.055), 0.6) }
+      }
+      return [part(0), part(1), part(2), part(3), { s: 'crackle', den: [0, 60, 0.7, 120, 1.3, 0], a: [0, 0.3, 0.7, 0.5, 1.4, 0], bp: [[7000, 10, 1], [9500, 10, 0.8]], g: 0.5 }] as Layer[]
+    })(),
+  },
+  {
+    name: 'Trumpet laugh', cat: CM, g: 0.52, wild: 0.2,
+    L: (() => {
+      const f = [466, 440, 415, 392, 349]
+      const times = [0, 0.2, 0.4, 0.6, 0.8]
+      const len = (i: number) => (i === 4 ? 0.65 : 0.16)
+      return [
+        {
+          s: 'saw', tilt: 5000, lpq: 2.5, trem: [30, 0.2], vib: [6, 0.4, 0.95],
+          hz: each(times, (t, i) => [t, f[i] * 1.03, t + 0.04, f[i], t + len(i), f[i] * (i === 4 ? 0.9 : 0.98)]),
+          a: each(times, (t, i) => puff(t, len(i), 1, 0.02, i === 4 ? 0.25 : 0.05)),
+          lp: each(times, (t, i) => [t, 500, t + 0.05, 2600, t + len(i), 600]),
+        },
+      ] as Layer[]
+    })(),
+  },
+
+  // ------------------------------------------------------------ voices
+  {
+    name: 'Duck talk', cat: V, g: 0.77,
+    L: [speak([['u', 0.05, 260, 250], ['a', 0.1, 250, 230], ['_', 0.04], ['u', 0.04, 250], ['a', 0.09, 240, 215], ['_', 0.04], ['u', 0.04, 270], ['e', 0.12, 280, 240], ['_', 0.1], ['u', 0.05, 230], ['a', 0.24, 260, 190]], 1.35, { s: 'pulse', w: 0.12, jit: 0.08, air: 0.25, trem: [47, 0.5], drive: 2 })],
+  },
+  {
+    name: 'Chipmunk', cat: V, g: 0.73,
+    L: [speak([['i', 0.06, 700, 760], ['a', 0.07, 760, 640], ['i', 0.05, 800, 820], ['u', 0.06, 620, 600], ['_', 0.05], ['e', 0.06, 680, 740], ['i', 0.05, 840, 800], ['a', 0.08, 700, 600], ['_', 0.05], ['u', 0.04, 650, 700], ['i', 0.06, 860, 880], ['e', 0.06, 760, 700], ['a', 0.14, 780, 560]], 1.6, { tilt: 7000, jit: 0.015, air: 0.1 })],
+  },
+  {
+    name: 'Giggle', cat: V, g: 2.59,
+    L: [
+      speak([0, 1, 2, 3, 4, 5].flatMap((i): Syl[] => [['i', 0.09, 560 - i * 22, 520 - i * 22, 1 - i * 0.1], ['_', 0.055]]), 1.25, { tilt: 5000, air: 0.5 }),
+      { s: 'noise', a: each([0, 1, 2, 3, 4, 5].map((i) => i * 0.145), (t) => [t, 0, t + 0.015, 0.5, t + 0.05, 0]), bp: [[2500, 2, 1], [4000, 2, 0.6]], g: 0.4 },
+    ],
+  },
+  {
+    name: 'Evil laugh', cat: V, g: 0.90,
+    L: [speak([['m', 0.12, 105, 110], ['u', 0.06, 115, 125], ['a', 0.2, 130, 145], ['_', 0.07], ['a', 0.16, 150, 140], ['_', 0.08], ['a', 0.16, 142, 132], ['_', 0.08], ['a', 0.16, 134, 124], ['_', 0.08], ['a', 0.7, 128, 85]], 0.85, { tilt: 2200, jit: 0.04, shim: 0.15, air: 0.35, drive: 2 })],
+  },
+  { name: 'Uh-oh', cat: V, g: 1.40, L: [speak([['x', 0.16, 330, 345], ['_', 0.07], ['o', 0.2, 255, 240], ['u', 0.12, 240, 222]], 1.15, { tilt: 4000 })] },
+  { name: 'Wheee', cat: V, g: 1.11, L: [speak([['u', 0.06, 400, 500], ['i', 0.25, 600, 900], ['i', 0.5, 900, 450]], 1.2, { tilt: 5000, vib: [6, 0.2, 0.3] })] },
+  { name: 'Yoo-hoo', cat: V, g: 1.58, L: [speak([['i', 0.05, 500, 700], ['u', 0.3, 700, 700], ['_', 0.05], ['u', 0.45, 525, 500]], 1.2, { tilt: 2500, air: 0.12 })] },
+  { name: 'Wow', cat: V, g: 1.16, L: [speak([['u', 0.1, 220, 300], ['a', 0.25, 320, 300], ['u', 0.22, 280, 180]], 1, { tilt: 3500 })] },
+  { name: 'Ouch', cat: V, g: 0.90, L: [speak([['a', 0.14, 420, 520], ['u', 0.18, 500, 300]], 1.1, { tilt: 5000, air: 0.1 })] },
+  {
+    name: 'Grumble', cat: V, g: 2.03,
+    L: [speak([['m', 0.1, 95, 100], ['x', 0.09, 110, 100], ['o', 0.08, 105, 95], ['m', 0.06, 92], ['u', 0.1, 100, 112], ['a', 0.08, 115, 100], ['_', 0.06], ['x', 0.07, 98, 104], ['m', 0.07, 96], ['o', 0.1, 108, 92], ['u', 0.09, 96, 100], ['x', 0.16, 104, 78]], 0.8, { tilt: 1500, jit: 0.08, shim: 0.2, air: 0.15 })],
+  },
+
+  // ------------------------------------------------------------ zoo
+  {
+    name: 'Donkey', cat: Z, g: 0.80,
+    L: [
+      voice(
+        [0, 520, 0.25, 640, 0.42, 600, 0.5, 230, 0.9, 200, 1.1, 170, 1.25, 540, 1.45, 650, 1.6, 610, 1.68, 220, 2.0, 190, 2.25, 160],
+        [...puff(0, 0.42, 0.8), ...puff(0.5, 0.62), ...puff(1.25, 0.36, 0.8), ...puff(1.68, 0.6)],
+        [[[0, 900, 0.42, 900, 0.5, 600, 1.1, 600, 1.25, 900, 1.6, 900, 1.68, 600], 4, 1], [[0, 2000, 0.42, 2000, 0.5, 1100, 1.1, 1100, 1.25, 2000, 1.6, 2000, 1.68, 1100], 4, 0.8], [2800, 4, 0.5]],
+        { jit: 0.12, shim: 0.25, air: 0.7, drive: 2.5 },
+      ),
+    ],
+  },
+  {
+    name: 'Goat', cat: Z, g: 1.97,
+    L: [voice([0, 480, 0.08, 560, 0.45, 520, 0.6, 430], [0, 0, 0.03, 1, 0.45, 0.9, 0.6, 0], [[900, 5, 1], [1900, 6, 0.9], [2900, 5, 0.6]], { jit: 0.06, trem: [12, 0.6], vib: [12, 0.5], air: 0.2 })],
+  },
+  {
+    name: 'Turkey', cat: Z, g: 1.27,
+    L: [voice([0, 650, 0.1, 560, 0.6, 300], [0, 0, 0.02, 1, 0.5, 0.8, 0.65, 0], [[[0, 1300, 0.6, 800], 5, 1], [2400, 5, 0.8], [3300, 4, 0.5]], { jit: 0.06, trem: [15, 0.85], air: 0.3 })],
+  },
+  {
+    name: 'Goose', cat: Z, g: 0.79,
+    L: [{ s: 'pulse', w: 0.15, jit: 0.05, air: 0.3, hz: each([0, 0.34], (t) => [t, 380, t + 0.05, 385, t + 0.06, 520, t + 0.24, 470]), a: each([0, 0.34], (t) => puff(t, 0.24)), bp: [[1000, 5, 1], [1900, 5, 0.9], [3000, 4, 0.5]] }],
+  },
+  {
+    name: 'Seagull', cat: Z, g: 0.70,
+    L: [voice(each([0, 0.42, 0.76, 1.04, 1.28], (t) => [t, 1100, t + 0.06, 1900, t + 0.22, 1300]), each([0, 0.42, 0.76, 1.04, 1.28], (t, i) => puff(t, 0.23, 1 - i * 0.1, 0.015, 0.06)), [[2000, 4, 1], [3200, 4, 0.9], [4500, 4, 0.5]], { jit: 0.05, air: 0.3 })],
+  },
+  {
+    name: 'Lion', cat: Z, g: 0.70,
+    L: [
+      { s: 'pulse', w: 0.3, jit: 0.22, shim: 0.4, air: 1, drift: [8, 2], drive: 3, hz: [0, 60, 0.3, 85, 1.2, 75, 1.8, 50], a: [0, 0, 0.25, 1, 1.2, 0.9, 1.9, 0], bp: [[[0, 350, 0.4, 550, 1.9, 350], 3, 1], [[0, 800, 0.4, 1100, 1.9, 750], 3, 0.8], [2300, 3, 0.4]] },
+      { s: 'noise', a: [0, 0, 0.25, 0.3, 1.2, 0.3, 1.9, 0], lp: 900, adrift: [9, 0.6] },
+    ],
+  },
+  {
+    name: 'Mosquito', cat: Z, g: 0.99, hold: 0.4,
+    L: [{ s: 'saw', tilt: 5000, drift: [4, 1.2], vib: [1.3, 1.5], trem: [2.3, 0.6], hz: [0, 520, 0.3, 640, 1.0, 600, 1.3, 540], a: [0, 0, 0.3, 1, 1.0, 0.8, 1.4, 0], bp: [[1300, 2, 1], [2600, 2, 0.7]] }],
+  },
+  {
+    name: 'Mouse', cat: Z, g: 0.80,
+    L: [{ s: 'saw', tilt: 9000, hz: each([0, 0.13, 0.24, 0.42], (t) => [t, 3200, t + 0.03, 4600, t + 0.07, 3600]), a: each([0, 0.13, 0.24, 0.42], (t) => puff(t, 0.08, 1, 0.006, 0.02)), bp: [[4200, 3, 1], [6500, 3, 0.7]] }],
+  },
+  {
+    name: 'Parrot', cat: Z, g: 0.52,
+    L: [voice([0, 900, 0.05, 1500, 0.3, 1300, 0.4, 900, 0.55, 1000, 0.6, 1600, 0.75, 1100], [...puff(0, 0.42), ...puff(0.55, 0.2)], [[1800, 3.5, 1], [2900, 3.5, 0.9], [4200, 3, 0.6]], { jit: 0.14, shim: 0.3, air: 0.8, drive: 2.5 })],
+  },
+  {
+    name: 'Woodpecker', cat: Z, g: 2.66,
+    L: [{ s: 'pulse', w: 0.02, hz: [0, 21, 0.5, 24], a: [0, 0, 0.01, 1, 0.5, 0.8, 0.56, 0], bp: [[900, 12, 1], [1700, 10, 0.6], [2600, 8, 0.3]] }],
+  },
+
+  // ------------------------------------------------------------ crashes
+  {
+    name: 'Glass smash', cat: CR, g: 0.52,
+    L: [
+      { s: 'noise', hp: 2500, a: [0, 1, 0.03, 0.3, 0.15, 0] },
+      ...bell(0, 2100, [[1, 0.6, 0.5], [1.47, 0.5, 0.4], [2.09, 0.4, 0.35], [2.56, 0.3, 0.25]]),
+      { s: 'crackle', den: [0.03, 300, 0.5, 60, 1.2, 5], a: [0.03, 0.8, 1.3, 0], bp: [[3100, 12, 0.6], [4200, 14, 1], [6100, 14, 0.9], [7900, 12, 0.8]] },
+    ],
+  },
+  {
+    name: 'Car crash', cat: CR, g: 0.29,
+    L: [
+      { s: 'noise', a: [0, 0, 0.05, 0.8, 0.5, 1, 0.55, 0], bp: [[[0, 1900, 0.5, 1400], 14, 1], [[0, 3100, 0.5, 2500], 10, 0.5]], fdrift: [20, 0.05] },
+      { s: 'noise', a: [0.55, 0, 0.555, 1, 0.8, 0.4, 1.4, 0], lp: [0.55, 6000, 0.75, 800, 1.3, 200], drive: 4, g: 1.5 },
+      { s: 'sine', hz: [0.55, 90, 0.8, 40], a: [0.55, 0, 0.555, 1, 0.9, 0] },
+      ...bell(0.55, 310, [[1, 0.5, 0.6], [2.76, 0.4, 0.4], [5.4, 0.3, 0.3]]),
+      { s: 'crackle', den: [0.65, 250, 1.6, 10], a: [0.65, 0.6, 1.7, 0], bp: [[4200, 14, 1], [6100, 14, 0.9], [2600, 9, 0.6]] },
+    ],
+  },
+  {
+    name: 'Pots and pans', cat: CR, g: 0.72,
+    L: (() => {
+      const a = [0, 0.22, 0.52, 0.8]
+      const b = [0.13, 0.4, 0.62, 1.0]
+      return [
+        ...[1, 2.31, 3.9].map((r): Layer => ({ s: 'sine', hz: 420 * r, a: strikes(a, 0.5 / r, (i) => 1 - i * 0.15), g: 0.7 / r })),
+        ...[1, 2.6, 4.3].map((r): Layer => ({ s: 'sine', hz: 660 * r, a: strikes(b, 0.45 / r, (i) => 1 - i * 0.15), g: 0.6 / r })),
+        { s: 'noise', hp: 1500, a: strikes([...a, ...b].sort((x, y) => x - y), 0.03), g: 0.6 },
+      ] as Layer[]
+    })(),
+  },
+  {
+    name: 'Explosion', cat: CR, g: 0.26,
+    L: [
+      { s: 'noise', a: [0, 0, 0.004, 1, 0.25, 0.6, 1.6, 0], lp: [0, 5000, 0.15, 900, 1.2, 90], drive: 4, g: 1.6 },
+      { s: 'sine', hz: [0, 95, 0.6, 32], a: [0, 0, 0.01, 1, 1.1, 0], g: 1.5 },
+      { s: 'crackle', den: [0.2, 120, 1.5, 10], a: [0.2, 0.4, 1.8, 0], bp: [[1500, 2, 1], [3500, 2, 0.6]] },
+      { s: 'noise', lp: 200, adrift: [6, 0.7], a: [0.1, 0, 0.4, 1, 2.4, 0], g: 1.5 },
+    ],
+  },
+  {
+    name: 'Door slam', cat: CR, g: 0.52,
+    L: [
+      { s: 'sine', hz: [0, 140, 0.06, 70], a: [0, 0, 0.002, 1, 0.14, 0] },
+      { s: 'noise', a: [0, 1, 0.1, 0.2, 0.25, 0], lp: [0, 3000, 0.08, 500] },
+      { s: 'pulse', w: 0.05, hz: 45, a: [0.05, 0.4, 0.3, 0], bp: [[2200, 10, 1], [3400, 8, 0.6]] },
+    ],
+  },
+  {
+    name: 'Tumble', cat: CR, g: 0.49,
+    L: (() => {
+      const times = [0, 0.14, 0.3, 0.42, 0.6, 0.72, 0.95, 1.25]
+      const f = [150, 110, 170, 95, 140, 120, 160, 90]
+      return [
+        { s: 'sine', hz: each(times, (t, i) => [t, f[i], t + 0.06, f[i] * 0.55, t + 0.11, f[i] * 0.5]), a: strikes(times, 0.11) },
+        { s: 'noise', a: strikes(times, 0.07), bp: [[600, 2, 1], [1500, 2, 0.5]] },
+        ...bell(0.6, 520, [[1, 0.4, 0.4], [2.31, 0.3, 0.3]]),
+        { s: 'noise', a: [1.25, 0, 1.255, 1, 1.4, 0.4, 1.8, 0], lp: [1.25, 5000, 1.4, 1200, 1.8, 400], drive: 3 },
+        { s: 'crackle', den: [1.3, 150, 2, 10], a: [1.3, 0.6, 2.1, 0], bp: [[1100, 9, 1], [1900, 9, 0.8], [3100, 8, 0.6]] },
+      ] as Layer[]
+    })(),
+  },
+  {
+    name: 'Timber', cat: CR, g: 0.35,
+    L: [
+      { s: 'pulse', w: 0.1, jit: 0.15, hz: [0, 18, 0.5, 40, 0.9, 90], a: [0, 0, 0.05, 0.8, 0.85, 1, 0.95, 0], bp: [[700, 9, 1], [1300, 8, 0.8], [2100, 7, 0.5]] },
+      { s: 'noise', a: [0.9, 0, 1.25, 0.6, 1.35, 0], bp: [[[0.9, 400, 1.3, 1500], 2, 1]] },
+      { s: 'sine', hz: [1.35, 80, 1.6, 35], a: [1.35, 0, 1.355, 1, 1.7, 0], g: 1.4 },
+      { s: 'crackle', den: [1.35, 400, 2.2, 20], a: [1.35, 1, 2.3, 0], bp: [[900, 2, 1], [2500, 2, 0.7]] },
+    ],
+  },
+  {
+    name: 'Punch', cat: CR, g: 0.44,
+    L: [
+      { s: 'noise', a: [0, 0, 0.09, 0.4, 0.12, 0], bp: [[[0, 500, 0.12, 2500], 2, 1]] },
+      { s: 'sine', hz: [0.12, 160, 0.17, 60], a: [0.12, 0, 0.122, 1, 0.22, 0], g: 1.3 },
+      { s: 'noise', a: [0.12, 1, 0.15, 0.3, 0.2, 0], bp: [[1200, 1, 1]], drive: 3 },
+    ],
+  },
+  {
+    name: 'Clang', cat: CR, g: 0.35, wild: 0.4,
+    L: [...bell(0, 880, [[1, 1, 1.8], [1.51, 0.7, 1.4], [2.66, 0.6, 1.0], [3.84, 0.4, 0.7], [5.1, 0.3, 0.4]]), { s: 'noise', hp: 3000, a: [0, 1, 0.01, 0] }],
+  },
+  {
+    name: 'Dishes', cat: CR, g: 0.69,
+    L: (() => {
+      const times = [0, 0.07, 0.16, 0.22, 0.33, 0.41, 0.56, 0.74]
+      return [
+        { s: 'sine', hz: 1650, a: strikes(times.filter((_, i) => i % 3 === 0), 0.12) },
+        { s: 'sine', hz: 2380, a: strikes(times.filter((_, i) => i % 3 === 1), 0.1) },
+        { s: 'sine', hz: 3120, a: strikes(times.filter((_, i) => i % 3 === 2), 0.09) },
+        { s: 'noise', hp: 2000, a: strikes(times, 0.025), g: 0.8 },
+        { s: 'crackle', den: [0.1, 250, 0.9, 30, 1.3, 0], a: [0.1, 0.7, 1.4, 0], bp: [[1800, 9, 1], [2600, 9, 0.9], [3900, 9, 0.7]] },
+      ] as Layer[]
+    })(),
+  },
+
+  // ------------------------------------------------------------ nature: held for as long as you like
+  {
+    name: 'Rain', cat: N, g: 0.92, hold: 1,
+    L: [
+      { s: 'crackle', den: 2500, hp: 2000, a: SWELL, bp: [[5000, 1, 1], [9000, 1, 0.7]] },
+      { s: 'noise', a: SWELL, bp: [[3000, 0.7, 1]], adrift: [0.7, 0.3], g: 0.25 },
+    ],
+  },
+  {
+    name: 'Downpour', cat: N, g: 0.84, hold: 1,
+    L: [
+      { s: 'crackle', den: 6000, hp: 1200, a: SWELL, bp: [[4000, 0.8, 1], [8000, 1, 0.8]] },
+      { s: 'crackle', den: 300, a: SWELL, bp: [[700, 3, 1], [1300, 3, 0.7]], g: 0.8 },
+      { s: 'noise', a: SWELL, lp: 400, adrift: [0.8, 0.4], g: 0.8 },
+    ],
+  },
+  {
+    name: 'Wind', cat: N, g: 3.03, hold: 1,
+    L: [{ s: 'noise', a: SWELL, bp: [[500, 3, 1], [1000, 2, 0.4]], fdrift: [0.4, 1.2], adrift: [0.5, 0.5] }],
+  },
+  {
+    name: 'Howling wind', cat: N, g: 4.69, hold: 1,
+    L: [
+      { s: 'noise', a: SWELL, bp: [[700, 14, 1], [1400, 20, 0.35]], fdrift: [0.6, 0.9], adrift: [0.6, 0.6] },
+      { s: 'noise', a: SWELL, bp: [[400, 1.5, 1]], fdrift: [0.4, 0.8], adrift: [0.5, 0.5], g: 0.5 },
+    ],
+  },
+  {
+    name: 'Fire', cat: N, g: 0.94, hold: 1,
+    L: [
+      { s: 'crackle', den: 25, hp: 800, a: SWELL, bp: [[2500, 1.5, 1], [5000, 1.5, 0.8]], g: 1.2 },
+      { s: 'crackle', den: 400, a: SWELL, bp: [[1200, 1, 1]], g: 0.3 },
+      { s: 'noise', a: SWELL, lp: 250, adrift: [3, 0.6], g: 1.2 },
+    ],
+  },
+  {
+    name: 'Thunder', cat: N, g: 1.28,
+    L: [
+      { s: 'noise', a: [0, 0, 0.005, 1, 0.12, 0.3, 0.5, 0], lp: [0, 6000, 0.3, 800] },
+      { s: 'noise', a: [0.05, 0, 0.3, 1, 1.2, 0.5, 1.8, 0.8, 2.6, 0.3, 4.2, 0], lp: [0, 400, 4, 120], adrift: [5, 0.8], drive: 2, g: 2 },
+    ],
+  },
+  {
+    name: 'Sea waves', cat: N, g: 2.83, hold: 1,
+    L: [
+      { s: 'noise', a: SWELL, lp: 600, fdrift: [0.3, 0.5], trem: [0.2, 0.85, 0, 0.75] },
+      { s: 'noise', a: SWELL, hp: 3000, trem: [0.2, 0.95, 0, 0.6], g: 0.35 },
+    ],
+  },
+  {
+    name: 'Stream', cat: N, g: 2.50, hold: 1,
+    L: [
+      { s: 'noise', a: SWELL, bp: [[1500, 4, 1], [3200, 5, 0.7]], fdrift: [6, 0.8], g: 0.6 },
+      { s: 'crackle', den: 150, a: SWELL, bp: [[900, 10, 1], [1400, 10, 1], [2100, 10, 0.8]], fdrift: [9, 0.5] },
+    ],
+  },
+  {
+    name: 'Night', cat: N, g: 0.51, hold: 1,
+    L: [
+      { s: 'sine', hz: 4700, a: SWELL, trem: [45, 0.9] },
+      { s: 'sine', hz: 3900, a: SWELL, trem: [3.2, 1, 1], g: 0.6 },
+      { s: 'pulse', w: 0.06, hz: 62, a: SWELL, trem: [0.9, 1, 1], bp: [[1100, 9, 1]], g: 0.5 },
+      { s: 'noise', a: SWELL, lp: 500, g: 0.15 },
+    ],
+  },
+  {
+    name: 'Drips', cat: N, g: 6.00, hold: 1,
+    L: [{ s: 'crackle', den: 3.5, a: SWELL, bp: [[1400, 25, 1], [2100, 25, 0.7]], fdrift: [4, 0.4] }],
+  },
+]
+
+/** The groups in the order their tabs stand. */
+const ORDER = [H, CM, PT, CT, V, B, F, Z, W, CR, N]
+export const FUN: FunSound[] = [...FIRST, ...SECOND].sort((x, y) => ORDER.indexOf(x.cat) - ORDER.indexOf(y.cat))

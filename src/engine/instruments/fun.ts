@@ -3,7 +3,7 @@
  * a few voices described in funsounds.ts (what buzzes or hisses, how its pitch and loudness move, what throat
  * or horn it sounds through), so there are no recordings. No two hits come out quite the same.
  *
- * Each sound sits on a key of its own, from C1 up. Or one sound can be spread over the whole keyboard and
+ * Each sound sits on a key of its own, from the lowest C up. Or one sound can be spread over the whole keyboard and
  * played as a tune ("Keys play").
  */
 import { EXP2_FRAC, EXP2_INT, makeGTable, tanhFast, TAU } from '../dsp/dsp'
@@ -11,7 +11,7 @@ import { Base, E, P, type ParamDef, type PluginDef, type PluginDSP, type Preset 
 import { FUN, type Curve, type Layer } from './funsounds'
 
 /** The key of the first sound; the rest follow one key each. */
-export const FUN_BASE = 36
+export const FUN_BASE = 12
 /** In "Keys play" one sound: the key that plays it as it is. */
 export const FUN_ROOT = 60
 export const FUN_NAMES = FUN.map((s) => s.name)
@@ -69,6 +69,11 @@ interface Ready {
   tremHz: number
   tremAmt: number
   tremSharp: boolean
+  tremAt: number
+  fdHz: number
+  fdAmt: number
+  adHz: number
+  adAmt: number
   fmRatio: number
   air: number
   nbp: number
@@ -110,6 +115,11 @@ function ready(l: Layer): Ready {
     tremHz: l.trem?.[0] ?? 0,
     tremAmt: l.trem?.[1] ?? 0,
     tremSharp: !!l.trem?.[2],
+    tremAt: l.trem?.[3] ?? -1,
+    fdHz: l.fdrift?.[0] ?? 0,
+    fdAmt: l.fdrift?.[1] ?? 0,
+    adHz: l.adrift?.[0] ?? 0,
+    adAmt: l.adrift?.[1] ?? 0,
     fmRatio: l.fm?.[0] ?? 0,
     air: l.air ?? 0,
     nbp: Math.min(MAX_BP, bp.length),
@@ -149,7 +159,8 @@ const VOICES = 10
 // per-layer state (Float64Array): see LayerState
 const S_PH = 0, S_MPH = 1, S_JM = 2, S_SM = 3, S_A = 4, S_DA = 5, S_INC = 6, S_FMI = 7, S_DEN = 8, S_CENV = 9
 const S_LPG = 10, S_LP1 = 11, S_LP2 = 12, S_HPZ = 13, S_TZ = 14, S_VIB = 15, S_TREM = 16, S_DRIFT = 17, S_DRIFT_TO = 18, S_DRIFT_PH = 19
-const S_BPG = 20 // g of each band
+const S_FD = 20, S_FD_TO = 21, S_FD_PH = 22, S_AD = 23, S_AD_TO = 24, S_AD_PH = 25
+const S_BPG = 26 // g of each band
 const S_BP1 = S_BPG + MAX_BP // state 1 of each band
 const S_BP2 = S_BP1 + MAX_BP
 const S_SIZE = S_BP2 + MAX_BP
@@ -292,7 +303,7 @@ class Fun extends Base implements PluginDSP {
       st[S_PH] = Math.abs(this.rnd())
       st[S_JM] = 1
       st[S_SM] = 1
-      st[S_TREM] = s.layers[i].tremSharp ? 0 : Math.abs(this.rnd())
+      st[S_TREM] = s.layers[i].tremAt >= 0 ? s.layers[i].tremAt : s.layers[i].tremSharp ? 0 : Math.abs(this.rnd())
       v.cur[i].fill(0)
     }
   }
@@ -361,14 +372,34 @@ class Fun extends Base implements PluginDSP {
         const w = l.tremSharp ? (st[S_TREM] < 0.4 ? 1 : 0) : 0.5 + 0.5 * Math.sin(TAU * st[S_TREM])
         a *= 1 - l.tremAmt * (1 - w)
       }
+      if (l.adHz > 0) {
+        // loudness that comes and goes by itself: gusts, a fire, a swell
+        st[S_AD_PH] += l.adHz * dt
+        if (st[S_AD_PH] >= 1) {
+          st[S_AD_PH] -= 1
+          st[S_AD_TO] = Math.abs(this.rnd()) * l.adAmt
+        }
+        st[S_AD] += (st[S_AD_TO] - st[S_AD]) * Math.min(1, l.adHz * dt * 3)
+        a *= 1 - st[S_AD]
+      }
+      let fo = vv[3]
+      if (l.fdHz > 0) {
+        st[S_FD_PH] += l.fdHz * dt
+        if (st[S_FD_PH] >= 1) {
+          st[S_FD_PH] -= 1
+          st[S_FD_TO] = this.rnd() * l.fdAmt
+        }
+        st[S_FD] += (st[S_FD_TO] - st[S_FD]) * Math.min(1, l.fdHz * dt * 3)
+        fo += st[S_FD]
+      }
       st[S_DA] = (a - st[S_A]) / CT
       const fm = c[C_FM]
       if (fm) st[S_FMI] = this.at(fm, cur, C_FM, t)
       const den = c[C_DEN]
       if (den) st[S_DEN] = (this.at(den, cur, C_DEN, t) * vv[4]) / sr
       const lp = c[C_LP]
-      if (lp) st[S_LPG] = this.g(this.at(lp, cur, C_LP, t) + vv[3])
-      for (let b = 0; b < l.nbp; b++) st[S_BPG + b] = this.g(this.at(c[C_BP + b]!, cur, C_BP + b, t) + vv[3])
+      if (lp) st[S_LPG] = this.g(this.at(lp, cur, C_LP, t) + fo)
+      for (let b = 0; b < l.nbp; b++) st[S_BPG + b] = this.g(this.at(c[C_BP + b]!, cur, C_BP + b, t) + fo)
     }
     // a sound that can be held waits at its hold point for as long as the key is down
     if (!(v.held && s.hold >= 0 && t >= s.hold)) vv[0] = t + dt * vv[4]
@@ -567,6 +598,9 @@ const presets: Preset[] = [
   tune('Boing Bass', 'Boing', { tune: 0 }),
   tune('Cuckoo Clock', 'Cuckoo'),
   tune('Frog Pond', 'Frog'),
+  tune('Kazoo Solo', 'Kazoo'),
+  tune('Chipmunk Choir', 'Chipmunk', { tune: -5 }),
+  tune('Duck Opera', 'Duck talk'),
 ]
 
 export const fun: PluginDef = {
@@ -574,7 +608,7 @@ export const fun: PluginDef = {
   name: 'Fun',
   kind: 'inst',
   cat: 'Fun',
-  desc: 'A box of sixty sound effects: air horns and party horns, farts and burps, farm and wild animals, applause, fireworks, boings and splats. Each on a pad of its own, never the same twice, or one sound spread over the keys to play a tune with.',
+  desc: 'A box of sound effects, over a hundred of them: horns and party blowers, cartoon voices, farts and burps, farm, zoo and wild animals, crashes, applause and fireworks, rain, wind and fire. Each on a pad of its own, never the same twice, or one sound spread over the keys to play a tune with.',
   params,
   presets,
   create: (sr) => new Fun(sr),

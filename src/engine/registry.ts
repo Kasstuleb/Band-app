@@ -1,3 +1,4 @@
+import { cartoon } from './effects/cartoon'
 import { tapedelay } from './effects/delay'
 import { amp, bitcrusher, fuzz, overdrive } from './effects/drive'
 import { compressor, deesser, eq, gate, limiter } from './effects/dynamics'
@@ -54,6 +55,7 @@ export const PLUGINS: PluginDef[] = [
   fuzz,
   octaver,
   harmony,
+  cartoon,
   bitcrusher,
   tape,
   amp,

@@ -10,6 +10,7 @@ import { audioClip, instTrack, midiClip, note } from '../core/factory'
 import { isOnboardMic, isTabletMic, takeGain } from '../core/level'
 import { KEY_DEFAULT, loopBeats, loopNotes, type Loop, type LoopNote } from '../core/loops'
 import { detectPitch } from '../core/pitch'
+import { FUN_BASE, FUN_NAMES } from '../engine/instruments/fun'
 import { barBeats, beatsToSec, DRUM_NOTES, floorTo, secToBeats, STEP, stepBeat, uid } from '../core/time'
 import type { ID, Note, Project, Track } from '../core/types'
 import { encodeWav } from '../core/wav'
@@ -826,9 +827,10 @@ class Host {
       hit(56, 1520, 80, 80)
     } else if (kind === 'fun') {
       // a party horn, a dog and a boing
-      hit(37, 0, 200)
-      hit(56, 750, 200)
-      hit(86, 1400, 200)
+      const pad = (name: string) => FUN_BASE + FUN_NAMES.indexOf(name)
+      hit(pad('Party horn'), 0, 200)
+      hit(pad('Dog'), 750, 200)
+      hit(pad('Boing'), 1400, 200)
     } else if (kind === 'bass') {
       hit(36, 0, 260)
       hit(48, 300, 160, 90)
