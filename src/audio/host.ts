@@ -18,6 +18,8 @@ import { AUDITION_ID, clipsMsg, songMsg, trackMsg, type FromEngine, type ToEngin
 import type { StretchDone, StretchJob } from '../engine/stretch.worker'
 import workletUrl from '../engine/worklet.ts?worker&url'
 import { getAudio, putAudio } from '../state/audiostore'
+import { onPacks, packsReady } from '../state/packs'
+import { PackFeed } from './packs'
 import { builtinAudio } from '../core/drumkit'
 import { anyClip } from '../core/ops'
 import { store } from '../state/store'
@@ -74,6 +76,7 @@ class Host {
 
   private tickAt = 0
   private loading = new Set<ID>()
+  private packs = new PackFeed(() => this.ctx, (m, transfer) => this.post(m, transfer))
   private sent: Project | null = null
   private sentTracks = new Map<ID, Track>()
   private recNotes = new Map<ID, RecNotes>()
@@ -121,9 +124,12 @@ class Host {
     await ctx.resume()
     this.sent = null
     this.sentTracks.clear()
+    this.packs.reset()
     this.sync()
     if (!this.subscribed) {
       this.subscribed = true
+      onPacks(() => this.packs.want(store.project))
+      void packsReady()
       store.subscribe(() => this.sync())
     }
     const wake = () => this.wake()
@@ -182,6 +188,7 @@ class Host {
     }
     this.sent = p
     this.ensureAudio(p)
+    this.packs.want(p)
   }
 
   /** Ids of all audio files a project refers to. */
@@ -559,6 +566,7 @@ class Host {
     const t = instTrack(l.inst, l.preset, 'Loop', 0)
     t.id = AUDITION
     this.post(trackMsg(t))
+    this.packs.want(p, t.inst)
     const notes = loopNotes(l, p.key ?? KEY_DEFAULT)
     const len = loopBeats(l)
     this.au = { loop: l.id, notes, len, i: 0, cycleAt: this.ctx.currentTime + 0.08, inSong: this.playing }

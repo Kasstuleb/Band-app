@@ -20,6 +20,7 @@ import { Choice, Icon, IconBtn, Knob, Seg, useFrame } from './controls'
 import { SamplerEditor } from './SamplerEditor'
 import { showLane } from './Automation'
 import { toggleAutoWrite } from './autowrite'
+import { PACK_TYPES } from './PackHint'
 import { openMenu } from './ContextMenu'
 
 // ---------------------------------------------------------------- parameters
@@ -223,7 +224,7 @@ function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState
               type="button"
               className="btn small primary"
               onClick={async () => {
-                const files = await pickFile(AUDIO_TYPES + ',.zip,application/zip,.sfz', true)
+                const files = await pickFile(PACK_TYPES, true)
                 if (files.length) await importSoundPack(files)
               }}
             >

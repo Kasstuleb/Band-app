@@ -9,6 +9,7 @@ import { DRUM_NOTES, MAX_SWING, STEP, faderToGain } from '../core/time'
 import type { AudioClip, AutoLane, Clip, ID, Note, Pattern, PluginState, Send } from '../core/types'
 import { Limiter, TAU } from './dsp/dsp'
 import { fromNorm, type AudioData, type PluginDef, type PluginDSP } from './plugin'
+import type { PackSound } from '../core/pack'
 import { getPlugin } from './registry'
 
 export const BLOCK = 128
@@ -78,6 +79,8 @@ export type ToEngine =
   | { t: 'unschedule'; id: ID; off?: boolean }
   | { t: 'audio'; id: ID; ch: Float32Array[]; sr: number }
   | { t: 'rmAudio'; id: ID }
+  /** recordings for an instrument that comes with the app (core/pack.ts): `fresh` forgets the ones it had, `drop` some of them */
+  | { t: 'pack'; id: string; data: unknown; files: Record<string, PackSound>; drop?: string[]; fresh?: boolean }
   | { t: 'launch'; id: ID; slot: number; now?: boolean }
   | { t: 'param'; id: ID; plugin: ID; param: string; v: number }
   | { t: 'panic' }
@@ -177,6 +180,7 @@ export class Engine {
   private buses: RTrack[] = []
   private anySolo = false
   private pool = new Map<ID, AudioData>()
+  private packs = new Map<string, { data: unknown; files: Map<string, PackSound> }>()
   // song
   bpm = 120
   private spb: number
@@ -341,6 +345,14 @@ export class Engine {
       case 'rmAudio':
         this.pool.delete(m.id)
         break
+      case 'pack': {
+        const files = (!m.fresh && this.packs.get(m.id)?.files) || new Map<string, PackSound>()
+        for (const k of m.drop ?? []) files.delete(k)
+        for (const [k, f] of Object.entries(m.files)) files.set(k, f)
+        this.packs.set(m.id, { data: m.data, files })
+        this.eachPlugin((p) => p.def.pack?.id === m.id && this.givePack(p))
+        break
+      }
       case 'noteAt': {
         const tr = this.tracks.get(m.id)
         if (tr && tr.sched.length < 4096) tr.sched.push(m.frame, m.vel > 0 ? 1 : 0, m.note, m.vel)
@@ -422,6 +434,11 @@ export class Engine {
     for (const f of this.masterFx) fn(f)
   }
 
+  private givePack(p: Inst) {
+    const pack = p.def.pack && this.packs.get(p.def.pack.id)
+    if (pack) p.dsp.pack?.(pack.data, (k) => pack.files.get(k))
+  }
+
   private syncPlugin(cur: Inst | null, st: PluginState): Inst | null {
     let inst = cur && cur.id === st.id && cur.type === st.type ? cur : null
     if (!inst) {
@@ -429,6 +446,7 @@ export class Engine {
       if (!def) return null
       inst = new Inst(st.id, def, def.create(this.sr))
       inst.dsp.tempo?.(this.bpm)
+      this.givePack(inst)
     }
     for (const d of inst.def.params) {
       const v = st.params[d.id] ?? d.def

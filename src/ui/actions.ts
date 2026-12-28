@@ -1,6 +1,8 @@
 /** Edits shared by several components. */
 import { assignKit, DRUM_IDS, kitOf, voiceFor, type DrumKitData } from '../core/drumkit'
+import { matchFiles, PACK_FILE, readPack, type PackInfo } from '../core/pack'
 import { planPack } from '../core/soundpack'
+import { installPack } from '../state/packs'
 import { newZone } from '../core/sampler'
 import { saveItem } from '../state/library'
 import { host } from '../audio/host'
@@ -738,6 +740,29 @@ export function setDrumSource(trackId: ID, voice: number, src: number): void {
   })
 }
 
+/** Recordings for instruments that come with the app: kept on this device, and heard at once in every song. */
+async function installOwn(own: { info: PackInfo; root: string }[], blobs: Map<string, Blob>): Promise<void> {
+  const done: string[] = []
+  for (const { info, root } of own) {
+    const files = matchFiles(info, root, blobs)
+    if (!files.size) {
+      ui.toast(`${info.name}: its sound files did not come along. Pick the zip itself, or everything in its folder.`, 7000)
+      continue
+    }
+    ui.toast(`Bringing in ${info.name}…`, 4000)
+    try {
+      await installPack(info, files)
+      done.push(info.name)
+    } catch {
+      ui.toast(`${info.name} could not be kept. This device may be short of space.`, 7000)
+    }
+  }
+  if (done.length) {
+    ui.set({ dialog: null })
+    ui.toast(`${done.join(' and ')} ${done.length > 1 ? 'are' : 'is'} on this device now, in all your songs.`, 6000)
+  }
+}
+
 /**
  * Bring in a sound pack: a zip (or a handful of files) of samples. Every folder in it becomes an instrument track:
  * a drum kit, a keyboard that plays the sampled notes across the keys, or pads. An .sfz file in the pack decides
@@ -747,6 +772,12 @@ export async function importSoundPack(picked: File[]): Promise<void> {
   const blobs = new Map<string, Blob>()
   const sfz: Record<string, string> = {}
   let packName = 'Sound pack'
+  /** packs for the app's own instruments, and the folder of the zip each is in */
+  const own: { info: PackInfo; root: string }[] = []
+  const note = (path: string, text: string) => {
+    const info = readPack(text)
+    if (info) own.push({ info, root: path.slice(0, path.length - PACK_FILE.length) })
+  }
   for (const f of picked) {
     if (/\.zip$/i.test(f.name)) {
       packName = f.name.replace(/\.zip$/i, '')
@@ -762,10 +793,13 @@ export async function importSoundPack(picked: File[]): Promise<void> {
         if (name.startsWith('._') || path.includes('__MACOSX') || !data.length) continue
         if (AUDIO_EXT.test(name)) blobs.set(path, new Blob([data as Uint8Array<ArrayBuffer>]))
         else if (/\.sfz$/i.test(name)) sfz[path] = strFromU8(data)
+        else if (name === PACK_FILE) note(path, strFromU8(data))
       }
     } else if (/\.sfz$/i.test(f.name)) sfz[f.name] = await f.text()
+    else if (f.name === PACK_FILE) note(f.name, await f.text())
     else if (AUDIO_EXT.test(f.name) || f.type.startsWith('audio/')) blobs.set(f.name, f)
   }
+  if (own.length) return installOwn(own, blobs)
   if (!blobs.size) return ui.toast('No sound files in there. A sound pack is a zip of WAV, MP3, M4A, FLAC or AIFF files, with or without an .sfz file.', 6000)
   const plan = planPack([...blobs.keys()], sfz, packName).slice(0, 12)
   ui.toast(`Reading ${plan.length} instrument${plan.length > 1 ? 's' : ''} from ${packName}…`, 4000)

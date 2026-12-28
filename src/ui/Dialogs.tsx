@@ -24,6 +24,7 @@ import { importStems } from './menu'
 import { Icon, IconBtn, Seg } from './controls'
 import carpetArt from './art/carpet.webp'
 import hatArt from './art/hat.webp'
+import { PACK_TYPES } from './PackHint'
 import thumbArt from './art/thumb.webp'
 
 export function Dialog({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose?: () => void; wide?: boolean }) {
@@ -586,7 +587,7 @@ function AddTrack() {
           className="tile"
           style={{ '--c': COLORS[1] } as CSSProperties}
           onClick={async () => {
-            const files = await pickFile(AUDIO_TYPES + ',.zip,application/zip,.sfz', true)
+            const files = await pickFile(PACK_TYPES, true)
             if (files.length) await importSoundPack(files)
           }}
         >

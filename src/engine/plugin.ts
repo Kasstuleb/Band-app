@@ -4,6 +4,8 @@
  * data so the UI can be generated from it; the DSP runs on the audio thread.
  */
 
+import type { PackGet } from '../core/pack'
+
 export interface ParamDef {
   id: string
   name: string
@@ -54,6 +56,12 @@ export interface PluginDSP {
   /** While the song plays: the beat (in quarter notes from the start of the song) at the first frame of the next process call. */
   beat?(pos: number): void
   data?(d: unknown, pool: AudioPool): void
+  /**
+   * The recordings of the instrument's pack, when this device has it: `data` is what the pack says about them, `get`
+   * gives one by its key once it is loaded. Called again each time more have arrived, with the earlier ones still there
+   * as long as the instrument needs them.
+   */
+  pack?(data: unknown, get: PackGet): void
 }
 
 export interface PluginDef {
@@ -65,6 +73,11 @@ export interface PluginDef {
   cat: string
   params: ParamDef[]
   presets: Preset[]
+  /**
+   * Recordings the player can bring in for it (core/pack.ts). `need` picks the ones a setting of the instrument plays,
+   * and is asked again when a setting changes; without it all of them are loaded.
+   */
+  pack?: { id: string; need?(params: Record<string, number>, data: unknown): string[] }
   create(sr: number): PluginDSP
 }
 
