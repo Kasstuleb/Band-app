@@ -217,7 +217,8 @@ function stack(p: Project, t: Track, c: AudioClip, under: AudioClip[]): { id: st
     const inside = s > o.start + NEAR
     if (inside) o = get(splitClip(p, o.id, s)) ?? o
     // one that began with the region and covers most of it is another go at the whole of it, let go early
-    if (endOf(o, p.bpm) > e + NEAR && (inside || e - s < long / 2)) splitClip(p, o.id, e)
+    const again = i === 0 && Math.abs(s - under[i].start) <= NEAR && e - s >= long / 2
+    if (endOf(o, p.bpm) > e + NEAR && !again) splitClip(p, o.id, e)
     const lap = Math.min(e, endOf(o, p.bpm)) - Math.max(s, o.start)
     addTake(o, mine, p.bpm)
     t.clips.splice(t.clips.findIndex((x) => x.id === piece), 1)

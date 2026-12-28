@@ -72,6 +72,8 @@ def main():
                 checks.sweep(browser, BASE, check, band)
             elif only == 'fingers':
                 checks.fingers(browser, BASE, check, band)
+            elif only == 'rough':
+                checks.rough(browser, BASE, SHOTS, check, band)
             elif only == '16':
                 checks.sixteen(browser, BASE, check, band)
             elif only == '3':

@@ -279,6 +279,18 @@ describe('recording over something that is there', () => {
     ])
   })
 
+  it('as takes, over one region and most of the next: the end of that one is still heard', () => {
+    const { p, t } = song()
+    landAudio(p, t, rec(0, 4, 'one'), 'takes')
+    landAudio(p, t, rec(8, 4, 'two'), 'takes')
+    landAudio(p, t, rec(0, 7, 'new'), 'takes') // beats 0 to 14
+    expect(heard(t)).toEqual([
+      ['new', 0, 8, 0.02, 2],
+      ['new', 8, 14, 4.02, 2],
+      ['two', 14, 16, 3.02, 1],
+    ])
+  })
+
   it('as takes, from inside one region into the next', () => {
     const { p, t } = song()
     landAudio(p, t, rec(0, 4, 'one'), 'takes')

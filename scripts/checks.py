@@ -3767,3 +3767,70 @@ def fingers(browser, BASE, check, band):
     check('fingers: the name of its sound has some room around it too', all(h >= 20 for w, h in st), json_s(st))
     check('fingers: no page errors', not errs, '; '.join(errs[:3]))
     ctx.close()
+
+
+def rough(browser, BASE, SHOTS, check, band):
+    """The rough edges after the bug sweep: a few bars recorded again in the middle of a take, one recording over two regions,
+    the tempo while recording, the drummer in 6/8, the name of the song on an iPad on its side."""
+    for skin in ['light', 'dark']:
+        ctx = browser.new_context(viewport={'width': 1180, 'height': 820}, device_scale_factor=2, has_touch=True)
+        page = ctx.new_page()
+        errs = []
+        page.on('pageerror', lambda e: errs.append(str(e)))
+        page.goto(BASE)
+        page.wait_for_selector('.start h1')
+        page.get_by_role('button', name='Empty song').click()
+        page.wait_for_function('window.__band && window.__band.host.node !== null', timeout=15000)
+        page.wait_for_selector('.track-head')
+        page.evaluate("""s => { document.documentElement.dataset.skin = s; const { store } = window.__band
+            store.update(p => { p.name = 'Summer in Tallinn'; p.bpm = 240; p.countIn = false; p.loop.on = false }) }""", skin)
+        w = page.locator('.song-name').bounding_box()['width']
+        fits = page.evaluate("() => { const t = document.querySelector('.topbar'); return t.scrollWidth <= t.clientWidth }")
+        check(f'{skin}: an iPad on its side shows more than two letters of the song’s name, and the bar still fits', w >= 88 and fits, str(w))
+
+        # a voice over the whole of eight bars' worth, then one bar of it again in the middle
+        page.evaluate("""() => { const { store, ui, host } = window.__band
+            store.update(p => { const t = p.tracks.find(x => x.kind === 'audio'); if (t) return
+                const k = JSON.parse(JSON.stringify(p.tracks[0])); k.id = 'voice'; k.name = 'Voice'; k.kind = 'audio'; k.inst = null; k.fx = []; k.patterns = []; k.clips = []; k.slots = []; k.auto = []; p.tracks.push(k) })
+            const v = store.project.tracks.find(x => x.kind === 'audio')
+            store.update(p => { for (const t of p.tracks) t.arm = t.id === v.id })
+            ui.set({ selTrack: v.id, selClip: null, view: 'arrange' }) }""")
+        clips = lambda: page.evaluate("() => window.__band.store.project.tracks.find(t => t.kind === 'audio').clips.map(c => [+c.start.toFixed(2), +(c.start + c.len * 4).toFixed(1), c.takes ? c.takes.length : 1]).sort((a, b) => a[0] - b[0])")
+
+        def rec(frm, to):
+            n = page.evaluate("() => JSON.stringify(window.__band.store.project.tracks.find(t => t.kind === 'audio').clips)")
+            band(page, f'(host.seek({frm}), void host.record())')
+            page.wait_for_function(f'window.__band.host.recording && window.__band.host.now() >= {to}', timeout=15000)
+            if frm == 0:
+                page.evaluate("() => { const i = document.querySelector('.tempo input'); i.focus() }")
+                page.keyboard.press('ArrowUp')
+            band(page, 'host.stop()')
+            page.wait_for_function("n => JSON.stringify(window.__band.store.project.tracks.find(t => t.kind === 'audio').clips) !== n", arg=n, timeout=8000)
+
+        rec(0, 16)
+        check(f'{skin}: the tempo cannot be changed while recording, and says so', band(page, 'store.project.bpm') == 240 and page.get_by_text('The tempo stays as it is while you record').count() > 0)
+        rec(4, 8)
+        got = clips()
+        check(f'{skin}: a bar recorded again in the middle of a take leaves the rest of it to be heard', len(got) == 3 and [c[2] for c in got] == [1, 2, 1] and abs(got[0][1] - 4) < 0.1 and abs(got[1][0] - 4) < 0.1, json_s(got))
+        page.screenshot(path=str(SHOTS / f'rough-takes-{skin}.png'))
+        rec(0, 14)
+        got = clips()
+        check(f'{skin}: one recording over all three is a take of each, and what it did not reach is still there', [c[2] for c in got] == [2, 3, 2, 1] and got[-1][1] > 15, json_s(got))
+
+        # six-eight: the drummer plays it, and the grid is shaded in beats of six
+        page.evaluate("""() => { const { store, ui, host } = window.__band
+            store.update(p => { p.sigNum = 6; p.sigDen = 8; p.bpm = 120 }) }""")
+        page.get_by_role('button', name='Add track').first.click()
+        page.wait_for_selector('.dialog')
+        page.locator('.dialog').get_by_role('button', name='Drum machine').first.click()
+        page.wait_for_selector('.seq-row')
+        page.get_by_role('button', name='Drummer', exact=True).first.click()
+        page.locator('.drummer-styles button', has_text='Straight eighths').click()
+        page.get_by_role('button', name='Grid', exact=True).click()
+        time.sleep(0.3)
+        beats = page.evaluate("() => [...document.querySelector('.seq-row').querySelectorAll('.step')].map((e, i) => e.classList.contains('beat') ? i : -1).filter(i => i >= 0)")
+        snare = page.evaluate("() => window.__band.store.project.tracks.at(-1).patterns?.[0]?.lanes[1].map((v, i) => v > 40 ? i : -1).filter(i => i >= 0)")
+        check(f'{skin}: in 6/8 the grid has two beats of six steps and the snare is on the second', beats == [6] and snare is not None and 6 in snare and 4 not in snare, json_s([beats, snare]))
+        page.screenshot(path=str(SHOTS / f'rough-sixeight-{skin}.png'))
+        check(f'{skin}: no script errors', not errs, '; '.join(errs[:2]))
+        ctx.close()
