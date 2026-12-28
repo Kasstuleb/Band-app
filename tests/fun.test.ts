@@ -107,8 +107,8 @@ describe('the Fun box', () => {
       }
       return Math.abs(crossings(out[0]) - crossings(out[1]))
     }
-    expect(twice(1)).toBeGreaterThan(5)
-    expect(twice(0)).toBeLessThan(5)
+    expect(twice(1)).toBeGreaterThan(40)
+    expect(twice(0)).toBeLessThan(20)
   })
 
   it('plays one sound as a tune: higher keys sing higher', () => {

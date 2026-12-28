@@ -45,12 +45,44 @@
 
 .fun .pad {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 0 4px 6px;
+  gap: 10px;
+  padding: 0 8px 6px;
   line-height: 1.15;
+}
+
+.pad-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+  pointer-events: none;
+}
+
+/* the picture of the sound: it jumps when the pad is hit */
+.pad-icon {
+  flex: none;
+  font-size: 26px;
+  line-height: 1;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  pointer-events: none;
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.pad.down .pad-icon {
+  transform: scale(1.45) rotate(-10deg);
+  transition-duration: 0.05s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pad-icon,
+  .pad.down .pad-icon {
+    transition: none;
+    transform: none;
+  }
 }
 
 /* a pad that sounds for as long as it is held says so */
@@ -60,6 +92,16 @@
   text-transform: uppercase;
   opacity: 0.6;
   pointer-events: none;
+}
+
+.fun-bar .fun-dice {
+  min-height: 44px;
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.fun-bar .fun-dice + .fun-tune {
+  margin-left: 0;
 }
 
 /* two players side by side: each board is half as wide */
@@ -85,8 +127,20 @@
   .fun-cats {
     flex: 1 1 100%;
   }
-  .fun-bar .fun-tune {
+  .fun-bar .fun-tune,
+  .fun-bar .fun-dice {
     flex: 1;
     margin-left: 0;
+  }
+  .fun .pad {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .pad-text {
+    align-items: center;
+    text-align: center;
+  }
+  .pad-icon {
+    font-size: 34px;
   }
 }

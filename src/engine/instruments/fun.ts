@@ -78,7 +78,7 @@ interface Ready {
   air: number
   nbp: number
   bpK: Float64Array
-  bpG: Float64Array
+  bpKG: Float64Array
   lpK: number
   hp: number
   tilt: number
@@ -95,11 +95,11 @@ function ready(l: Layer): Ready {
   c[C_LP] = curve(l.lp, true)
   const bp = l.bp ?? []
   const bpK = new Float64Array(MAX_BP)
-  const bpG = new Float64Array(MAX_BP)
+  const bpKG = new Float64Array(MAX_BP)
   bp.slice(0, MAX_BP).forEach((b, i) => {
     c[C_BP + i] = curve(b[0], true)
     bpK[i] = 1 / b[1]
-    bpG[i] = b[2] ?? 1
+    bpKG[i] = (b[2] ?? 1) / b[1]
   })
   return {
     src: SRC[l.s],
@@ -124,7 +124,7 @@ function ready(l: Layer): Ready {
     air: l.air ?? 0,
     nbp: Math.min(MAX_BP, bp.length),
     bpK,
-    bpG,
+    bpKG,
     lpK: 1 / (l.lpq ?? 0.75),
     hp: l.hp ?? 0,
     tilt: l.tilt ?? 0,
@@ -163,7 +163,11 @@ const S_FD = 20, S_FD_TO = 21, S_FD_PH = 22, S_AD = 23, S_AD_TO = 24, S_AD_PH = 
 const S_BPG = 26 // g of each band
 const S_BP1 = S_BPG + MAX_BP // state 1 of each band
 const S_BP2 = S_BP1 + MAX_BP
-const S_SIZE = S_BP2 + MAX_BP
+// each band's filter worked out once a look, not once a sample
+const S_BA1 = S_BP2 + MAX_BP
+const S_BA2 = S_BA1 + MAX_BP
+const S_BA3 = S_BA2 + MAX_BP
+const S_SIZE = S_BA3 + MAX_BP
 
 function exp2(x: number): number {
   const k = Math.floor(x)
@@ -393,13 +397,21 @@ class Fun extends Base implements PluginDSP {
         fo += st[S_FD]
       }
       st[S_DA] = (a - st[S_A]) / CT
+      // a voice that is silent and staying silent is not worked out at all
+      if (a === 0 && st[S_A] < 1e-6 && st[S_A] > -1e-6) st[S_A] = st[S_DA] = 0
       const fm = c[C_FM]
       if (fm) st[S_FMI] = this.at(fm, cur, C_FM, t)
       const den = c[C_DEN]
       if (den) st[S_DEN] = (this.at(den, cur, C_DEN, t) * vv[4]) / sr
       const lp = c[C_LP]
       if (lp) st[S_LPG] = this.g(this.at(lp, cur, C_LP, t) + fo)
-      for (let b = 0; b < l.nbp; b++) st[S_BPG + b] = this.g(this.at(c[C_BP + b]!, cur, C_BP + b, t) + fo)
+      for (let b = 0; b < l.nbp; b++) {
+        const g = this.g(this.at(c[C_BP + b]!, cur, C_BP + b, t) + fo)
+        const a1 = 1 / (1 + g * (g + l.bpK[b]))
+        st[S_BA1 + b] = a1
+        st[S_BA2 + b] = g * a1
+        st[S_BA3 + b] = g * g * a1
+      }
     }
     // a sound that can be held waits at its hold point for as long as the key is down
     if (!(v.held && s.hold >= 0 && t >= s.hold)) vv[0] = t + dt * vv[4]
@@ -411,7 +423,7 @@ class Fun extends Base implements PluginDSP {
     const sr = this.sr
     const src = l.src
     const w = l.w, jit = l.jit, shim = l.shim, air = l.air, nbp = l.nbp, drive = l.drive
-    const bpK = l.bpK, bpG = l.bpG
+    const bpKG = l.bpKG
     const inc = st[S_INC], fmI = st[S_FMI], minc = inc * l.fmRatio, den = st[S_DEN], da = st[S_DA]
     const hasLp = l.c[C_LP] !== null
     const lg = st[S_LPG], lk = l.lpK
@@ -492,18 +504,15 @@ class Fun extends Base implements PluginDSP {
       if (nbp > 0) {
         let y = 0
         for (let b = 0; b < nbp; b++) {
-          const g = st[S_BPG + b]
-          const k = bpK[b]
-          const a1 = 1 / (1 + g * (g + k))
-          const a2 = g * a1
+          const a2 = st[S_BA2 + b]
           const ic1 = st[S_BP1 + b]
           const ic2 = st[S_BP2 + b]
           const v3 = x - ic2
-          const v1 = a1 * ic1 + a2 * v3
-          const v2 = ic2 + a2 * ic1 + g * a2 * v3
+          const v1 = st[S_BA1 + b] * ic1 + a2 * v3
+          const v2 = ic2 + a2 * ic1 + st[S_BA3 + b] * v3
           st[S_BP1 + b] = 2 * v1 - ic1
           st[S_BP2 + b] = 2 * v2 - ic2
-          y += v1 * k * bpG[b]
+          y += v1 * bpKG[b]
         }
         x = y
       }
@@ -558,7 +567,7 @@ class Fun extends Base implements PluginDSP {
         }
         const n = Math.min(to - i, v.v[6])
         const s = v.sound
-        for (let k = 0; k < s.layers.length; k++) this.layer(s.layers[k], v.st[k], M, i, n)
+        for (let k = 0; k < s.layers.length; k++) if (v.st[k][S_A] !== 0 || v.st[k][S_DA] !== 0) this.layer(s.layers[k], v.st[k], M, i, n)
         v.v[6] -= n
         i += n
       }

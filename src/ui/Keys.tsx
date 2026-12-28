@@ -411,7 +411,7 @@ function Piano({ trackId, octave }: { trackId: string; octave: number }) {
   )
 }
 
-export function Pads({ trackId, pads }: { trackId: string; pads: { note: number; label: string; sub?: string }[] }) {
+export function Pads({ trackId, pads }: { trackId: string; pads: { note: number; label: string; sub?: string; icon?: string }[] }) {
   const wrap = useRef<HTMLDivElement>(null)
   /** finger (or mouse) -> the pad it is on */
   const active = useRef(new Map<number, number>())
@@ -454,8 +454,19 @@ export function Pads({ trackId, pads }: { trackId: string; pads: { note: number;
           // the system took the touch away (a swipe from the edge, a palm): the pad must not go on sounding
           onPointerCancel={release}
         >
-          {p.label}
-          {p.sub ? <span className="pad-sub">{p.sub}</span> : null}
+          {p.icon ? (
+            <span className="pad-icon" aria-hidden="true">
+              {p.icon}
+            </span>
+          ) : null}
+          {p.icon ? (
+            <span className="pad-text">
+              {p.label}
+              {p.sub ? <span className="pad-sub">{p.sub}</span> : null}
+            </span>
+          ) : (
+            p.label
+          )}
         </button>
       ))}
     </div>
