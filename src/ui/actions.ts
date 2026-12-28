@@ -342,6 +342,9 @@ export async function importAudioFile(file: Blob, name: string, trackId?: ID, at
 /** What to say about a sound file that could not be brought in: there was no room for it, or else `unread`. */
 export const whyNot = (err: unknown, unread: string) => (err instanceof NoRoom ? err.message : unread)
 
+/** Recordings a file was made without. */
+export const missingText = (n: number) => `${n} recording${n === 1 ? ' is' : 's are'} not on this device, so ${n === 1 ? 'it is' : 'they are'} not in the file.`
+
 /** Keep something for reuse, and say that it is kept, or that it could not be. */
 export async function keepItem(item: Parameters<typeof saveItem>[0], said = `Saved “${item.name}”`): Promise<void> {
   try {

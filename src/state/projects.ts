@@ -1,4 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { builtinAudio } from '../core/drumkit'
 import { migrate } from '../core/factory'
 import { uid } from '../core/time'
 import type { Project } from '../core/types'
@@ -192,15 +193,18 @@ export function openProject(p: Project) {
 
 // ---------------------------------------------------------------- one-file export / import
 
-/** A project as one file: a zip with project.json and the audio it uses. */
-export async function exportProject(p: Project) {
+/** A project as one file: a zip with project.json and the audio it uses. `missing` counts the recordings that are not on this device. */
+export async function exportProject(p: Project): Promise<{ ok: boolean; missing: number }> {
+  let missing = 0
   const files: Record<string, Uint8Array> = { 'project.json': strToU8(JSON.stringify(p)) }
   for (const id of host.audioIds(p)) {
     const blob = await getAudio(id)
     if (blob) files['audio/' + id] = new Uint8Array(await blob.arrayBuffer())
+    // the sounds that come with the app are fetched when they are wanted, here or wherever the song is opened
+    else if (!builtinAudio(id)) missing++
   }
   const zip = zipSync(files, { level: 0 })
-  return saveFile(new Blob([zip as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), safeName(p.name) + '.musi')
+  return { ok: await saveFile(new Blob([zip as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), safeName(p.name) + '.musi'), missing }
 }
 
 export async function importProject(file: Blob): Promise<Project> {

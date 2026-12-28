@@ -92,7 +92,8 @@ class Host {
   bufRev = 0
 
   private tickAt = 0
-  private loading = new Set<ID>()
+  /** audio being read from storage */
+  private loading = new Map<ID, Promise<void>>()
   private packs = new PackFeed(() => this.ctx, (m, transfer) => this.post(m, transfer))
   private sent: Project | null = null
   private sentTracks = new Map<ID, Track>()
@@ -330,9 +331,19 @@ class Host {
     }
   }
 
-  private async loadAudio(id: ID, sound?: Blob) {
+  /** Resolves when everything that is being read from storage has been read. */
+  async audioReady(): Promise<void> {
+    while (this.loading.size) await Promise.all(this.loading.values())
+  }
+
+  private loadAudio(id: ID, sound?: Blob): Promise<void> {
+    const job = this.readAudio(id, sound).finally(() => this.loading.delete(id))
+    this.loading.set(id, job)
+    return job
+  }
+
+  private async readAudio(id: ID, sound?: Blob) {
     if (!this.ctx) return
-    this.loading.add(id)
     try {
       let blob = sound ?? (await getAudio(id))
       if (!blob) {
@@ -347,8 +358,6 @@ class Host {
       this.addBuffer(id, buf)
     } catch (err) {
       console.warn('Could not load audio', id, err)
-    } finally {
-      this.loading.delete(id)
     }
   }
 

@@ -7,7 +7,7 @@ import { pickFile, safeName, saveFile } from '../state/files'
 import { exportProject, flushSave, importProject, openProject } from '../state/projects'
 import { store } from '../state/store'
 import { askText, ui, type Panel } from '../state/ui'
-import { addRegion, AUDIO_TYPES, importAudioFile, importSoundPack, keepItem, zoomBy, goHome, recordMenu, setSkin } from './actions'
+import { addRegion, AUDIO_TYPES, importAudioFile, importSoundPack, keepItem, missingText, zoomBy, goHome, recordMenu, setSkin } from './actions'
 import { key, MAC, type CtxItem } from './ContextMenu'
 import { PACK_TYPES } from './PackHint'
 import { clipMenu, trackMenu } from './menus'
@@ -69,7 +69,14 @@ export function fileMenu(): CtxItem[] {
       sep: true,
       onClick: async () => {
         await flushSave()
-        if ((await exportProject(store.project)) && !claudeRuntime()) ui.toast('Song file saved to your downloads')
+        try {
+          const { ok, missing } = await exportProject(store.project)
+          if (ok && missing) ui.toast(`Saved. ${missingText(missing)}`, 7000)
+          else if (ok && !claudeRuntime()) ui.toast('Song file saved to your downloads')
+        } catch (err) {
+          console.warn(err)
+          ui.toast('The song file could not be made. The song may be too long for the memory of this device.', 6000)
+        }
       },
     },
     {

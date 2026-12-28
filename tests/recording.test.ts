@@ -101,7 +101,7 @@ beforeEach(() => {
     },
   } as unknown as AudioContext
   host.node = { port: { postMessage: (m: ToEngine) => engine.handle(m) } } as unknown as AudioWorkletNode
-  inner.src = {}
+  inner.src = { disconnect() {} }
 })
 
 /** When the sound a region plays at a beat was sung, in seconds since the first sample of the test. */

@@ -5,6 +5,7 @@ import { encodeWav } from '../core/wav'
 import { projectMessages } from '../engine/engine'
 import type { RenderJob, RenderMsg } from '../engine/render.worker'
 import { safeName, saveFile } from '../state/files'
+import { store } from '../state/store'
 import { host } from './host'
 import { packMessages } from './packs'
 
@@ -15,8 +16,10 @@ export interface ExportOptions {
   onProgress: (fraction: number) => void
 }
 
-/** Render the open song and download the result. Resolves with the file name. */
-export async function exportAudio(opts: ExportOptions): Promise<string> {
+/** Render the open song and download the result. Resolves with the file name, and how many of its recordings are not on this device. */
+export async function exportAudio(opts: ExportOptions): Promise<{ name: string; missing: number }> {
+  // a song opened a moment ago may still be reading its recordings
+  await host.audioReady()
   // audio that follows the tempo is rendered from its stretched copies, so those must exist first
   await host.fitsReady()
   const p = host.playProject()
@@ -25,6 +28,7 @@ export async function exportAudio(opts: ExportOptions): Promise<string> {
   const end = opts.range === 'loop' ? p.loop.end : songEnd(p)
   if (end <= start + 0.01) throw new Error('There is nothing to export yet. Add a region first.')
   const audio: RenderJob['audio'] = []
+  const missing = [...host.audioIds(store.project)].filter((id) => !host.buffers.has(id)).length
   for (const id of host.audioIds(p)) {
     const buf = host.buffers.get(id)
     if (!buf) continue
@@ -51,8 +55,11 @@ export async function exportAudio(opts: ExportOptions): Promise<string> {
       worker.terminate()
       reject(new Error(e.message || 'The export failed'))
     }
-    worker.onmessage = (e: MessageEvent<RenderMsg>) => {
-      const m = e.data
+    const fail = (err: unknown) => {
+      worker.terminate()
+      reject(err instanceof Error ? err : new Error('The export failed'))
+    }
+    const hear = (m: RenderMsg) => {
       if (m.t === 'progress') opts.onProgress(m.done)
       else if (m.t === 'pass') files[safeName(m.name) + '.wav'] = new Uint8Array(encodeWav(m.ch, sr, opts.bits))
       else if (m.t === 'error') {
@@ -71,7 +78,15 @@ export async function exportAudio(opts: ExportOptions): Promise<string> {
           blob = new Blob([zipSync(files, { level: 0 }) as Uint8Array<ArrayBuffer>], { type: 'application/zip' })
         }
         opts.onProgress(1)
-        void saveFile(blob, name).then((ok) => (ok ? resolve(name) : reject(new Error('The file was not saved'))))
+        saveFile(blob, name).then((ok) => (ok ? resolve({ name, missing }) : reject(new Error('The file was not saved'))), fail)
+      }
+    }
+    worker.onmessage = (e: MessageEvent<RenderMsg>) => {
+      try {
+        hear(e.data)
+      } catch (err) {
+        // a long song can be more than the memory of the device holds as one file
+        fail(err)
       }
     }
     worker.postMessage(job)
