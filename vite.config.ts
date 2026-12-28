@@ -28,7 +28,9 @@ function serviceWorker(): Plugin {
         }
       }
       walk(outDir)
-      const assets = files.filter((f) => f !== 'sw.js' && !f.endsWith('.map')).sort()
+      // sound packs (dist/packs, put there by the deploy) are fetched a recording at a time when a song plays them,
+      // and kept by the app itself: precaching them would have every visitor download all of them
+      const assets = files.filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.startsWith('packs/')).sort()
       const hash = createHash('sha1')
       for (const f of assets) {
         hash.update(f)

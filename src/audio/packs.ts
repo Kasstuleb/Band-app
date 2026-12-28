@@ -9,6 +9,8 @@ import { packBlob, packOf, packsReady } from '../state/packs'
 /** Recordings that no track plays any more are let go once this many bytes are held. */
 const ROOM = 96e6
 const AT_ONCE = 6
+/** A recording that could not be had (no network, say) is asked for again after this long, when something still plays it. */
+const AGAIN = 15000
 
 /** The recordings a set of instruments plays, by pack. */
 export function packKeys(insts: (PluginState | null | undefined)[], pack: (id: string) => PackInfo | undefined = packOf): Map<string, Set<string>> {
@@ -40,8 +42,10 @@ async function read(ctx: BaseAudioContext, info: PackInfo, key: string): Promise
 
 interface Held {
   info: PackInfo
-  /** bytes of each recording the engine has; 0 while it is on its way, or if it could not be read */
+  /** bytes of each recording the engine has; 0 while it is on its way */
   keys: Map<string, number>
+  /** when each recording that could not be had was last tried */
+  missed: Map<string, number>
 }
 
 export class PackFeed {
@@ -64,11 +68,12 @@ export class PackFeed {
       const info = packOf(id)!
       let h = this.held.get(id)
       if (!h || h.info !== info) {
-        h = { info, keys: new Map() }
+        h = { info, keys: new Map(), missed: new Map() }
         this.held.set(id, h)
         this.post({ t: 'pack', id, data: info.data, files: {}, fresh: true })
       }
-      const todo = [...keys].filter((k) => !h.keys.has(k))
+      const now = Date.now()
+      const todo = [...keys].filter((k) => !h.keys.has(k) && now - (h.missed.get(k) ?? -AGAIN) >= AGAIN)
       if (!todo.length) continue
       this.makeRoom(h, keys)
       for (const k of todo) h.keys.set(k, 0)
@@ -95,11 +100,17 @@ export class PackFeed {
       if (this.held.get(h.info.id) !== h) return
       const files: Record<string, PackSound> = {}
       got.forEach((s, j) => {
-        if (!s) return
+        if (!s) {
+          // not to be had just now: the instrument builds the note, and the next look at the song asks again
+          h.keys.delete(part[j])
+          h.missed.set(part[j], Date.now())
+          return
+        }
+        h.missed.delete(part[j])
         files[part[j]] = s
         h.keys.set(part[j], s.pcm.byteLength)
       })
-      this.post({ t: 'pack', id: h.info.id, data: h.info.data, files }, Object.values(files).map((f) => f.pcm.buffer))
+      if (Object.keys(files).length) this.post({ t: 'pack', id: h.info.id, data: h.info.data, files }, Object.values(files).map((f) => f.pcm.buffer))
     }
   }
 }

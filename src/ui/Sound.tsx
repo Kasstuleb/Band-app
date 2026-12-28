@@ -288,7 +288,7 @@ export function SoundPanel({ track }: { track: Track }) {
   if (track.kind === 'audio') return <AudioInput track={track} />
   if (!plugin || !def) return <div className="empty">This track has no instrument.</div>
   return (
-    <div className="sound" style={{ '--c': track.color } as CSSProperties}>
+    <div className={`sound ${plugin.adv || def.id === 'sampler' ? '' : 'roomy'}`} style={{ '--c': track.color } as CSSProperties}>
       <PresetList trackId={track.id} plugin={plugin} def={def} />
       <div className="sound-main">
         <div className="toolbar">

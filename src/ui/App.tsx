@@ -217,6 +217,9 @@ function PanelBody({ panel }: { panel: Exclude<Panel, null> }) {
   return <Loops />
 }
 
+/** The height of the editors when they are made tall: most of the window, with two tracks still in sight above. */
+const tallPanel = () => Math.max(340, Math.round(Math.min(window.innerHeight - 300, window.innerHeight * 0.66)))
+
 function Bottom() {
   const panel = useUI((s) => s.panel)
   const height = useUI((s) => s.panelH)
@@ -247,6 +250,14 @@ function Bottom() {
           </button>
         ))}
         <span className="grow grip" aria-hidden="true" />
+        {open ? (
+          <IconBtn
+            icon="updown"
+            className="panel-size"
+            label={height >= tallPanel() - 8 ? 'Make this panel smaller again' : 'Make this panel taller'}
+            onClick={() => ui.set({ panelH: height >= tallPanel() - 8 ? 340 : tallPanel() })}
+          />
+        ) : null}
         <IconBtn icon={open ? 'down' : 'up'} label={open ? 'Hide the editors' : 'Show the editors'} onClick={() => ui.set({ panel: open ? null : 'editor' })} />
       </div>
       {panel ? (
