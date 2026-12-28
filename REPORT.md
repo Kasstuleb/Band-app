@@ -1123,13 +1123,17 @@ of a recording while it is made, over several rounds.
 
 - A voice and keys recorded at the same time, with takes, replace and add, with the loop off, round and once, the
   tempo changed and a region faded in between: both in place, and undo and redo pass through every state (nine tests).
-- Every instrument and effect at the ends of its knobs, knobs jumping, very slow and very fast tempo, all 128 keys:
-  no broken numbers, nothing running away, 42 plugins. Notes that hang: stop, loop, edit, panic, pedal, all read.
-- Songs from four earlier versions, back to the first: open, play, and go out as MIDI with every part.
-- The drummer in 3/4, 6/8, 7/8, 12/8 and 5/4: order and region fit. Old songs with a kit of their own keep it.
+- All 42 instruments and effects at the ends of their knobs, knobs jumping, very slow and very fast tempo, keys from
+  all over the keyboard: no broken numbers, nothing running away (a throwaway run, not a kept test; the sampler had no
+  sound in it). Notes that hang after stop, loop, edit, panic or pedal: by reading, and the older tests.
+- The ready-made songs of four earlier versions, back to the first: they open, play, and go out as MIDI (also a
+  throwaway run). No song saved by a person was at hand.
+- The drummer in 3/4, 6/8, 7/8, 12/8 and 5/4: the order fits the region (a throwaway run). That an old song with a kit
+  of its own keeps it: by reading.
 - The ruler: a tap lands under the finger with snap off and on, zoomed all the way in and out, scrolled.
-- Packs: nothing is fetched twice, two tracks on one pack, switching horns quickly, a version change with a song open.
-- Export, the song file, the folder and the jam all take the files of takes that are not playing.
+- Packs: nothing is fetched twice, two tracks on one pack, switching horns quickly, a version change with a song open
+  (by reading, and the older tests).
+- Export, the song file, the folder and the jam all take the files of takes that are not playing (by reading).
 - Nothing off screen, no page wider or taller than the screen, at the sizes below.
 
 ### What was run where
