@@ -5185,6 +5185,21 @@ input[type='range'].range {
   border: 1px solid var(--line-strong);
 }
 
+/* in a crowded row it is the first to give way, down to its icon */
+.toolbar .sound-name {
+  flex: 0 20 auto;
+  min-width: 44px;
+  overflow: hidden;
+}
+
+.sound-name > .ellipsis {
+  min-width: 0;
+}
+
+.sound-name > svg {
+  flex: none;
+}
+
 .sound-name.on {
   background: var(--text);
   color: var(--ink);

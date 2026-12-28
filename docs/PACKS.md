@@ -94,7 +94,6 @@ Not there, and not possible in an app that is only files on a web server:
 - **Apple's rules.** A MUSI distributed through the App Store has to sell digital goods through Apple's in-app
   purchase, and Apple keeps a share. The web app and the app installed from the web page are free of this.
 
-A small server covers all four. The pieces already used by other projects of this account (a database with sign-in
-and file storage, such as Supabase, or Cloudflare R2 with a Worker) are enough: a table of packs, a table of
-purchases, storage for the files, and three addresses: list packs, upload a pack, and "where may I fetch this one".
-The app's side of each is in place or small.
+A small server covers all four: a hosted database with sign-in and file storage, or object storage with a small
+function in front of it. It needs a table of packs, a table of purchases, storage for the files, and three
+addresses: list packs, upload a pack, and "where may I fetch this one". The app's side of each is in place or small.
