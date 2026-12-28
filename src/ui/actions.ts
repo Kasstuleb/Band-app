@@ -1,4 +1,5 @@
 /** Edits shared by several components. */
+import type { RecLoop, RecOver } from '../core/takes'
 import { assignKit, DRUM_IDS, kitOf, voiceFor, type DrumKitData } from '../core/drumkit'
 import { matchFiles, PACK_FILE, readPack, type PackInfo } from '../core/pack'
 import { planPack } from '../core/soundpack'
@@ -95,6 +96,28 @@ export function setTapSound(on: boolean) {
 export function setExample(on: boolean) {
   ui.set({ example: on })
   local.set('band.example', on ? '1' : '0')
+}
+
+/** What a new recording does to one it lands on, and whether a recording stops where the loop ends. Remembered on this device. */
+export function setRecOver(over: RecOver) {
+  ui.set({ recOver: over })
+  local.set('musi.recOver', over)
+}
+export function setRecLoop(loop: RecLoop) {
+  ui.set({ recLoop: loop })
+  local.set('musi.recLoop', loop)
+}
+
+/** The choices about recording, as a menu: under the Record button and in the Transport menu. */
+export function recordMenu(): { label: string; checked?: boolean; sep?: boolean; hint?: string; onClick: () => void }[] {
+  const { recOver, recLoop } = ui.state
+  return [
+    { label: 'Over a recording: keep both as takes', checked: recOver === 'takes', onClick: () => setRecOver('takes') },
+    { label: 'Over a recording: replace it', checked: recOver === 'replace', onClick: () => setRecOver('replace') },
+    { label: 'Over a recording: add to it', checked: recOver === 'layer', onClick: () => setRecOver('layer') },
+    { label: 'Loop on: go round, each pass a take', checked: recLoop === 'round', sep: true, onClick: () => setRecLoop('round') },
+    { label: 'Loop on: stop at the end of the loop', checked: recLoop === 'once', onClick: () => setRecLoop('once') },
+  ]
 }
 
 /** Record-enable one track and no other: the red dot follows the selection. */

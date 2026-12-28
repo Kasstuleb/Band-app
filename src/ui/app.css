@@ -5374,3 +5374,25 @@ input[type='range'].range {
   min-height: 36px;
   font-size: 13px;
 }
+
+/* ------------------------------------------------------------ how recording works */
+
+/* a small arrow that belongs to the Record button; it shows a dot when recording is set another way than it comes */
+.transport .rec-more {
+  position: relative;
+  width: 26px;
+  min-width: 26px;
+  margin-left: -6px;
+  color: var(--muted);
+}
+
+.transport .rec-more.set::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rec, #e5484d);
+}

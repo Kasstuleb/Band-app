@@ -1,4 +1,4 @@
-import { goHome } from './actions'
+import { goHome, recordMenu } from './actions'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { host } from '../audio/host'
 import { formatPos } from '../core/time'
@@ -151,6 +151,8 @@ export function allMenus(): CtxItem[] {
 export function TopBar() {
   const playing = useUI((s) => s.playing)
   const recording = useUI((s) => s.recording)
+  const recOver = useUI((s) => s.recOver)
+  const recLoop = useUI((s) => s.recLoop)
   const autoWrite = useUI((s) => s.autoWrite)
   const view = useUI((s) => s.view)
   const loopOn = useProject((p) => p.loop.on)
@@ -178,6 +180,16 @@ export function TopBar() {
         <IconBtn icon="start" label="Back to start" keys={MAC ? '↩' : 'Enter'} onClick={() => host.seek(store.project.loop.on ? store.project.loop.start : 0)} />
         <IconBtn icon={playing ? 'stop' : 'play'} label={playing ? 'Stop' : 'Play'} keys="Space" className={`play ${playing ? 'on' : ''}`} size={24} onClick={() => (playing ? host.stop() : host.play())} />
         <IconBtn icon="rec" label={recording ? 'Stop recording' : 'Record'} keys="R" className={`rec ${recording ? 'on' : ''}`} size={24} onClick={() => void host.record()} />
+        <IconBtn
+          icon="down"
+          size={14}
+          className={`rec-more ${recOver !== 'takes' || recLoop !== 'round' ? 'set' : ''}`}
+          label={`How recording works. Recording over something ${recOver === 'takes' ? 'keeps both as takes' : recOver === 'replace' ? 'replaces it' : 'adds to it'}; with the loop on it ${recLoop === 'once' ? 'stops at the end of the loop' : 'goes round'}.`}
+          onClick={(e) => {
+            const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+            openMenu({ clientX: r.left, clientY: r.bottom + 4 }, recordMenu(), 'Recording')
+          }}
+        />
         <IconBtn icon="loop" label="Loop the shaded bars" on={loopOn} onClick={() => store.update((p) => void (p.loop.on = !p.loop.on), { undo: false })} />
         <IconBtn icon="metro" label="Metronome" keys="M" on={metro} onClick={() => store.update((p) => void (p.metro = !p.metro), { undo: false })} />
         <button type="button" className={`btn count ${countIn ? 'on' : ''}`} aria-pressed={countIn} title="Count in one bar before recording" onClick={() => store.update((p) => void (p.countIn = !p.countIn), { undo: false })}>

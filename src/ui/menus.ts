@@ -6,7 +6,7 @@ import { COLORS } from '../core/factory'
 import { setFollow } from '../core/follow'
 import { anyClip, compatible, findClip } from '../core/ops'
 import { movable } from '../core/transpose'
-import { setTake } from '../core/takes'
+import { setNoteTake, setTake } from '../core/takes'
 import type { ID } from '../core/types'
 import { pickFile } from '../state/files'
 import { store } from '../state/store'
@@ -87,6 +87,21 @@ export function clipMenu(clipId: ID, trackId: ID): CtxItem[] {
               }),
           } as CtxItem,
         ]
+      : []),
+    // notes recorded over notes: which recording plays
+    ...(c.kind === 'midi' && c.takes && c.takes.length > 1
+      ? c.takes.map(
+          (_, i): CtxItem => ({
+            label: `Take ${i + 1}`,
+            checked: (c.take ?? c.takes!.length - 1) === i,
+            sep: i === 0,
+            onClick: () =>
+              store.update((p) => {
+                const g = findClip(p, clipId)
+                if (g && g.clip.kind === 'midi') setNoteTake(g.clip, i)
+              }),
+          }),
+        )
       : []),
     // a loop recording: which pass to keep
     ...(c.kind === 'audio' && c.takes && c.takes.length > 1
