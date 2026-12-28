@@ -15,6 +15,7 @@ import { pluck } from './instruments/pluck'
 import { sampler } from './instruments/sampler'
 import { strings } from './instruments/strings'
 import { polysynth } from './instruments/polysynth'
+import { winds } from './instruments/winds'
 import type { PluginDef } from './plugin'
 
 /** Every instrument and effect. Add a module here and it appears in the app. */
@@ -26,6 +27,7 @@ export const PLUGINS: PluginDef[] = [
   fm,
   organ,
   strings,
+  winds,
   sampler,
   eq,
   compressor,

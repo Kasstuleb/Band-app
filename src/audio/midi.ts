@@ -87,6 +87,9 @@ const handled = new WeakSet<object>()
 /** What has come in, for the readout in Settings: how many messages, and the last one. */
 export const midiSeen = { count: 0, last: '' }
 
+/** Where the pitch wheel stands, in semitones. */
+let wheel = 0
+
 function onMessage(e: MIDIMessageEvent) {
   if (e && typeof e === 'object') {
     if (handled.has(e)) return
@@ -114,10 +117,17 @@ function onMessage(e: MIDIMessageEvent) {
     started.set(d1, note)
     pedal.noteOn(t, note)
     host.noteOn(t, note, d2)
+    // a wheel that is held off centre bends the new note too
+    if (wheel !== 0) host.touch(t, note, wheel, 1)
   } else if (cmd === 0x80 || cmd === 0x90) {
     const note = started.get(d1) ?? d1
     started.delete(d1)
     pedal.noteOff(note, target())
+  } else if (cmd === 0xe0) {
+    // the pitch wheel bends the notes that are held, up to two semitones either way, on instruments that can bend
+    wheel = Math.max(-2, (((d2 << 7) | d1) - 8192) / 4096)
+    const t = target()
+    if (t) for (const note of started.values()) host.touch(t, note, wheel, 1)
   } else if (cmd === 0xb0) {
     if (d1 === 64) {
       pedal.pedal(d2)
@@ -145,6 +155,8 @@ function onMessage(e: MIDIMessageEvent) {
       const id = target()
       const t = id ? store.project.tracks.find((x) => x.id === id) : undefined
       if (!t) return
+      // a wind instrument has a vibrato of its own, the player's: the wheel is that
+      if (t.inst?.type === 'winds') return applyTarget(`${t.id}|${t.inst.id}|vib`, d2 / 127, 'midi-' + cc)
       let v = t.fx.find((f) => f.type === 'vibrato')
       if (!v && d2 === 0) return
       if (!v || v.bypass) {

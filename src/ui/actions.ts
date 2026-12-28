@@ -281,6 +281,8 @@ export function setTool(tool: 'select' | 'cut') {
 /** The kind of audition phrase that suits a preset category. */
 export function auditionKind(type: string, cat?: string): 'drums' | 'bass' | 'chord' | 'note' {
   if (type === 'drums') return 'drums'
+  // one horn plays a line; only a section plays chords
+  if (type === 'winds') return cat === 'Sections' ? 'chord' : 'note'
   if (cat === 'Bass') return 'bass'
   if (cat === 'Pad' || cat === 'Strings' || cat === 'Keys' || cat === 'Organ' || cat === 'Brass') return 'chord'
   return 'note'

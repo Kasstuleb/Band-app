@@ -21,6 +21,8 @@ songs and recordings stay on your device.
   mallets), guitars and basses (nylon, steel-string, twelve-string, electric,
   fingered, picked and upright bass, harp, banjo), analog-style polysynth,
   six-operator FM synth, drawbar organ with rotating speaker, string machine,
+  winds and brass (trumpet with mutes, flugelhorn, trombone, French horn, four
+  saxophones, flute, clarinet, oboe, bassoon, and sections of them),
   drum machine with a step sequencer, and a sampler that slices and maps your
   own audio. All of them are synthesized or modelled: there are no recordings
   of real instruments in the app.
@@ -355,6 +357,47 @@ The strings follow the sound that is picked:
 
 Slides, swells and the pen's vibrato are heard as you play; a recording
 keeps the note, how hard it was plucked and how long it was held.
+
+## Winds and brass
+
+**Winds & Brass** is one instrument with twelve horns in it: trumpet,
+flugelhorn, trombone, French horn, soprano, alto, tenor and baritone sax,
+flute, clarinet, oboe and bassoon. None of it is recorded. Each note is built
+from the harmonics the real instrument gives off, and they change with the
+breath as they do on a real one: a trumpet played softly is round, played
+hard it is brass.
+
+What you can play with:
+
+| | Choices |
+| --- | --- |
+| **Start** of a note | As played (soft keys start softly, hard ones with an accent), Soft, Tongued, Accent, Scoop (up from below), Rip |
+| **End** of a note | Natural, Short, Fall (drops away), Doit (lifts), Fade |
+| **Tone** | Clean, Breathy (a sax subtone, an airy flute), Growl, Flutter-tongue |
+| **Mute** (brass) | Open, Harmon, Cup, Straight |
+| **Players** | One, or a section of two to four who are never quite together |
+
+A note played while another is still held is slurred: the pitch moves over
+and the breath carries on, with no new attack. So on a MIDI keyboard, play
+legato for a slur and lift between notes to tongue them. The pitch wheel
+bends the note, the modulation wheel is the player's vibrato. Vibrato comes
+in late on a long note, as jazz players use it.
+
+In the Keys tab a wind track gets a view of its own instead of piano keys
+(**Piano / Trumpet** switches between them):
+
+- A strip for every note, low on the left. **How high you touch it is how
+  hard it is blown.** Slide up or down while it sounds to swell or fade.
+- **Slide to another note** to slur to it. A new finger tongues a new note.
+- **Flick downwards as you let go** for a fall, upwards for a doit.
+- With an Apple Pencil, pressure is breath.
+- **All / In key** shows every note or only the notes of the song's key.
+- Above the notes lies the instrument, showing the valves, the slide position
+  or the keys of the note that is sounding.
+
+Breath, bends and flicks are played live. What is recorded is the notes, how
+hard each began, and whether they overlap; the start, end and tone are
+settings of the track.
 
 ## Playing a guitar or bass through the amps
 

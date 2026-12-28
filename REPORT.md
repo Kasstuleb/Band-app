@@ -916,3 +916,43 @@ What is rough or not proven:
 - On its side, a track's sends to buses sit on a second line of its mixer row.
 - Two players is not offered upright: two keyboards side by side need the width.
 - The MIDI line above the keys shows only once a keyboard is connected; the rest of it is in Settings.
+
+## Winds and brass
+
+One instrument, twelve horns (`src/engine/instruments/winds.ts`), a playing view of its own (`src/ui/Winds.tsx`,
+numbers in `src/core/winds.ts`). Nothing is recorded: every note is a sum of harmonics whose strengths follow the
+breath, shaped by the resonances of the instrument and its mute, with air noise, a tongue's burst, late vibrato,
+a pitch that is never still, slurs, scoops, falls, doits, growl and flutter.
+
+### Works
+
+| What | Checked by |
+| --- | --- |
+| In tune; brighter as well as louder when blown harder; a clarinet's missing even harmonics; a flute's plain tone; the Harmon mute's thin sound | unit tests (spectra measured) |
+| Soft, tongued and accented starts; scoop; fall and doit, by setting or by a flick; slurs between overlapping notes and back again | unit tests (level and pitch measured) |
+| Breath changed while a note sounds; growl and flutter; sections and chords | unit tests |
+| The view: height is breath, sliding swells, sliding across slurs, a flick is a fall, choices are kept in the song, All / In key, octave buttons, piano keys one tap away | browser check `winds` |
+| Valves, slide positions and woodwind fingerings shown for the sounding note | unit tests, browser check |
+| iPad sizes and a phone upright and sideways: nothing off screen, strips at least 30 points wide | browser check `winds`, screenshots |
+| Pitch wheel bends held notes (any instrument that can bend); modulation wheel is the horn's own vibrato | by reading only |
+
+### Not checked
+
+- **Nobody has listened to it.** It was built and tuned from measurements of spectra, not by ear. The colour of each
+  instrument (`VOICES` in the sound file) is the first thing to adjust after a listen.
+- No real iPad, iPhone, Pencil or MIDI keyboard was used. The flick speed for a fall (`flickEnd`) and the height to
+  breath curve (`heightVelocity`) are guesses.
+
+### Rough
+
+- It is synthesis. It behaves like a horn, and should sit well in a mix, but next to a recording of a real player a
+  solo trumpet or sax will still be told apart. Recorded notes in a sound pack, with these same controls on top,
+  would be the next step for that.
+- Breath changes, bends and flicked falls are live only: they are not recorded and not sent in a jam.
+- Start, end and tone are settings of the whole track, not of single notes, so one recorded line cannot mix scoops
+  and plain starts (except by how hard and how joined the notes are played).
+- The fingerings are the basic ones (no alternates, a simplified low end for the woodwinds). The pictures are
+  drawn flat and lie on their side.
+- Two players side by side still get piano keys only.
+- On V8 the sound code allocates a little memory per voice and block (about 16 bytes); the cause was not found.
+
