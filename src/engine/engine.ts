@@ -326,6 +326,12 @@ export class Engine {
         if (this.playing) for (const tr of this.order) this.flushOffs(tr)
         this.anchorBeat = m.beat
         this.since = 0
+        if (this.rec) {
+          // what was sung up to here is one recording; another begins where the song goes on
+          for (const tr of this.order) this.endRec(tr)
+          this.recStart = m.beat
+          this.countInEnd = -Infinity
+        }
         break
       case 'noteOn': {
         const tr = this.tracks.get(m.id)
@@ -501,7 +507,9 @@ export class Engine {
     while (done < n) {
       let seg = n - done
       let endIdx = -1
-      if (this.playing && this.loop.on && this.loop.end > this.loop.start + 0.01) {
+      // (a count-in to a recording that begins at the end of the loop, or just after it, runs past that end)
+      const counting = this.loop.end <= this.countInEnd + 1e-6 && this.beat() < this.countInEnd - 1e-6
+      if (this.playing && this.loop.on && this.loop.end > this.loop.start + 0.01 && !counting) {
         endIdx = Math.round((this.loop.end - this.anchorBeat) * this.spb)
         const left = endIdx - this.since
         if (left > 0 && left < seg) seg = left

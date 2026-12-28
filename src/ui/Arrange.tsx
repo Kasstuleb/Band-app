@@ -690,19 +690,15 @@ function RecOverlay({ track, zoom, bpm }: { track: Track; zoom: number; bpm: num
     if (!el) return
     const now = host.now()
     const rec = host.recAudio.get(track.id)
-    let start = host.recStart
     // While looping, each pass is a take of its own: show the one being recorded now.
+    const start = host.passFrom
+    const pass = host.recWraps.length
     let skip = 0
-    let pass = 0
-    const lp = host.recLoop
-    if (lp && rec && host.ctx) {
-      const sec = rec.frames / host.ctx.sampleRate
-      const first = beatsToSec(lp.end - rec.beat, bpm)
-      const len = beatsToSec(lp.end - lp.start, bpm)
-      if (sec > first && len > 0) {
-        pass = 1 + Math.floor((sec - first) / len)
-        skip = first + (pass - 1) * len
-        start = lp.start
+    if (rec) {
+      let at = rec.beat
+      for (const w of rec.wraps) {
+        skip += beatsToSec(w.from - at, bpm)
+        at = w.to
       }
     }
     const w = Math.max(0, (now - start) * zoom)

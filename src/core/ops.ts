@@ -1,7 +1,7 @@
 /** Edit operations. Each one mutates a draft project inside store.update(). */
 import { newPattern, newPlugin, patternClip } from './factory'
 import { barBeats, beatsToSec, clipBeats, clipTempo, DRUM_NOTES, patternBeats, secToBeats, STEP, stepBeat, uid } from './time'
-import type { Clip, ID, Note, PluginState, Project, Track } from './types'
+import type { Clip, ID, MidiClip, Note, PluginState, Project, Track } from './types'
 
 export function findClip(p: Project, clipId: ID | null): { track: Track; clip: Clip; index: number } | null {
   if (!clipId) return null
@@ -69,6 +69,20 @@ export function deleteClip(p: Project, clipId: ID) {
   if (f) f.track.clips.splice(f.index, 1)
 }
 
+/** Write the rounds of a repeating region of notes out in full. It sounds the same, and each round can be changed by itself. */
+export function unroll(c: MidiClip) {
+  const loop = c.loop
+  if (loop <= 0) return
+  const out = (from: Note[]) => {
+    const notes: Note[] = []
+    for (let k = 0; k * loop < c.len; k++) for (const n of from) if (n.start < loop && n.start + k * loop < c.len) notes.push({ ...n, id: uid(), start: n.start + k * loop, len: Math.min(n.len, loop - n.start) })
+    return notes
+  }
+  c.notes = out(c.notes)
+  if (c.takes) c.takes = c.takes.map(out)
+  c.loop = 0
+}
+
 /** Split a region at a beat. Returns the id of the right-hand part. */
 export function splitClip(p: Project, clipId: ID, beat: number): ID | null {
   const f = findClip(p, clipId)
@@ -80,16 +94,17 @@ export function splitClip(p: Project, clipId: ID, beat: number): ID | null {
   const right = cloneClip(c)
   right.start = beat
   if (c.kind === 'midi' && right.kind === 'midi') {
-    if (c.loop > 0) {
-      // bake the repeats so both halves keep sounding the same
-      const notes: Note[] = []
-      for (let k = 0; k * c.loop < c.len; k++) for (const n of c.notes) if (n.start < c.loop && n.start + k * c.loop < c.len) notes.push({ ...n, id: uid(), start: n.start + k * c.loop, len: Math.min(n.len, c.loop - n.start) })
-      c.notes = notes
-      c.loop = 0
-      right.loop = 0
+    // with the repeats written out both halves keep sounding the same
+    unroll(c)
+    right.loop = 0
+    const before = (ns: Note[]) => ns.filter((n) => n.start < at - 1e-6).map((n) => ({ ...n, len: Math.min(n.len, at - n.start) }))
+    const after = (ns: Note[]) => ns.filter((n) => n.start >= at - 1e-6).map((n) => ({ ...n, id: uid(), start: n.start - at }))
+    right.notes = after(c.notes)
+    c.notes = before(c.notes)
+    if (c.takes) {
+      right.takes = c.takes.map(after)
+      c.takes = c.takes.map(before)
     }
-    right.notes = c.notes.filter((n) => n.start >= at - 1e-6).map((n) => ({ ...n, id: uid(), start: n.start - at }))
-    c.notes = c.notes.filter((n) => n.start < at - 1e-6).map((n) => ({ ...n, len: Math.min(n.len, at - n.start) }))
     right.len = len - at
     c.len = at
   } else if (c.kind === 'pattern' && right.kind === 'pattern') {

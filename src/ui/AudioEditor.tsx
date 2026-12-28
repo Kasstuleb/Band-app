@@ -251,11 +251,11 @@ export function AudioEditor({ clipKey, track }: { clipKey: string; track: Track 
         ) : null}
         {clip.takes && clip.takes.length > 1 ? (
           <span className="takes" role="group" aria-label="Takes">
-            <IconBtn icon="prev" label="Earlier take" disabled={(clip.take ?? 0) <= 0} onClick={() => edit((c) => setTake(c, (c.take ?? 0) - 1))} />
+            <IconBtn icon="prev" label="Earlier take" disabled={(clip.take ?? 0) <= 0} onClick={() => edit((c) => setTake(c, (c.take ?? 0) - 1, store.project.bpm))} />
             <span className="takes-now" aria-live="polite">
               Take {(clip.take ?? 0) + 1} of {clip.takes.length}
             </span>
-            <IconBtn icon="next" label="Later take" disabled={(clip.take ?? 0) >= clip.takes.length - 1} onClick={() => edit((c) => setTake(c, (c.take ?? 0) + 1))} />
+            <IconBtn icon="next" label="Later take" disabled={(clip.take ?? 0) >= clip.takes.length - 1} onClick={() => edit((c) => setTake(c, (c.take ?? 0) + 1, store.project.bpm))} />
           </span>
         ) : null}
         <span className="grow" />

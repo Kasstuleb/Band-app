@@ -113,7 +113,7 @@ export function clipMenu(clipId: ID, trackId: ID): CtxItem[] {
             onClick: () =>
               store.update((p) => {
                 const g = findClip(p, clipId)
-                if (g && g.clip.kind === 'audio') setTake(g.clip, i)
+                if (g && g.clip.kind === 'audio') setTake(g.clip, i, p.bpm)
               }),
           }),
         )
