@@ -3666,6 +3666,52 @@ def fingers(browser, BASE, check, band):
     st = band(page, "store.project.tracks.find(t => t.id === 'vox').clips.map(c => [Math.round(c.start), +c.len.toFixed(1), c.takes ? c.takes.length : 1])")
     check('ruler: dragging the playhead along while recording keeps the two real stretches, not one for every step', len(st) == 2 and st[0][0] == 0 and st[1][0] == 16, json_s(st))
 
+    # --- numbers typed the way the keypad of an iPhone set to a language with a decimal comma types them
+    t = page.get_by_label('Tempo in beats per minute').first
+    t.fill('92,5')
+    t.press('Enter')
+    time.sleep(0.1)
+    check('tempo: 92,5 with a comma is understood', band(page, 'store.project.bpm') == 92.5, str(band(page, 'store.project.bpm')))
+    band(page, "store.update(p => void (p.bpm = 120)), ui.set({panel: 'editor', panelH: 420, selTrack: 'vox', selClip: store.project.tracks.find(t => t.id === 'vox').clips[1].id})")
+    t = page.get_by_label('Tempo of this audio, in beats per minute')
+    t.wait_for(state='attached')
+    if not t.is_visible():
+        page.get_by_role('button', name='More', exact=True).last.click()
+    t.click()
+    t.press('Control+a')
+    page.keyboard.type('95')
+    page.keyboard.press('Enter')
+    time.sleep(0.2)
+    st = band(page, "store.project.tracks.find(t => t.id === 'vox').clips[1].bpm")
+    check('recording: its tempo can be typed over', st == 95, str(st))
+
+    # --- a key played again by the next finger before the first has left it
+    band(page, "ui.set({panel: 'keys', panelH: 340, selTrack: store.project.tracks[0].id, selClip: null})")
+    page.wait_for_selector('.piano .wkey')
+    b = page.locator('.piano .wkey').nth(3).bounding_box()
+    x, y = b['x'] + b['width'] / 2, b['y'] + b['height'] - 20
+    touch('touchStart', (x - 8, y))
+    touch('touchStart', (x - 8, y), (x + 8, y))
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': [{'x': x + 8, 'y': y, 'id': 1}]})
+    time.sleep(0.15)
+    lit = page.locator('.piano .wkey').nth(3).evaluate("e => e.classList.contains('down')")
+    touch('touchEnd')
+    time.sleep(0.15)
+    off = page.locator('.piano .wkey').nth(3).evaluate("e => e.classList.contains('down')")
+    check('keys: a second finger on a key keeps it sounding when the first one leaves', lit and not off, json_s([lit, off]))
+
+    # --- the right button of a mouse on an automation lane
+    band(page, "ui.set({panel: null})")
+    n0 = page.evaluate("(() => { const b = window.__band; const t = b.store.project.tracks[0].id; b.store.update(p => { p.tracks[0].auto = [{id: 'au', target: 'mix:vol', on: true, points: [{t: 0, v: 0.5}]}] }); b.ui.set({autoLane: {[t]: 'au'}}); return 1 })()")
+    page.wait_for_selector('.auto-lane')
+    b = page.locator('.auto-lane').first.bounding_box()
+    page.mouse.click(b['x'] + 300, b['y'] + 20, button='right')
+    time.sleep(0.15)
+    st = band(page, 'store.project.tracks[0].auto[0].points.length')
+    check('automation: the right button of a mouse draws no point', st == n0, str(st))
+    page.keyboard.press('Escape')
+    band(page, "store.update(p => { p.tracks[0].auto = [] }), ui.set({autoLane: {}})")
+
     # --- a touch the system takes away ends the gesture, and is a step of its own to undo
     band(page, "store.update(p => void (p.tracks = p.tracks.slice(0, 2))), ui.set({panel: 'sound', panelH: 340, selTrack: store.project.tracks[0].id})")
     page.wait_for_selector('.bottom-tabs')
@@ -3690,6 +3736,25 @@ def fingers(browser, BASE, check, band):
     check('undo: a fader move the system cut short is a step of its own', v0 != v1 != v2 and abs(st - v1) < 1e-9, json_s([v0, v1, v2, st]))
     band(page, "ui.set({view: 'arrange'})")
     page.wait_for_selector('.track-more')
+
+    # --- two thumbs on the drum grid
+    band(page, "ui.set({panel: 'editor', panelH: 420, selTrack: store.project.tracks[1].id, selClip: null})")
+    page.wait_for_selector('.seq-grid')
+    band(page, "store.update(p => { p.tracks[1].patterns[0].lanes[0][0] = 100; p.tracks[1].patterns[0].lanes[0][4] = 0 })")
+    time.sleep(0.2)
+    at = []
+    for n in (1, 5):
+        b = page.get_by_role('button', name=f'Kick step {n}', exact=True).bounding_box()
+        at.append((b['x'] + b['width'] / 2, b['y'] + b['height'] / 2))
+    touch('touchStart', at[0])
+    touch('touchStart', at[0], at[1])
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': [{'x': at[1][0], 'y': at[1][1], 'id': 1}]})
+    touch('touchEnd')
+    time.sleep(0.2)
+    st = band(page, '[0, 4].map(s => store.project.tracks[1].patterns[0].lanes[0][s] > 0)')
+    check('drum grid: two thumbs at once, one switches its step off and the other on', st == [False, True], json_s(st))
+    band(page, "ui.set({panel: null})")
+    time.sleep(0.2)
 
     # --- what is small to look at is not small to hit
     small = """(sel) => [...document.querySelectorAll(sel)].slice(0, 3).map((e) => { const r = e.getBoundingClientRect(); const x = r.left + r.width / 2; const y = r.top + r.height / 2

@@ -59,7 +59,8 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
   const [mode, setMode] = useState<'grid' | 'drummer'>('grid')
   const fold = useFold()
   const phone = useUI((s) => s.phone)
-  const drag = useRef<{ v: number; s: number; y0: number; base: number; wasOn: boolean; moved: boolean } | null>(null)
+  /** finger -> the step it is on: two thumbs may each be on one */
+  const drag = useRef(new Map<number, { v: number; s: number; y0: number; base: number; wasOn: boolean; moved: boolean }>())
 
   const edit = (fn: (t: Track) => void, key?: string) =>
     store.update(
@@ -436,28 +437,28 @@ export function StepSeq({ track, clipKey }: { track: Track; clipKey: string | nu
                     if (e.button !== 0) return
                     e.currentTarget.setPointerCapture(e.pointerId)
                     const wasOn = vel > 0
-                    drag.current = { v, s, y0: e.clientY, base: wasOn ? vel : 100, wasOn, moved: false }
+                    drag.current.set(e.pointerId, { v, s, y0: e.clientY, base: wasOn ? vel : 100, wasOn, moved: false })
                     if (!wasOn) {
                       setVel(v, s, 100, `step:${v}:${s}`)
                       if (ui.state.tapSound) host.tapNote(track.id, DRUM_NOTES[v], 100)
                     }
                   }}
                   onPointerMove={(e) => {
-                    const d = drag.current
+                    const d = drag.current.get(e.pointerId)
                     if (!d) return
                     const dy = d.y0 - e.clientY
                     if (!d.moved && Math.abs(dy) < 5) return
                     d.moved = true
                     setVel(d.v, d.s, Math.max(1, Math.min(127, Math.round(d.base + dy * 1.3))), `step:${d.v}:${d.s}`)
                   }}
-                  onPointerUp={() => {
-                    const d = drag.current
-                    drag.current = null
+                  onPointerUp={(e) => {
+                    const d = drag.current.get(e.pointerId)
+                    drag.current.delete(e.pointerId)
                     if (d && d.wasOn && !d.moved) setVel(d.v, d.s, 0)
                     store.commit()
                   }}
-                  onPointerCancel={() => {
-                    drag.current = null
+                  onPointerCancel={(e) => {
+                    drag.current.delete(e.pointerId)
                     store.commit()
                   }}
                   onKeyDown={(e) => {
