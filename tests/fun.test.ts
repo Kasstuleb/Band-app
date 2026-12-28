@@ -5,6 +5,7 @@ import { movable } from '../src/core/transpose'
 import { fun, FUN_BASE, FUN_CATS, FUN_HELD, FUN_NAMES, FUN_ROOT, funPads } from '../src/engine/instruments/fun'
 import { defaults } from '../src/engine/plugin'
 import { getPlugin } from '../src/engine/registry'
+import { FUN_ICONS } from '../src/ui/funicons'
 
 const SR = 48000
 
@@ -42,6 +43,11 @@ describe('the Fun box', () => {
     expect(FUN_BASE + FUN_NAMES.length).toBeLessThanOrEqual(128)
     expect(FUN_CATS).toEqual(['Horns', 'Comedy', 'Party', 'Cartoon', 'Voices', 'Body', 'Farm', 'Zoo', 'Wild', 'Crashes', 'Nature'])
     for (const c of FUN_CATS) expect(funPads().filter((p) => p.cat === c)).toHaveLength(10)
+  })
+
+  it('has a picture for every sound', () => {
+    expect(FUN_NAMES.filter((n) => !FUN_ICONS[n]?.startsWith('M'))).toEqual([])
+    expect(Object.keys(FUN_ICONS)).toHaveLength(FUN_NAMES.length)
   })
 
   it('keeps the first sounds where songs have saved them', () => {
