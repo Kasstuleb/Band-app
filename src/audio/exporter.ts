@@ -6,6 +6,7 @@ import { projectMessages } from '../engine/engine'
 import type { RenderJob, RenderMsg } from '../engine/render.worker'
 import { safeName, saveFile } from '../state/files'
 import { host } from './host'
+import { packMessages } from './packs'
 
 export interface ExportOptions {
   what: 'mix' | 'stems'
@@ -34,7 +35,8 @@ export async function exportAudio(opts: ExportOptions): Promise<string> {
   const tracks = p.tracks.filter((t) => t.kind !== 'bus' && !t.mute && t.clips.length)
   const job: RenderJob = {
     sr,
-    setup: projectMessages(p),
+    // the recordings go in first, so that every instrument has them from its first note
+    setup: [...(await packMessages(p, host.ctx ?? new OfflineAudioContext(1, 1, sr))), ...projectMessages(p)],
     audio,
     start,
     end,

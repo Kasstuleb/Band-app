@@ -67,6 +67,9 @@ export async function getAudio(id: string): Promise<Blob | undefined> {
 /** The copy kept inside the app's own storage, whatever the folder has. */
 export const getAudioLocal = (id: string) => getLocal(id).catch(() => undefined)
 
+/** Store audio inside the app only, never in the songs folder. */
+export const putAudioLocal = (id: string, blob: Blob) => putLocal(id, blob)
+
 async function putLocal(id: string, blob: Blob): Promise<void> {
   const d = await dir()
   if (d) {
