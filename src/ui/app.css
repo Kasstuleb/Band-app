@@ -5338,7 +5338,8 @@ input[type='range'].range {
   top: 0;
   left: -22px;
   width: 44px;
-  height: calc(100% - 22px);
+  /* the whole height of the ruler, for a finger; where the loop's bar lies, the bar is on top and is what is taken hold of */
+  height: 100%;
   z-index: 4;
   cursor: ew-resize;
   touch-action: none;
@@ -5395,9 +5396,9 @@ input[type='range'].range {
 /* a small arrow that belongs to the Record button; it shows a dot when recording is set another way than it comes */
 .transport .rec-more {
   position: relative;
-  width: 26px;
-  min-width: 26px;
-  margin-left: -6px;
+  width: 44px;
+  min-width: 44px;
+  margin: 0 -8px 0 -10px;
   color: var(--muted);
 }
 
@@ -5405,9 +5406,13 @@ input[type='range'].range {
   content: '';
   position: absolute;
   top: 9px;
-  right: 3px;
+  right: 9px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--rec, #e5484d);
+}
+
+.loop-band {
+  z-index: 5;
 }

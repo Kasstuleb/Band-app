@@ -983,7 +983,7 @@ recording that does not punish letting go late.
 | What | Checked by |
 | --- | --- |
 | Winds, built sound: no hiss at all with Breath at nothing; as it comes, the hiss is 40 to 55 dB under the tone (it was 17 to 35 dB, and 3 dB on the flute); Breath turned up and the Breathy tone are as airy as before | unit test `is clean unless breath is asked for`; measured on every horn |
-| Winds, recordings: hiss between the harmonics taken out when the pack is built (`clean` in `scripts/winds_pack.py`), 6 to 8 dB less on the horns measured, the tone itself within 0.3 dB | measured on the built pack against the pack before; not a kept test, the recordings are not on `main` |
+| Winds, recordings: hiss between the harmonics taken out when the pack is built (`clean` in `scripts/winds_pack.py`), 6 to 10 dB less on every horn and mute, the tone itself within 0.35 dB | measured on the built pack against the pack before; not a kept test, the recordings are not on `main` |
 | Breath adds air to recorded notes too, so there is one control for both sources | by reading; unit tests of recorded notes still pass |
 | The knob called Human is called Loose | browser check `winds` |
 | Packs from the app's own address: the catalogue is read, a pack is known by its list, each recording is fetched the first time it is played and kept; a later version replaces an earlier one; nothing is fetched twice; with no network the built sound plays and the recording is asked for again later | unit tests `packs from the shelf on the web`; a run in Chrome against a build with the packs beside it (52 trumpet notes in under a second, none on the second visit) |

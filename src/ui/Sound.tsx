@@ -361,7 +361,7 @@ function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState
             <button type="button" className="preset-name" onClick={() => pick({ name: it.name, params: it.params ?? {}, data: it.data })}>
               {it.name}
             </button>
-            <IconBtn icon="export" label={`Save ${it.name} as a file to keep or to give to someone`} onClick={() => (audioRefs(it.data).some((id) => !builtinAudio(id)) ? void shareSound(it) : void exportItem(it))} />
+            <IconBtn icon="export" label={`Export ${it.name} as a file`} onClick={() => (audioRefs(it.data).some((id) => !builtinAudio(id)) ? void shareSound(it) : void exportItem(it))} />
             <IconBtn icon="trash" label={`Delete ${it.name}`} onClick={async () => (await askConfirm(`Delete “${it.name}”?`)) && deleteItem(it.id)} />
           </div>
         ))}

@@ -34,6 +34,9 @@ export function shelfUrl(): string | null {
   }
 }
 
+/** The browser says there is no network (where it says nothing, there may be one). */
+const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false
+
 /** Read which packs this device has, then ask the shelf what there is. Quick the second time. */
 export function packsReady(): Promise<void> {
   if (!ready) {
@@ -49,7 +52,9 @@ export function packsReady(): Promise<void> {
       }
       tell()
       const shelf = shelfUrl()
-      if (shelf) void readShelf(shelf)
+      // with no network there is nothing to ask: the shelf is read when the network is back
+      if (shelf && offline()) window.addEventListener('online', () => void readShelf(shelf), { once: true })
+      else if (shelf) void readShelf(shelf)
     })()
   }
   return ready
@@ -167,7 +172,7 @@ const fetching = new Map<string, Promise<Blob | undefined>>()
 export async function packBlob(p: PackInfo, key: string): Promise<Blob | undefined> {
   const id = packAudioId(p, key)
   const have = await getAudioLocal(id)
-  if (have || !p.base || !p.files[key]) return have
+  if (have || !p.base || !p.files[key] || offline()) return have
   let job = fetching.get(id)
   if (!job) {
     job = (async () => {
