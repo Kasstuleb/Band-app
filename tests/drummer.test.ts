@@ -219,7 +219,7 @@ describe('the drummer', () => {
   })
 
   it('a bar too short or too long for one pattern: the patterns still come round with the bars', () => {
-    for (const [sigNum, sigDen, steps] of [[4, 4, 16], [3, 8, 12], [2, 8, 8], [3, 16, 9], [5, 4, 20], [7, 8, 14], [9, 4, 12], [12, 4, 24], [12, 2, 32], [7, 2, 8]]) {
+    for (const [sigNum, sigDen, steps] of [[4, 4, 16], [3, 8, 12], [2, 8, 8], [3, 16, 9], [5, 4, 20], [7, 8, 14], [9, 4, 12], [12, 4, 24], [12, 2, 32], [7, 2, 8], [5, 32, 10]]) {
       const p = newProject()
       p.sigNum = sigNum
       p.sigDen = sigDen
@@ -230,6 +230,20 @@ describe('the drummer', () => {
       const bar = (sigNum * 16) / sigDen
       expect(Math.min(bar % steps, steps % bar), `${sigNum}/${sigDen}`).toBe(0)
     }
+  })
+
+  it('any time signature a MIDI file may bring gives whole steps, and never stops the drummer', () => {
+    for (let sigNum = 1; sigNum <= 33; sigNum++)
+      for (const sigDen of [1, 2, 4, 8, 16, 32, 64]) {
+        const p = newProject()
+        p.sigNum = sigNum
+        p.sigDen = sigDen
+        const d = instTrack('drums', 'Club Punch Kit', 'Drums', 0)
+        p.tracks = [d]
+        applyDrummer(p, d, S({ style: 'rock' }))
+        expect(Number.isInteger(d.patterns[0].steps) && d.patterns[0].steps > 0, `${sigNum}/${sigDen}`).toBe(true)
+        expect(d.patterns[0].lanes[0].length).toBe(d.patterns[0].steps)
+      }
   })
 
   it('the kit is the drummer’s to change until the player picks one or turns a knob of it', () => {

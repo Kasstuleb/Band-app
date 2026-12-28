@@ -291,6 +291,20 @@ describe('recording over something that is there', () => {
     ])
   })
 
+  it('as takes, over two regions that are crossfaded: nothing of the old sounds along, and no scrap is left at the seam', () => {
+    for (const from of [0, 4]) {
+      const { p, t } = song()
+      landAudio(p, t, rec(0, 4.5, 'one'), 'layer') // beats 0 to 9
+      landAudio(p, t, rec(8, 4, 'two'), 'layer') // beats 8 to 16
+      landAudio(p, t, rec(from, 8 - from / 2, 'new'), 'takes') // to beat 16
+      expect(heard(t)).toEqual([
+        ...(from ? [['one', 0, 4, 0.02, 1]] : []),
+        ['new', from, 8, 0.02, 2],
+        ['new', 8, 16, +(4.02 - from / 2).toFixed(3), 2],
+      ])
+    }
+  })
+
   it('as takes, from inside one region into the next', () => {
     const { p, t } = song()
     landAudio(p, t, rec(0, 4, 'one'), 'takes')

@@ -111,7 +111,13 @@ export function enterAudio(c: { offset: number; loop?: number; phase?: number },
 /** Switch the repeating of a region on (all of it repeats when it is drawn out longer) or off (it plays on from where it begins). */
 export function setRepeat(c: MidiClip | AudioClip, on: boolean) {
   if (c.kind === 'audio') {
-    if (!on) c.offset += loopPhase(c)
+    if (!on) {
+      const into = loopPhase(c)
+      // the whole rounds that were trimmed away are no longer counted: neither in the take that plays, or it would seem to have been moved
+      const k = c.take === undefined ? undefined : c.takes?.[c.take]
+      if (k) k.phase = (k.phase ?? 0) - ((c.phase ?? 0) - into)
+      c.offset += into
+    }
     delete c.phase
   }
   c.loop = on ? c.len : 0

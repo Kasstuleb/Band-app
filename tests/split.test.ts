@@ -3,6 +3,7 @@ import { audioClip, newPattern, newProject, newTrack, patternClip } from '../src
 import { playClip } from '../src/core/follow'
 import { trackNotes } from '../src/core/midifile'
 import { setRepeat, splitClip, trimStart } from '../src/core/ops'
+import { setTake } from '../src/core/takes'
 import type { AudioClip, Project } from '../src/core/types'
 import { Engine, projectMessages } from '../src/engine/engine'
 import { makeEngine, ons, probeTrack, render, resetProbe } from './helpers'
@@ -83,6 +84,18 @@ describe('a repeating recording cut in the middle of a round', () => {
     expect(d.phase! / d.loop).toBeCloseTo(c.phase! / c.loop, 9)
     setRepeat(c, false)
     expect([c.offset, c.loop, c.phase]).toEqual([0.5, 0, undefined])
+  })
+})
+
+describe('a repeating take trimmed by more than a round, and then no longer repeating', () => {
+  it('leaves the other takes where they were', () => {
+    const { c } = song()
+    c.takes = [{ start: 0, offset: 0, len: 4, loop: 1 }, { start: 0, offset: 0, len: 4, audioId: 'b' }]
+    c.take = 0
+    trimStart(c, { ...c }, 5, 120) // two and a half seconds: two and a half rounds
+    setRepeat(c, false)
+    setTake(c, 1, 120)
+    expect([c.audioId, c.start]).toEqual(['b', 0])
   })
 })
 

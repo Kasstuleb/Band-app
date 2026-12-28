@@ -218,7 +218,8 @@ function stack(p: Project, t: Track, c: AudioClip, under: AudioClip[]): { id: st
     if (inside) o = get(splitClip(p, o.id, s)) ?? o
     // one that began with the region and covers most of it is another go at the whole of it, let go early
     const again = i === 0 && Math.abs(s - under[i].start) <= NEAR && e - s >= long / 2
-    if (endOf(o, p.bpm) > e + NEAR && !again) splitClip(p, o.id, e)
+    // (where the next region begins before this one is over, the two are crossfaded: there is no rest to keep)
+    if (endOf(o, p.bpm) > e + NEAR && !again && !next) splitClip(p, o.id, e)
     const lap = Math.min(e, endOf(o, p.bpm)) - Math.max(s, o.start)
     addTake(o, mine, p.bpm)
     t.clips.splice(t.clips.findIndex((x) => x.id === piece), 1)
@@ -248,7 +249,9 @@ export function landAudio(p: Project, t: Track, c: AudioClip, over: RecOver): { 
     for (const o of under.sort((x, y) => x.start - y.start)) {
       if (lap(o) < Math.min(NEAR, 0.5 * Math.min(e - s, endOf(o, p.bpm) - o.start))) continue
       const last = rows[rows.length - 1]
-      if (!last || o.start >= endOf(last, p.bpm) - NEAR) rows.push(o)
+      // a crossfade is not one laid over the other
+      const over = last ? Math.min(endOf(last, p.bpm), endOf(o, p.bpm)) - o.start : 0
+      if (!last || over <= Math.max(NEAR, 0.5 * Math.min(endOf(last, p.bpm) - last.start, endOf(o, p.bpm) - o.start))) rows.push(o)
       else if (lap(o) > lap(last)) rows[rows.length - 1] = o
     }
     if (rows.length) return stack(p, t, c, rows)

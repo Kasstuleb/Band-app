@@ -107,8 +107,8 @@ const COMMON: Meter = { num: 4, den: 4 }
 /** Counted in beats that fall into three, as 6/8 is in two of them. */
 export const inThrees = (m: Meter) => m.den >= 8 && m.num >= 6 && m.num % 3 === 0
 
-/** Steps in a bar. */
-export const meterSteps = (m: Meter) => (m.num * 16) / m.den
+/** Steps in a bar: whole ones, whatever time signature a file has brought. */
+export const meterSteps = (m: Meter) => Math.max(1, Math.round((m.num * 16) / m.den))
 
 /**
  * The meter that one pattern holds in a song: a bar of it, or, where a bar is too short for a groove or longer than a
@@ -116,7 +116,8 @@ export const meterSteps = (m: Meter) => (m.num * 16) / m.den
  */
 export function patternMeter(p: { sigNum: number; sigDen: number }): Meter {
   let num = p.sigNum
-  for (let k = 2; meterSteps({ num, den: p.sigDen }) < 8; k++) num = p.sigNum * k
+  const odd = () => ((num * 16) / p.sigDen) % 1 !== 0
+  for (let k = 2; (meterSteps({ num, den: p.sigDen }) < 8 || odd()) && k <= 64; k++) num = p.sigNum * k
   for (let k = 2; meterSteps({ num, den: p.sigDen }) > 32 && k <= p.sigNum; k++) if (p.sigNum % k === 0) num = p.sigNum / k
   return { num, den: p.sigDen }
 }
