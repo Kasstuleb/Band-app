@@ -14,7 +14,9 @@ import { pickFile } from '../state/files'
 import { deleteItem, exportItem, importItems, saveItem, useLibrary, type LibItem } from '../state/library'
 import { store, useProject } from '../state/store'
 import { askConfirm, askText, ui, useUI } from '../state/ui'
-import { applyPreset, AUDIO_TYPES, auditionKind, importAudioFile, importDrumKit, importSoundPack, playExample, setExample, setParam, setTrackChain } from './actions'
+import { audioRefs } from '../core/pack'
+import { builtinAudio } from '../core/drumkit'
+import { shareSound, applyPreset, AUDIO_TYPES, auditionKind, importAudioFile, importDrumKit, importSoundPack, playExample, setExample, setParam, setTrackChain } from './actions'
 import { CHAIN_PRESETS, tuneToSong } from '../core/chains'
 import { Choice, Icon, IconBtn, Knob, Seg, useFrame } from './controls'
 import { SamplerEditor } from './SamplerEditor'
@@ -359,7 +361,7 @@ function PresetList({ trackId, plugin, def }: { trackId: ID; plugin: PluginState
             <button type="button" className="preset-name" onClick={() => pick({ name: it.name, params: it.params ?? {}, data: it.data })}>
               {it.name}
             </button>
-            <IconBtn icon="export" label={`Export ${it.name} as a file`} onClick={() => exportItem(it)} />
+            <IconBtn icon="export" label={`Save ${it.name} as a file to keep or to give to someone`} onClick={() => (audioRefs(it.data).some((id) => !builtinAudio(id)) ? void shareSound(it) : void exportItem(it))} />
             <IconBtn icon="trash" label={`Delete ${it.name}`} onClick={async () => (await askConfirm(`Delete “${it.name}”?`)) && deleteItem(it.id)} />
           </div>
         ))}

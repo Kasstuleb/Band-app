@@ -1,11 +1,14 @@
 /** Edits shared by several components. */
 import type { RecLoop, RecOver } from '../core/takes'
 import { assignKit, DRUM_IDS, kitOf, voiceFor, type DrumKitData } from '../core/drumkit'
-import { matchFiles, PACK_FILE, readPack, type PackInfo } from '../core/pack'
+import { audioRefs, matchFiles, PACK_FILE, readPack, readSounds, renameAudio, SOUNDS_FILE, type PackInfo, type SoundsPack } from '../core/pack'
 import { planPack } from '../core/soundpack'
 import { installPack } from '../state/packs'
 import { newZone } from '../core/sampler'
-import { saveItem } from '../state/library'
+import { saveItem, type LibItem } from '../state/library'
+import { getAudio } from '../state/audiostore'
+import { saveFile } from '../state/files'
+import { builtinAudio } from '../core/drumkit'
 import { host } from '../audio/host'
 import { audioClip as audioClipOf, instTrack, midiClip, newTrack, patternClip } from '../core/factory'
 import { chain, tuneToSong } from '../core/chains'
@@ -789,6 +792,69 @@ async function installOwn(own: { info: PackInfo; root: string }[], blobs: Map<st
 }
 
 /**
+ * Hand a sound of one's own on: the instrument as it is kept under "Your sounds", with the sound files it plays, as one
+ * file that another MUSI opens with "Import sound pack" (core/pack.ts, SoundsPack).
+ */
+export async function shareSound(item: LibItem): Promise<void> {
+  if (item.kind !== 'preset' || !item.plugin) return
+  const by = await askText('Who made this sound? (Shown to whoever opens it. Leave empty to say nothing.)', local.get('musi.packBy') ?? '', 'Make the file')
+  if (by === null) return
+  if (by.trim()) local.set('musi.packBy', by.trim())
+  const { zipSync, strToU8 } = await import('fflate')
+  const files: Record<string, Uint8Array> = {}
+  const audio: Record<string, string> = {}
+  const names: Record<string, string> = {}
+  let n = 0
+  let missing = 0
+  for (const id of audioRefs(item.data)) {
+    // the sounds that come with the app are in every copy of it: they keep their names
+    if (builtinAudio(id)) continue
+    const blob = await getAudio(id).catch(() => undefined)
+    if (!blob) {
+      missing++
+      continue
+    }
+    const key = `s${++n}`
+    names[id] = key
+    audio[key] = `audio/${key}`
+    files[audio[key]] = new Uint8Array(await blob.arrayBuffer())
+  }
+  const pack: SoundsPack & { musiSounds: 1 } = {
+    musiSounds: 1,
+    name: item.name,
+    ...(by.trim() ? { by: by.trim() } : {}),
+    sounds: [{ name: item.name, plugin: item.plugin, params: item.params ?? {}, data: renameAudio(item.data, names) }],
+    audio,
+  }
+  files[SOUNDS_FILE] = strToU8(JSON.stringify(pack))
+  const ok = await saveFile(new Blob([zipSync(files, { level: 0 }) as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), `${item.name.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').trim() || 'Sound'}.musipack.zip`)
+  if (ok) ui.toast(missing ? `Saved, but ${missing} of its sound files could not be found on this device.` : 'Saved. Anyone with MUSI opens it with “Import sound pack” in the File menu.', 6000)
+}
+
+/** Sounds someone handed on (shareSound): each goes under "Your sounds", with its files. */
+async function installSounds(pack: SoundsPack, root: string, zip: Record<string, Uint8Array>): Promise<void> {
+  const names: Record<string, string> = {}
+  for (const [key, path] of Object.entries(pack.audio)) {
+    const data = zip[root + path]
+    if (!data) continue
+    try {
+      names[key] = (await host.importAudio(new Blob([data as Uint8Array<ArrayBuffer>]))).id
+    } catch {
+      /* not sound after all: the sound that wanted it plays without */
+    }
+  }
+  const made: string[] = []
+  for (const s of pack.sounds) {
+    if (!getPlugin(s.plugin)) continue
+    await saveItem({ kind: 'preset', name: s.name, plugin: s.plugin, params: s.params, data: renameAudio(s.data, names) }).catch(() => {})
+    made.push(s.name)
+  }
+  if (!made.length) return ui.toast('Nothing in that pack is for an instrument this version of MUSI has.', 6000)
+  ui.set({ dialog: null })
+  ui.toast(`${made.slice(0, 3).join(', ')}${made.length > 3 ? '…' : ''}${pack.by ? `, by ${pack.by},` : ''} ${made.length > 1 ? 'are' : 'is'} under “Your sounds” now: add a track of that instrument and look in its sounds.`, 8000)
+}
+
+/**
  * Bring in a sound pack: a zip (or a handful of files) of samples. Every folder in it becomes an instrument track:
  * a drum kit, a keyboard that plays the sampled notes across the keys, or pads. An .sfz file in the pack decides
  * its own layout. Each one is also kept in the library, so that it is there in other songs.
@@ -813,6 +879,10 @@ export async function importSoundPack(picked: File[]): Promise<void> {
       } catch {
         return ui.toast('That zip could not be opened.', 5000)
       }
+      // sounds another player handed on
+      const shared = Object.keys(inside).find((k) => (k.split('/').pop() ?? k) === SOUNDS_FILE && !k.includes('__MACOSX'))
+      const sounds = shared ? readSounds(strFromU8(inside[shared])) : null
+      if (shared && sounds) return installSounds(sounds, shared.slice(0, shared.length - SOUNDS_FILE.length), inside)
       for (const [path, data] of Object.entries(inside)) {
         const name = path.split('/').pop() ?? path
         if (name.startsWith('._') || path.includes('__MACOSX') || !data.length) continue

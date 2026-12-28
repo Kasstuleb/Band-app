@@ -165,3 +165,68 @@ export function toPcm(ch: Float32Array[]): Int16Array {
   }
   return out
 }
+
+// ------------------------------------------------------------------ sounds of one's own, handed on
+
+/**
+ * A pack of a player's own sounds: sampled instruments and drum kits as they are kept under "Your sounds", with the
+ * sound files they play. One zip, `musi-sounds.json` and the files it names; another MUSI opens it with "Import
+ * sound pack" and has the sounds under "Your sounds" too. The same words say who made it and what may be done with
+ * it as in a pack for the app's own instruments, so that a library of shared packs can list both alike.
+ */
+export const SOUNDS_FILE = 'musi-sounds.json'
+
+export interface SoundsPack {
+  name: string
+  by?: string
+  licence?: string
+  about?: string
+  /** the sounds: what "Save as" keeps of an instrument (its kind, its settings, and which file every key or drum plays) */
+  sounds: { name: string; plugin: string; params: Record<string, number>; data?: unknown }[]
+  /** the sound files, by the name the sounds call them: their path in the zip */
+  audio: Record<string, string>
+}
+
+/** Every sound file a sound's `data` names (its `audioId`s), in the order met. */
+export function audioRefs(data: unknown, out: string[] = []): string[] {
+  if (!data || typeof data !== 'object') return out
+  for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
+    if (k === 'audioId' && typeof v === 'string' && v) {
+      if (!out.includes(v)) out.push(v)
+    } else if (v && typeof v === 'object') audioRefs(v, out)
+  }
+  return out
+}
+
+/** A copy of a sound's `data` with every sound file called by another name. */
+export function renameAudio<T>(data: T, names: Record<string, string>): T {
+  if (Array.isArray(data)) return data.map((x) => renameAudio(x, names)) as T
+  if (!data || typeof data !== 'object') return data
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(data as Record<string, unknown>)) out[k] = k === 'audioId' && typeof v === 'string' && names[v] ? names[v] : renameAudio(v, names)
+  return out as T
+}
+
+/** Read a musi-sounds.json. Null when it is not one. Nothing in it is trusted further than its shape. */
+export function readSounds(text: string): SoundsPack | null {
+  let p: unknown
+  try {
+    p = JSON.parse(text)
+  } catch {
+    return null
+  }
+  const o = p as Record<string, unknown> | null
+  if (!o || typeof o !== 'object' || o.musiSounds !== 1 || !Array.isArray(o.sounds)) return null
+  const sounds: SoundsPack['sounds'] = []
+  for (const s of o.sounds as Record<string, unknown>[]) {
+    if (!s || typeof s.name !== 'string' || typeof s.plugin !== 'string' || !/^[a-z0-9-]+$/.test(s.plugin)) continue
+    const params: Record<string, number> = {}
+    if (s.params && typeof s.params === 'object') for (const [k, v] of Object.entries(s.params as Record<string, unknown>)) if (typeof v === 'number' && isFinite(v)) params[k] = v
+    sounds.push({ name: s.name.slice(0, 80), plugin: s.plugin, params, data: s.data })
+  }
+  if (!sounds.length) return null
+  const audio: Record<string, string> = {}
+  if (o.audio && typeof o.audio === 'object') for (const [k, v] of Object.entries(o.audio as Record<string, unknown>)) if (typeof v === 'string' && !v.split('/').includes('..')) audio[k] = v
+  const str = (k: string) => (typeof o[k] === 'string' ? { [k]: (o[k] as string).slice(0, 300) } : {})
+  return { name: typeof o.name === 'string' ? o.name.slice(0, 80) : 'Sound pack', ...str('by'), ...str('licence'), ...str('about'), sounds: sounds.slice(0, 64), audio }
+}
