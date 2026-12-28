@@ -1,0 +1,160 @@
+/* The Fun box: tabs for the groups of sounds over a board of ten pads. */
+.fun {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fun-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px 0;
+}
+
+.fun-cats {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.fun-cats::-webkit-scrollbar {
+  display: none;
+}
+
+.fun-cats button {
+  flex: none;
+  padding: 0 11px;
+  white-space: nowrap;
+}
+
+.fun-bar .fun-tune {
+  margin-left: auto;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.fun .pads {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: minmax(56px, 1fr);
+}
+
+.fun .pad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 2px 8px;
+  line-height: 1.15;
+}
+
+.pad-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+  pointer-events: none;
+}
+
+/* the picture of the sound, cut like a lino block: it jumps when the pad is hit */
+.pad-icon {
+  flex: none;
+  /* as big as the pad allows */
+  height: 88%;
+  max-height: 64px;
+  aspect-ratio: 1;
+  pointer-events: none;
+  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.fi {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  /* one ink: black on the light skin, white on the dark one, and what is carved shows the pad through */
+  fill: var(--text);
+}
+
+.pad.down .fi {
+  fill: var(--on-c);
+}
+
+.pad.down .pad-icon {
+  transform: scale(1.16) rotate(-8deg);
+  transition-duration: 0.05s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pad-icon,
+  .pad.down .pad-icon {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* a pad that sounds for as long as it is held says so */
+.pad-sub {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.fun-bar .fun-dice {
+  min-height: 44px;
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.fun-bar .fun-dice + .fun-tune {
+  margin-left: 0;
+}
+
+/* two players side by side: each board is half as wide */
+.keys-player .fun .pads {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(44px, 1fr);
+  overflow-y: auto;
+}
+
+/* a phone held upright: two columns of big pads, and the tabs take the whole width */
+@media (max-width: 720px) {
+  .fun .pads,
+  .app.phone.port .fun .pads:not(.many) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(48px, 1fr);
+    gap: 8px;
+    padding: 8px 8px 10px;
+  }
+  .fun-bar {
+    padding: 2px 8px 0;
+    gap: 6px;
+  }
+  .fun-cats {
+    flex: 1 1 100%;
+  }
+  .fun-bar .fun-tune,
+  .fun-bar .fun-dice {
+    flex: 1;
+    margin-left: 0;
+  }
+  .fun .pad {
+    flex-direction: column;
+    gap: 3px;
+  }
+  .pad-text {
+    align-items: center;
+    text-align: center;
+  }
+  .pad-icon {
+    height: 56px;
+  }
+}

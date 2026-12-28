@@ -91,6 +91,8 @@ export interface UIState {
   windKeys: boolean
   /** the wind view shows only the notes of the song's key */
   windInKey: boolean
+  /** the group of Fun sounds whose pads are showing */
+  funCat: string
   /** a MIDI keyboard pinned to one track, whatever is selected (null = it plays the selected track) */
   midiTrack: string | null
   /** a question for the user: text entry (value is a string) or yes/no (value is null) */
@@ -152,6 +154,7 @@ class UI {
     surface: 'keys',
     windKeys: false,
     windInKey: false,
+    funCat: 'Horns',
     midiTrack: null,
     prompt: null,
     panelH: 340,

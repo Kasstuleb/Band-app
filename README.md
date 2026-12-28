@@ -16,6 +16,12 @@ songs and recordings stay on your device.
 
 ## What is in it
 
+- **Fun:** a box of 110 sound effects made in the browser, with no recordings:
+  horns and party blowers, comedy sounds, cartoon voices, body noises, farm, zoo
+  and wild animals, crashes, and rain, wind and fire that last as long as a pad
+  is held. Each on a pad of its own and never the same twice, or one sound spread
+  over the keys to play a tune with (a cat piano, a fart organ). The Cartoon
+  Voice effect turns a recorded voice into a chipmunk, a duck or a giant.
 - **Instruments:** keyboards (grand and upright pianos, tine and reed
   electric pianos, clavichord, harpsichord, vibraphone, marimba and other
   mallets), guitars and basses (nylon, steel-string, twelve-string, electric,

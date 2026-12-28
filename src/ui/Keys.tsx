@@ -1,8 +1,8 @@
 import { flipPedal, initMidi, midiReport, midiStatus, releasePedal } from '../audio/midi'
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { host } from '../audio/host'
 import { findPlugin } from '../core/ops'
-import { padZones } from '../core/playable'
+import { funBoard, padZones } from '../core/playable'
 import { starterZone, zonesOf } from '../core/sampler'
 import { drumNames } from '../core/drumkit'
 import { DRUM_NOTES, noteName } from '../core/time'
@@ -13,6 +13,7 @@ import { boardFor, openStrings } from '../core/fretboard'
 import { firstNote, hornOf, stripCount, type Horn } from '../core/winds'
 import { local } from '../state/claude'
 import { IconBtn } from './controls'
+import { FunBack, FunPads, funTune } from './Fun'
 import { Strings } from './Strings'
 import { Winds, WindSound } from './Winds'
 import { VibratoButton } from './Vibrato'
@@ -88,7 +89,8 @@ export function MidiLine() {
 function surface(track: Track) {
   // a sampler whose sounds each sit on one key is played from pads, like the drum machine
   const kitPads = padZones(track.inst)?.slice(0, 32).map((z) => ({ note: z.lo, label: /^Slice /.test(z.name) ? z.name.replace('Slice ', '') : z.name })) ?? null
-  const drums = track.inst?.type === 'drums' || !!kitPads
+  // so is the Fun box, which brings its own pads (Fun.tsx)
+  const drums = track.inst?.type === 'drums' || !!kitPads || !!funBoard(track.inst)
   const pads = kitPads ?? drumNames(track.inst?.data, track.inst?.params).map((label, i) => ({ note: DRUM_NOTES[i], label }))
   return { drums, pads }
 }
@@ -123,6 +125,7 @@ function Surface({ track, octave }: { track: Track; octave: number }) {
       </div>
     )
   }
+  if (funBoard(inst)) return <FunPads track={track} />
   if (drums) return <Pads trackId={track.id} pads={pads} />
   if (stacked) {
     return (
@@ -160,6 +163,7 @@ function Player({ who, track, others, octave, setOctave, onPick }: { who: string
           ))}
         </select>
         <span className="grow" />
+        <FunBack track={track} />
         {drums ? null : <VibratoButton trackId={track.id} />}
         {drums ? null : <OctaveButtons octave={octave} set={setOctave} />}
       </div>
@@ -301,14 +305,19 @@ export function Keys({ track }: { track: Track | undefined }) {
   // a wind instrument has a view of its own instead of strings
   const horn = hornOf(first.inst)
   const winds = !!horn && !windKeys
-  const strings = !drums && !horn && surfaceNow === 'strings'
+  const strings = !drums && !horn && surfaceNow === 'strings' && !funTune(first)
   // a sampler with nothing in it has no strings to show either: Surface says what to do about it
   const silent = first.inst?.type === 'sampler' && !zonesOf(first.inst.data).length
-  const hint = drums
-    ? 'Tap the pads. Higher on a pad is softer.'
-    : strings || winds
-      ? '' // the strings and the winds say how they are played in the line under them
-      : 'Slide between keys to glide. Lower on a key is louder.'
+  const tune = funTune(first)
+  const hint = funBoard(first.inst)
+    ? 'Tap a pad. No two hits are quite the same.'
+    : tune
+      ? `${tune}, as a tune.`
+      : drums
+        ? 'Tap the pads. Higher on a pad is softer.'
+        : strings || winds
+          ? '' // the strings and the winds say how they are played in the line under them
+          : 'Slide between keys to glide. Lower on a key is louder.'
   return (
     <div className="keys-panel" style={{ '--c': first.color } as CSSProperties}>
       <MidiLine />
@@ -317,13 +326,14 @@ export function Keys({ track }: { track: Track | undefined }) {
         {hint ? <span className="hint">{hint}</span> : null}
         <span className="grow" />
         <MidiPin />
+        <FunBack track={first} />
         {horn && !drums ? <WindSound /> : null}
-        {drums ? null : horn ? <WindSwitch horn={horn} /> : <SurfaceSwitch />}
-        {drums || winds ? null : <VibratoButton trackId={first.id} />}
+        {drums || tune ? null : horn ? <WindSwitch horn={horn} /> : <SurfaceSwitch />}
+        {drums || tune || winds ? null : <VibratoButton trackId={first.id} />}
         {duoBtn}
         {drums ? null : <OctaveButtons octave={octave} set={(o) => ui.set({ octave: o })} from={strings ? lowest(first, octave) : winds && horn ? windFrom(horn, octave, windInKey) : undefined} />}
       </div>
-      {winds && horn ? <Winds track={first} horn={horn} octave={octave} /> : strings && !silent ? <Strings track={first} octave={octave} /> : <Surface track={first} octave={octave} />}
+      {winds && horn ? <Winds track={first} horn={horn} octave={octave} /> : strings && !silent && !tune ? <Strings track={first} octave={octave} /> : <Surface track={first} octave={octave} />}
     </div>
   )
 }
@@ -439,7 +449,7 @@ function Piano({ trackId, octave }: { trackId: string; octave: number }) {
   )
 }
 
-function Pads({ trackId, pads }: { trackId: string; pads: { note: number; label: string }[] }) {
+export function Pads({ trackId, pads }: { trackId: string; pads: { note: number; label: string; sub?: string; icon?: ReactNode }[] }) {
   const wrap = useRef<HTMLDivElement>(null)
   /** finger (or mouse) -> the pad it is on */
   const active = useRef(new Map<number, number>())
@@ -482,7 +492,15 @@ function Pads({ trackId, pads }: { trackId: string; pads: { note: number; label:
           // the system took the touch away (a swipe from the edge, a palm): the pad must not go on sounding
           onPointerCancel={release}
         >
-          {p.label}
+          {p.icon ? <span className="pad-icon">{p.icon}</span> : null}
+          {p.icon ? (
+            <span className="pad-text">
+              {p.label}
+              {p.sub ? <span className="pad-sub">{p.sub}</span> : null}
+            </span>
+          ) : (
+            p.label
+          )}
         </button>
       ))}
     </div>

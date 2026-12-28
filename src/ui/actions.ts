@@ -69,7 +69,7 @@ export function applyPreset(trackId: ID, pluginId: ID, preset: { name: string; p
  * wanted, the song is not playing, and the track has no music of its own yet
  * (a track with music is better judged by playing it).
  */
-export function playExample(trackId: ID, kind: 'drums' | 'bass' | 'chord' | 'note') {
+export function playExample(trackId: ID, kind: 'drums' | 'bass' | 'chord' | 'note' | 'fun') {
   const t = store.track(trackId)
   if (!ui.state.example || !t || host.playing) return
   if (t.clips.length > 0 || t.slots.some((c) => !!c)) return
@@ -129,7 +129,7 @@ export function addInstrumentTrack(type: string, preset?: string) {
     if (firstBus >= 0) p.tracks.splice(firstBus, 0, t)
     else p.tracks.push(t)
   })
-  ui.set({ selTrack: id, selClip: null, dialog: null, panel: type === 'drums' ? 'editor' : 'sound' })
+  ui.set({ selTrack: id, selClip: null, dialog: null, panel: type === 'drums' ? 'editor' : type === 'fun' ? 'keys' : 'sound' })
   armOnly(id)
 }
 
@@ -281,10 +281,11 @@ export function setTool(tool: 'select' | 'cut') {
 }
 
 /** The kind of audition phrase that suits a preset category. */
-export function auditionKind(type: string, cat?: string): 'drums' | 'bass' | 'chord' | 'note' {
+export function auditionKind(type: string, cat?: string): 'drums' | 'bass' | 'chord' | 'note' | 'fun' {
   if (type === 'drums') return 'drums'
   // one horn plays a line; only a section plays chords
   if (type === 'winds') return cat === 'Sections' ? 'chord' : 'note'
+  if (type === 'fun') return cat === 'Sound box' ? 'fun' : 'note'
   if (cat === 'Bass') return 'bass'
   if (cat === 'Pad' || cat === 'Strings' || cat === 'Keys' || cat === 'Organ' || cat === 'Brass') return 'chord'
   return 'note'
@@ -516,7 +517,7 @@ export function changeTrackInstrument(trackId: ID, type: string) {
   if (!changed) return
   ui.set({ selTrack: trackId, panel: type === 'drums' && !store.track(trackId)?.clips.length ? 'editor' : 'sound' })
   ui.toast(wasDrums && type !== 'drums' ? `${t.name} now plays ${def.name}. Its beats were kept as notes.` : `${t.name} now plays ${def.name}. Its regions were kept.`, 3500)
-  window.setTimeout(() => playExample(trackId, type === 'drums' ? 'drums' : 'chord'), 80)
+  window.setTimeout(() => playExample(trackId, type === 'drums' ? 'drums' : type === 'fun' ? 'fun' : 'chord'), 80)
 }
 
 /** Zoom the timeline in or out by a factor. */

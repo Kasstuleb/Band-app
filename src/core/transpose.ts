@@ -4,7 +4,7 @@
  * Drums stay as they are: on a drum track another key is another drum, not a higher note.
  */
 import { anyClip, splitAt } from './ops'
-import { padZones } from './playable'
+import { funBoard, padZones } from './playable'
 import { clipEnd, NOTE_NAMES } from './time'
 import type { Clip, ID, Note, Project, Track } from './types'
 
@@ -21,7 +21,7 @@ export interface Key {
 }
 
 /** Can the music on this track be moved up and down at all? Drums and one-sound-per-key samplers cannot. */
-export const movable = (t: Track) => t.kind === 'audio' || (t.kind === 'inst' && t.inst?.type !== 'drums' && !padZones(t.inst))
+export const movable = (t: Track) => t.kind === 'audio' || (t.kind === 'inst' && t.inst?.type !== 'drums' && !padZones(t.inst) && !funBoard(t.inst))
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11]
 const MINOR = [0, 2, 3, 5, 7, 8, 10]
