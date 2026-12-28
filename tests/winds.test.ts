@@ -294,3 +294,180 @@ describe('winds: the playing view', () => {
     expect(hornOf({ id: 'a', type: 'keys', params: {}, bypass: false, preset: '', adv: false })).toBe(null)
   })
 })
+
+// ---- recorded notes (the sound pack)
+describe('winds with the sound pack', () => {
+  const FILE_SR = 44100
+  /** a "recording": a held tone at `hz` with a third harmonic of strength `third`, 1.5 s, the last second going round */
+  const tone = (hz: number, third: number) => {
+    const n = Math.round(1.5 * FILE_SR)
+    // a whole number of periods in the stretch that goes round
+    const per = FILE_SR / hz
+    const le = Math.round(Math.round((1.5 * FILE_SR) / per) * per)
+    const ls = le - Math.round(Math.round(FILE_SR / per) * per)
+    const pcm = new Int16Array(n)
+    for (let i = 0; i < n; i++) pcm[i] = Math.round(9000 * Math.min(1, i / 200) * (Math.sin((2 * Math.PI * hz * i) / FILE_SR) + third * Math.sin((6 * Math.PI * hz * i) / FILE_SR)))
+    const rms = (9000 / 32768) * Math.sqrt((1 + third * third) / 2)
+    return { pcm, zone: { hz, a: 0.1, ls: ls / FILE_SR, le: le / FILE_SR, g: 0.1 / rms } }
+  }
+  /** tenor sax (model 6): A3 and A4, each soft (pure) and loud (with a third harmonic); recorded a little sharp */
+  const packFor = (horn: number, loaded = true) => {
+    const files = new Map<string, { pcm: Int16Array; sr: number }>()
+    const zones = []
+    for (const n of [57, 69]) {
+      for (const l of [0, 1]) {
+        const hz = 440 * Math.pow(2, (n - 69 + 0.3) / 12)
+        const t = tone(hz, l ? 0.5 : 0)
+        const k = `${horn}.open.${n}.${l}`
+        files.set(k, { pcm: t.pcm, sr: FILE_SR })
+        zones.push({ k, n, l, ...t.zone })
+      }
+    }
+    const data = { horns: { [String(horn)]: { open: zones } } }
+    return { data, get: (k: string) => (loaded ? files.get(k) : undefined) }
+  }
+  const make = (set: Record<string, number> = {}, horn = 6, loaded = true) => {
+    const d = winds.create(SR)
+    for (const [k, v] of Object.entries({ ...defaults(winds), model: horn, human: 0, vib: 0, room: 0, ...set })) d.set(k, v)
+    const pk = packFor(horn, loaded)
+    d.pack!(pk.data, pk.get)
+    return d
+  }
+  const run = (d: ReturnType<typeof winds.create>, secs: number) => {
+    const n = Math.round(secs * SR)
+    const L = new Float32Array(n)
+    const R = new Float32Array(n)
+    d.process(L, R, 0, n)
+    return L
+  }
+  /** strength of one frequency in a stretch */
+  const at = (x: Float32Array, hz: number, from: number, to: number) => {
+    let re = 0
+    let im = 0
+    for (let i = from; i < to; i++) {
+      re += x[i] * Math.cos((2 * Math.PI * hz * i) / SR)
+      im += x[i] * Math.sin((2 * Math.PI * hz * i) / SR)
+    }
+    return (2 * Math.sqrt(re * re + im * im)) / (to - from)
+  }
+  const rmsOf = (x: Float32Array, from: number, to: number) => {
+    let s = 0
+    for (let i = from; i < to; i++) s += x[i] * x[i]
+    return Math.sqrt(s / (to - from))
+  }
+
+  it('asks only for the recordings of the horn in use', () => {
+    const data = { horns: { '6': { open: [{ k: 'a' }] }, '0': { open: [{ k: 'b' }], harmon: [{ k: 'c' }] } } }
+    expect(winds.pack!.need!({ model: 6 }, data)).toEqual(['a'])
+    expect(winds.pack!.need!({ model: 0 }, data).sort()).toEqual(['b', 'c'])
+    // the flugelhorn borrows the trumpet
+    expect(winds.pack!.need!({ model: 1 }, data).sort()).toEqual(['b', 'c'])
+    expect(winds.pack!.need!({ model: 8 }, data)).toEqual([])
+  })
+
+  it('plays the recording in tune, whatever pitch it was recorded at, on the note and between recorded notes', () => {
+    for (const note of [69, 64]) {
+      const d = make()
+      d.noteOn!(note, 100)
+      const x = run(d, 1)
+      const hz = 440 * Math.pow(2, (note - 69) / 12)
+      const on = at(x, hz, SR / 2, SR)
+      expect(on).toBeGreaterThan(0.02)
+      // a third of a semitone away (where the file itself is) there is next to nothing
+      expect(at(x, hz * Math.pow(2, 0.3 / 12), SR / 2, SR)).toBeLessThan(on * 0.4)
+    }
+  })
+
+  it('goes on for as long as the note is held, far past the end of the recording', () => {
+    const d = make()
+    d.noteOn!(69, 100)
+    const x = run(d, 6)
+    const early = rmsOf(x, SR, 2 * SR)
+    const late = rmsOf(x, 5 * SR, 6 * SR)
+    expect(late).toBeGreaterThan(early * 0.9)
+    expect(late).toBeLessThan(early * 1.1)
+  })
+
+  it('takes the soft recording for a soft breath and the loud one for a hard breath', () => {
+    const third = (vel: number) => {
+      const d = make()
+      d.noteOn!(69, vel)
+      const x = run(d, 1)
+      // (a short stretch: the breath moves the pitch a few cents, which a long one would not forgive)
+      return at(x, 1320, SR / 2, SR / 2 + 960) / at(x, 440, SR / 2, SR / 2 + 960)
+    }
+    expect(third(40)).toBeLessThan(0.05)
+    expect(third(120)).toBeGreaterThan(0.3)
+  })
+
+  it('moves to the loud recording when the breath grows on a held note, without a jump', () => {
+    const d = make()
+    d.noteOn!(69, 40)
+    const a = run(d, 0.5)
+    for (let i = 1; i <= 20; i++) {
+      d.touch!(69, 0, 1 + i * 0.1)
+      run(d, 0.02)
+    }
+    const b = run(d, 0.6)
+    const m = SR / 4
+    expect(at(a, 1320, m, m + 960) / at(a, 440, m, m + 960)).toBeLessThan(0.05)
+    expect(at(b, 1320, m, m + 960) / at(b, 440, m, m + 960)).toBeGreaterThan(0.3)
+    // no step from one sample to the next is bigger than the loud tone itself makes
+    let jump = 0
+    let usual = 0
+    for (let i = 1; i < b.length; i++) {
+      const d = Math.abs(b[i] - b[i - 1])
+      if (i > b.length / 2) usual = Math.max(usual, d)
+      else jump = Math.max(jump, d)
+    }
+    expect(jump).toBeLessThan(usual * 1.3)
+  })
+
+  it('is about as loud as the built sound, so a song does not change level when the pack arrives', () => {
+    const taped = make()
+    const built = make({}, 6, false)
+    taped.noteOn!(69, 100)
+    built.noteOn!(69, 100)
+    const a = rmsOf(run(taped, 1), SR / 2, SR)
+    const b = rmsOf(run(built, 1), SR / 2, SR)
+    expect(a / b).toBeGreaterThan(0.6)
+    expect(a / b).toBeLessThan(1.6)
+  })
+
+  it('slurs from one recording to the next without a click, and ends when let go', () => {
+    const d = make({ slur: 0 })
+    d.noteOn!(57, 100)
+    const a = run(d, 0.4)
+    d.noteOn!(69, 100)
+    d.noteOff!(57)
+    const b = run(d, 0.6)
+    d.noteOff!(69)
+    const c = run(d, 1)
+    let jump = 0
+    for (const x of [a, b]) for (let i = 1; i < x.length; i++) jump = Math.max(jump, Math.abs(x[i] - x[i - 1]))
+    expect(jump).toBeLessThan(0.08)
+    expect(at(b, 440, SR * 0.3, SR * 0.6)).toBeGreaterThan(0.02)
+    expect(rmsOf(c, SR * 0.8, SR)).toBeLessThan(1e-4)
+  })
+
+  it('falls back to building the note when the pack has nothing loaded, or nothing near the note', () => {
+    const none = make({}, 6, false)
+    none.noteOn!(69, 100)
+    expect(rmsOf(run(none, 0.5), SR / 4, SR / 2)).toBeGreaterThan(0.01)
+    const far = make()
+    far.noteOn!(90, 100)
+    const x = run(far, 0.5)
+    expect(at(x, 440 * Math.pow(2, 21 / 12), SR / 4, SR / 2)).toBeGreaterThan(0.005)
+  })
+
+  it('falls, growls and plays chords and sections from recordings, with numbers that stay in range', () => {
+    const d = make({ poly: 1, players: 2, tone: 2, end: 2, start: 4 })
+    for (const n of [57, 61, 64, 69]) d.noteOn!(n, 110)
+    const a = run(d, 0.5)
+    for (const n of [57, 61, 64, 69]) d.noteOff!(n)
+    const b = run(d, 1.5)
+    for (const x of [a, b]) for (let i = 0; i < x.length; i++) expect(Math.abs(x[i]) < 2.5).toBe(true)
+    expect(rmsOf(a, SR / 4, SR / 2)).toBeGreaterThan(0.01)
+    expect(rmsOf(b, SR * 1.3, SR * 1.5)).toBeLessThan(1e-3)
+  })
+})

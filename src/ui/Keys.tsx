@@ -14,7 +14,7 @@ import { firstNote, hornOf, stripCount, type Horn } from '../core/winds'
 import { local } from '../state/claude'
 import { IconBtn } from './controls'
 import { Strings } from './Strings'
-import { Winds } from './Winds'
+import { Winds, WindSound } from './Winds'
 import { VibratoButton } from './Vibrato'
 
 const WHITE = [0, 2, 4, 5, 7, 9, 11]
@@ -317,6 +317,7 @@ export function Keys({ track }: { track: Track | undefined }) {
         {hint ? <span className="hint">{hint}</span> : null}
         <span className="grow" />
         <MidiPin />
+        {horn && !drums ? <WindSound /> : null}
         {drums ? null : horn ? <WindSwitch horn={horn} /> : <SurfaceSwitch />}
         {drums || winds ? null : <VibratoButton trackId={first.id} />}
         {duoBtn}

@@ -28,6 +28,8 @@ import {
 import { local } from '../state/claude'
 import { useProject } from '../state/store'
 import { ui, useUI } from '../state/ui'
+import { usePack } from '../state/packs'
+import { PackHint } from './PackHint'
 import { setParam } from './actions'
 
 const name = (note: number) => NOTE_NAMES[((note % 12) + 12) % 12]
@@ -240,6 +242,23 @@ function Picture({ horn, note, mute }: { horn: Horn; note: number | null; mute: 
  * is, is how hard the note is blown, and moving it up or down while it sounds swells or fades it. Sliding to another
  * strip slurs to that note; a new finger tongues a new one. Leaving a strip with a flick down ends in a fall, up in a doit.
  */
+/** Where a wind track's sound comes from: the button that brings in the recordings, or a word that they are there. */
+export function WindSound() {
+  const real = usePack('winds')
+  if (real)
+    return (
+      <span className="wd-real" title="Notes are recordings of real horns, from the sound pack on this device. Where nobody recorded a note, the app builds it.">
+        Recorded sound
+      </span>
+    )
+  // (an upright phone has no room for it in this row: there the pack comes in through the menu's "Import sound pack")
+  return (
+    <span className="wd-sound">
+      <PackHint id="winds">Bring in the MUSI-winds.zip sound pack: recordings of real horns that this instrument then plays. Once per device.</PackHint>
+    </span>
+  )
+}
+
 export function Winds({ track, horn, octave }: { track: Track; horn: Horn; octave: number }) {
   const board = useRef<HTMLDivElement>(null)
   const [count, setCount] = useState(22)

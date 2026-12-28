@@ -3349,6 +3349,43 @@ def winds(browser, BASE, SHOTS, check, band):
         page.set_viewport_size({'width': w, 'height': h}); time.sleep(0.3)
         bad = page.evaluate(fits)
         check(f'winds: everything fits and can be tapped at {w}x{h}', bad == [], json_s(bad[:4]))
+    # the sound pack: recordings brought in once per device, which the instrument then plays instead of building notes.
+    # (A made-up pack for the tenor sax, which the track is by now: two plain tones without overtones, so that it can
+    # be told which one is heard.)
+    import io, json, math, os, struct, tempfile, wave, zipfile
+    page.set_viewport_size({'width': 1180, 'height': 820}); time.sleep(0.3)
+    def tone(hz):
+        buf = io.BytesIO()
+        with wave.open(buf, 'wb') as wv:
+            wv.setnchannels(1); wv.setsampwidth(2); wv.setframerate(44100)
+            wv.writeframes(b''.join(struct.pack('<h', int(12000 * min(1, i / 300) * math.sin(2 * math.pi * hz * i / 44100))) for i in range(66150)))
+        return buf.getvalue()
+    zones = [{'k': f'6.open.{n}.0', 'n': n, 'hz': 440 * 2 ** ((n - 69) / 12), 'l': 0, 'a': 0.1, 'ls': 0.5, 'le': 1.5, 'g': 1.6} for n in (60, 72)]
+    pack = {'musiPack': 1, 'id': 'winds', 'name': 'Test winds', 'version': 1, 'files': {z['k']: f"winds-test-{z['n']}.wav" for z in zones}, 'data': {'horns': {'6': {'open': zones}}}, 'credits': []}
+    zpath = os.path.join(tempfile.mkdtemp(), 'MUSI-winds-test.zip')
+    with zipfile.ZipFile(zpath, 'w') as z:
+        z.writestr('musi-pack.json', json.dumps(pack))
+        for zn in zones:
+            z.writestr(f"winds-test-{zn['n']}.wav", tone(zn['hz']))
+    def overtone():
+        # how strong the note's second harmonic is next to its first, in what the engine puts out
+        page.mouse.move(*at(60, 0.9)); page.mouse.down(); time.sleep(0.5)
+        r = page.evaluate("""() => { const h = window.__band.host; if (!window.__an) { window.__an = h.ctx.createAnalyser(); window.__an.fftSize = 8192; h.node.connect(window.__an) }
+          return new Promise((res) => setTimeout(() => { const d = new Float32Array(8192); window.__an.getFloatTimeDomainData(d); const sr = h.ctx.sampleRate
+            const at = (hz) => { let re = 0, im = 0; for (let i = 0; i < d.length; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / d.length); re += w * d[i] * Math.cos(2 * Math.PI * hz * i / sr); im += w * d[i] * Math.sin(2 * Math.PI * hz * i / sr) } return Math.sqrt(re * re + im * im) }
+            res([at(261.63), at(523.25)]) }, 250)) }""")
+        page.mouse.up(); time.sleep(0.3)
+        return r[1] / max(r[0], 1e-9), r[0]
+    built, _ = overtone()
+    hint = page.locator('.keys-panel .pack-hint')
+    shown = hint.count() == 1 and hint.is_visible()
+    with page.expect_file_chooser() as fc:
+        hint.click()
+    fc.value.set_files(zpath)
+    page.wait_for_selector('.wd-real', timeout=10000)
+    time.sleep(1.0)
+    taped, heard = overtone()
+    check('winds: the sound pack is offered, brought in from a zip, and then it is the recordings that are heard', shown and page.locator('.keys-panel .pack-hint').count() == 0 and built > 0.05 and taped < 0.01 and heard > 1, f'shown={shown} overtone built={built:.3f} recorded={taped:.4f} level={heard:.1f}')
     check('winds: no errors', errs == [], json_s(errs[:3]))
     ctx.close()
     # a phone, upright and on its side

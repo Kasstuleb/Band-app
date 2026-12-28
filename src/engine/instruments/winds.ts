@@ -1,6 +1,11 @@
 /**
- * Woodwinds and brass, played the way a player plays them. Nothing here is a recording: each note is built from the
- * harmonics a real horn gives off, and what makes it sound blown rather than switched on is how those change in time.
+ * Woodwinds and brass, played the way a player plays them.
+ *
+ * The sound comes from one of two places. With the "winds" sound pack on the device (core/pack.ts, built by
+ * scripts/winds_pack.py from freely licensed recordings), a note is a recording of a real horn: its own attack, then a
+ * stretch of the held note that goes round, soft and loud takes crossed over by the breath. Without the pack, or for a
+ * note nobody recorded, each note is built from the harmonics a real horn gives off. Everything below is the same for
+ * both: what makes a note sound blown rather than switched on is how it changes in time.
  *
  *  - Breath. One number per note, 0 to 1, that follows the player: it sets the loudness and, more important, the
  *    colour. A trumpet blown softly is nearly a pure tone; blown hard, its upper harmonics tear in. Every instrument
@@ -15,6 +20,7 @@
  * Each player is one voice; a section is several players on the same notes, each a little different.
  */
 import { E_DOIT, E_FADE, E_FALL, E_SHORT, ENDS, END_DOIT, END_FALL, HORNS, MUTES, STARTS, S_ACCENT, S_AUTO, S_RIP, S_SCOOP, S_SOFT, S_TONGUE, TONES, breathOf } from '../../core/winds'
+import type { PackGet } from '../../core/pack'
 import { EXP2_FRAC, EXP2_INT, SINE, SINE_SIZE } from '../dsp/dsp'
 import { Base, E, P, type ParamDef, type PluginDef, type PluginDSP, type Preset } from '../plugin'
 
@@ -151,6 +157,46 @@ const FREE = 0, WAIT = 1, HELD = 2, GONE = 3
 const PH = 0, PITCH = 1, TARGET = 2, BR_NOW = 3, SUS = 4, PRESS = 5, PRESS_NOW = 6, BEND = 7, BEND_NOW = 8, T = 9, TS = 10, TR = 11, VPH = 12, J1 = 13, J1T = 14, J2 = 15, GPH = 16
 const INC = 17, DELAY = 18, DET = 19, PAN = 20, F1A = 21, F1B = 22, F2A = 23, F2B = 24, AGE = 25, VRATE = 26, LEVEL = 27, NZ = 28, HARD = 29, OVER = 30, GWOB = 31, SWELL = 32, VN = 34
 
+// ---- recorded notes (the sound pack)
+/** one recording as the pack describes it: its key, the note it is, its exact pitch, where it sits between the softest (0) and loudest (1) take, the end of its attack and the stretch that goes round (seconds), and what brings it to a common strength */
+interface TapeZone {
+  k: string
+  n: number
+  hz: number
+  l: number
+  a: number
+  ls: number
+  le: number
+  g: number
+}
+interface TapeData {
+  horns?: Record<string, Record<string, TapeZone[]>>
+}
+/** whose recordings a model plays: nobody recorded a flugelhorn, so it is the trumpet played softly and darkened */
+const TAPE_OF = [0, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+const MAXZ = 160
+// per playing recording: a voice has two "slots", the note and the one it is leaving (a slur, or another take of the
+// same note as the breath grows or sinks: two takes are never held together, their pitches would beat)
+const HN = 9
+const H_POS = 0, H_LS = 1, H_LE = 2, H_G = 3, H_HZ = 4, H_SRR = 5, H_L = 6, H_AMP = 7, H_REACH = 8
+/** recordings are brought to a held strength of 0.1 (of 32768); the synthesis gives `loud` as the root of its summed squares */
+const TAPE_GAIN = 1 / (0.1 * Math.SQRT2 * 32768)
+
+function tapeSet(model: number, mute: number): string {
+  if (model === 0) return mute === 1 ? 'harmon' : mute === 3 ? 'straight' : 'open'
+  if (model === 3) return mute > 0 ? 'stopped' : 'open'
+  return 'open'
+}
+
+/** The recordings a setting of the instrument plays: those of its horn, with its mutes. */
+function tapeNeed(params: Record<string, number>, data: unknown): string[] {
+  const model = Math.max(0, Math.min(TAPE_OF.length - 1, Math.round(params.model ?? 0)))
+  const horn = (data as TapeData | undefined)?.horns?.[String(TAPE_OF[model])]
+  const out: string[] = []
+  if (horn) for (const set of Object.values(horn)) for (const z of set) out.push(z.k)
+  return out
+}
+
 const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
 
 class Winds extends Base implements PluginDSP {
@@ -190,6 +236,29 @@ class Winds extends Base implements PluginDSP {
   private tdamp = new Float64Array(4)
   private taps = new Int32Array(8)
   private quiet = 1e9
+  // recorded notes: what the pack has for the horn and mute in use...
+  private tapeData: TapeData | null = null
+  private tapeGet: PackGet | null = null
+  private zN = 0
+  private zPcm: Int16Array[] = []
+  private zNom = new Int16Array(MAXZ)
+  private zNum = new Float64Array(MAXZ * 7)
+  /** a mute nobody recorded is a filter over the open horn: 0 none, else the mute */
+  private fx = 0
+  private fxs = new Float64Array(4)
+  private tapeSoft = 1
+  private tapeDark = 0
+  // ...and what each voice is playing of it
+  private smp = new Uint8Array(MAXV)
+  private slot = new Uint8Array(MAXV)
+  private hp: (Int16Array | null)[] = new Array(MAXV * 2).fill(null)
+  private hd = new Float64Array(MAXV * 2 * HN)
+  /** the pitch and the player each voice's recording was chosen for */
+  private tpitch = new Float64Array(MAXV)
+  private tplayer = new Uint8Array(MAXV)
+  private sf = new Float64Array(MAXV * 2)
+  private sdir = new Float64Array(MAXV * 2)
+  private tmp = new Float64Array(CTRL)
   constructor(sr: number) {
     super(params)
     this.sr = sr
@@ -218,6 +287,242 @@ class Winds extends Base implements PluginDSP {
     if ((id === 'players' || id === 'poly') && Math.round(was) !== Math.round(v)) this.allOff()
   }
 
+  pack(data: unknown, get: PackGet) {
+    this.tapeData = data as TapeData
+    this.tapeGet = get
+    this.dirty = true
+  }
+
+  /** The recordings there are for this horn and mute, of those that have arrived. */
+  private tapes(model: number, mute: number, tone: number) {
+    const horn = this.tapeData?.horns?.[String(TAPE_OF[model])]
+    let zs = horn?.[tapeSet(model, mute)]
+    let fx = 0
+    if (!zs?.length) {
+      zs = horn?.open
+      fx = mute
+    } else if (model === 1) fx = mute
+    const get = this.tapeGet
+    const num = this.zNum
+    let n = 0
+    this.zPcm.length = 0
+    if (zs && get) {
+      for (const z of zs) {
+        const s = get(z.k)
+        if (!s || n >= MAXZ || !(z.hz > 0) || !(z.le > z.ls)) continue
+        const le = Math.min(s.pcm.length, Math.round(z.le * s.sr))
+        const ls = Math.round(z.ls * s.sr)
+        if (le - ls < 64) continue
+        this.zPcm.push(s.pcm)
+        this.zNom[n] = z.n
+        const o = n * 7
+        num[o] = z.hz
+        num[o + 1] = z.l
+        num[o + 2] = z.a * s.sr
+        num[o + 3] = ls
+        num[o + 4] = le
+        num[o + 5] = z.g
+        num[o + 6] = s.sr / this.sr
+        n++
+      }
+    }
+    this.zN = n
+    this.fx = n ? fx : 0
+    this.tapeSoft = (model === 1 ? 0.5 : 1) * (tone === 1 ? 0.45 : 1)
+    this.tapeDark = (model === 1 ? 0.4 : 0) + (tone === 1 ? 0.15 : 0)
+  }
+
+  /**
+   * Give a voice the recording for a pitch. `from` is how much of the recorded attack to leave out (0 the whole
+   * start, as tongued), or -1 for a slur: then the new note comes in under the old one from its held part.
+   * False when there is no recording near enough, and the voice builds the note itself.
+   */
+  private place(k: number, pitch: number, breath: number, from: number, player: number): boolean {
+    const zn = this.zN
+    if (!zn) return false
+    const nom = this.zNom
+    const num = this.zNum
+    let best = 0
+    let bd = 1e9
+    for (let i = 0; i < zn; i++) {
+      const d = nom[i] > pitch ? nom[i] - pitch : pitch - nom[i]
+      if (d < bd) {
+        bd = d
+        best = i
+      }
+    }
+    if (bd > 7) return false
+    let g0 = best
+    while (g0 > 0 && nom[g0 - 1] === nom[best]) g0--
+    // the other players of a section take a neighbouring recording, so that no two are the same take
+    if (player > 0) {
+      let g = g0
+      if (player === 2) {
+        if (g > 0) {
+          g--
+          while (g > 0 && nom[g - 1] === nom[g]) g--
+        }
+      } else {
+        for (let hops = player === 3 ? 2 : 1; hops > 0; hops--) {
+          let e = g
+          while (e < zn && nom[e] === nom[g]) e++
+          if (e < zn) g = e
+        }
+      }
+      const d = nom[g] > pitch ? nom[g] - pitch : pitch - nom[g]
+      if (d <= 4.5) g0 = g
+    }
+    let g1 = g0
+    while (g1 < zn && nom[g1] === nom[g0]) g1++
+    // the take nearest to this breath
+    let x = ((breath - 0.3) / 0.6) * this.tapeSoft
+    x = x < 0 ? 0 : x > 1 ? 1 : x
+    let zi = g0
+    let zd = 9
+    for (let i = g0; i < g1; i++) {
+      const d = num[i * 7 + 1] > x ? num[i * 7 + 1] - x : x - num[i * 7 + 1]
+      if (d < zd) {
+        zd = d
+        zi = i
+      }
+    }
+    this.tpitch[k] = pitch
+    this.tplayer[k] = player
+    const cur = this.slot[k]
+    if (from < 0 && this.sdir[k * 2 + cur] > 0 && this.hp[k * 2 + cur] === this.zPcm[zi]) return true
+    // into the slot that is heard least; the other one fades away under it
+    const s = from < 0 ? 1 - cur : this.sf[k * 2] <= this.sf[k * 2 + 1] ? 0 : 1
+    const h = k * 2 + s
+    this.hp[h] = this.zPcm[zi]
+    const o = h * HN
+    const z = zi * 7
+    const hd = this.hd
+    hd[o + H_LS] = num[z + 3]
+    hd[o + H_LE] = num[z + 4]
+    hd[o + H_POS] = from < 0 ? num[z + 3] + (num[z + 4] - num[z + 3]) * 0.4 * Math.abs(this.rnd(k)) : num[z + 2] * from
+    hd[o + H_G] = num[z + 5]
+    hd[o + H_HZ] = num[z]
+    hd[o + H_SRR] = num[z + 6]
+    hd[o + H_L] = num[z + 1]
+    // how far the breath may stray before another take is fetched: half way to the next one, and a little more
+    hd[o + H_REACH] = g1 - g0 > 1 ? 0.5 / (g1 - g0 - 1) + 0.12 : 9
+    hd[o + H_AMP] = 0
+    this.sf[h] = 0
+    this.sdir[h] = from < 0 ? 1 / 0.04 : 1 / 0.003
+    this.sdir[k * 2 + 1 - s] = -1 / 0.04
+    this.slot[k] = s
+    return true
+  }
+
+  /** A voice that plays recordings: mixes what its slots give into the stretch. */
+  private taped(k: number, n: number, f: number, sus: number, loud: number, nz1: number, bright: number, lpc: number) {
+    const tmp = this.tmp
+    const hd = this.hd
+    const sf = this.sf
+    const v = this.v
+    const b = k * VN
+    const dt = n / this.sr
+    for (let i = 0; i < n; i++) tmp[i] = 0
+    // the breath has grown or sunk past what this take was played with: the next one comes in under it
+    // (by where the breath is going, and only once the take before this one has gone: there are two slots, not three)
+    const x = ((sus - 0.3) / 0.6) * this.tapeSoft
+    const cur = this.slot[k]
+    const now = (k * 2 + cur) * HN
+    const aim = v[b + SUS] * v[b + PRESS]
+    const xa = ((aim - 0.3) / 0.6) * this.tapeSoft
+    const far = (xa < 0 ? 0 : xa > 1 ? 1 : xa) - hd[now + H_L]
+    if (this.st[k] === HELD && sf[k * 2 + 1 - cur] <= 0 && (far > hd[now + H_REACH] || -far > hd[now + H_REACH])) this.place(k, this.tpitch[k], aim, -1, this.tplayer[k])
+    const scale = loud * TAPE_GAIN
+    let hf = 0
+    for (let s = 0; s < 2; s++) {
+      const h = k * 2 + s
+      const f0 = sf[h]
+      let f1 = f0 + this.sdir[h] * dt
+      if (f1 < 0) f1 = 0
+      else if (f1 > 1) f1 = 1
+      sf[h] = f1
+      const pcm = this.hp[h]
+      if (!pcm || (f0 <= 0 && f1 <= 0)) continue
+      const o = h * HN
+      // softer than the take was played: less of its top; harder: more
+      hf += f1 * (bright + 0.9 * (x - hd[o + H_L]))
+      const a1 = scale * hd[o + H_G] * f1
+      let a = hd[o + H_AMP]
+      hd[o + H_AMP] = a1
+      const inc = (f / hd[o + H_HZ]) * hd[o + H_SRR]
+      const le = hd[o + H_LE]
+      const len = le - hd[o + H_LS]
+      let pos = hd[o + H_POS]
+      const da = (a1 - a) / n
+      for (let i = 0; i < n; i++) {
+        while (pos >= le) pos -= len
+        const p0 = pos | 0
+        const fr = pos - p0
+        const y1 = pcm[p0]
+        const y0 = p0 > 0 ? pcm[p0 - 1] : y1
+        const y2 = pcm[p0 + 1 < le ? p0 + 1 : p0 + 1 - len]
+        const y3 = pcm[p0 + 2 < le ? p0 + 2 : p0 + 2 - len]
+        const c1 = 0.5 * (y2 - y0)
+        const c2 = y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3
+        const c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2)
+        a += da
+        tmp[i] += a * (((c3 * fr + c2) * fr + c1) * fr + y1)
+        pos += inc
+      }
+      hd[o + H_POS] = pos
+    }
+    if (hf < 0.05) hf = 0.05
+    else if (hf > 2.4) hf = 2.4
+    // the breath's own colour on top, air for a breathy tone, and out to where the player sits
+    const pan = v[b + PAN]
+    const gl = pan > 0 ? 1 - pan : 1
+    const gr = pan < 0 ? 1 + pan : 1
+    const mL = this.mL
+    const mR = this.mR
+    let lp = v[b + F1A]
+    const nz0 = v[b + NZ]
+    v[b + NZ] = nz1
+    if (nz0 > 1e-7 || nz1 > 1e-7) {
+      const g2 = this.airG
+      const a21 = 1 / (1 + g2 * (g2 + 1.3))
+      const a22 = g2 * a21
+      const a23 = g2 * a22
+      let c2a = v[b + F2A]
+      let c2b = v[b + F2B]
+      let seed = this.seed[k]
+      let nz = nz0
+      const dnz = (nz1 - nz0) / n
+      for (let i = 0; i < n; i++) {
+        seed ^= seed << 13
+        seed ^= seed >>> 17
+        seed ^= seed << 5
+        const v3 = seed / 2147483648 - c2b
+        const v1 = a21 * c2a + a22 * v3
+        const v2 = c2b + a22 * c2a + a23 * v3
+        c2a = 2 * v1 - c2a
+        c2b = 2 * v2 - c2b
+        nz += dnz
+        let y = tmp[i]
+        lp += (y - lp) * lpc
+        y = lp + hf * (y - lp) + v1 * 3.2 * nz
+        mL[i] += y * gl
+        mR[i] += y * gr
+      }
+      v[b + F2A] = c2a
+      v[b + F2B] = c2b
+      this.seed[k] = seed
+    } else {
+      for (let i = 0; i < n; i++) {
+        let y = tmp[i]
+        lp += (y - lp) * lpc
+        y = lp + hf * (y - lp)
+        mL[i] += y * gl
+        mR[i] += y * gr
+      }
+    }
+    v[b + F1A] = lp > 1e-20 || lp < -1e-20 ? lp : 0
+  }
+
   private rnd(k: number): number {
     let s = this.seed[k]
     s ^= s << 13
@@ -239,6 +544,7 @@ class Winds extends Base implements PluginDSP {
     const tone = Math.round(p.tone)
     const bo = p.bright - 0.5
     this.lpeak = Math.log2(h.peak)
+    this.tapes(model, mute, tone)
     this.airG = Math.tan((Math.PI * Math.min(h.airHz, this.sr * 0.36)) / this.sr)
     for (let r = 0; r <= BR + 1; r++) {
       const b = Math.min(BMAX, (r / BR) * BMAX)
@@ -343,7 +649,24 @@ class Winds extends Base implements PluginDSP {
     this.startAs[k] = start
     this.endAs[k] = -1
     this.key[k] = note
+    if (fresh) this.sf[k * 2] = this.sf[k * 2 + 1] = 0
+    const taped = this.place(k, note + 12 * Math.round(this.p.oct), v[b + SUS], start === S_SOFT ? 0.6 : 0, player)
+    if (!taped && this.smp[k]) this.untape(k)
+    else if (taped && !this.smp[k]) {
+      // (a voice that was building its note and now plays a recording: its harmonics stop here)
+      v[b + F1A] = v[b + F1B] = v[b + F2A] = v[b + F2B] = 0
+      this.nh[k] = 0
+      this.amp[k].fill(0)
+    }
+    this.smp[k] = taped ? 1 : 0
     this.st[k] = v[b + DELAY] > 0 && fresh ? WAIT : HELD
+  }
+
+  private untape(k: number) {
+    this.smp[k] = 0
+    this.sf[k * 2] = this.sf[k * 2 + 1] = 0
+    this.hp[k * 2] = this.hp[k * 2 + 1] = null
+    this.v[k * VN + F1A] = this.v[k * VN + F2A] = this.v[k * VN + F2B] = 0
   }
 
   private players() {
@@ -378,6 +701,7 @@ class Winds extends Base implements PluginDSP {
           this.v[b + PRESS] = 1
           this.v[b + BEND] = 0
           this.key[k] = note
+          if (this.smp[k]) this.place(k, note + 12 * Math.round(this.p.oct), next, -1, k)
         } else this.begin(k, note, vel, k, n)
       }
       return
@@ -430,6 +754,7 @@ class Winds extends Base implements PluginDSP {
           this.v[k * VN + TARGET] = back
           this.v[k * VN + TS] = 0
           this.key[k] = back
+          if (this.smp[k]) this.place(k, back + 12 * Math.round(this.p.oct), this.v[k * VN + SUS], -1, k)
         }
       }
       return
@@ -443,6 +768,7 @@ class Winds extends Base implements PluginDSP {
     this.stackN = 0
     this.nh.fill(0)
     for (const a of this.amp) a.fill(0)
+    for (let k = 0; k < MAXV; k++) if (this.smp[k]) this.untape(k)
   }
 
   /**
@@ -555,6 +881,8 @@ class Winds extends Base implements PluginDSP {
         else if (start === S_ACCENT) tc = h.atk * 0.6
         else if (start === S_SCOOP) tc = h.atk * 1.8
         else if (start === S_RIP) tc = 0.045
+        // a recording has its own attack: the breath only has to let it through
+        if (this.smp[k]) tc = start === S_SOFT ? 0.09 : start === S_SCOOP ? 0.03 : start === S_AUTO ? 0.004 + 0.02 * (1 - hard) : 0.004
         let target = t < 0.68 && v[b + OVER] > 0 ? sus * (1 + v[b + OVER] * EXPN[(t * 1505.9) | 0]) : sus
         if (target > 1.2) target = 1.2
         // a slur: the breath gives a little as the fingers move
@@ -648,6 +976,21 @@ class Winds extends Base implements PluginDSP {
         v[b + GPH] = g
         const s = 0.5 + 0.5 * SINE[(g * SINE_SIZE) | 0]
         am = tone === 2 ? 1 - 0.55 * s : 1 - 0.8 * s * s
+      }
+
+      if (this.smp[k]) {
+        // ---- a recorded note: the breath sets how loud, which take, and how much of its top comes through
+        const loudT = done ? 0 : 0.26 * h.gain * br * Math.sqrt(br) * Math.sqrt(Math.sqrt(br)) * am * (1 + h.vibA * vibIn * vibS) * v[b + LEVEL]
+        const nzT = done || tone !== 1 ? 0 : h.gain * airAmt * Math.sqrt(br) * Math.sqrt(Math.sqrt(br)) * 0.25 * v[b + LEVEL]
+        const xw = (6.2832 * (1500 + 1500 * br)) / sr
+        this.seed[k] = seed
+        this.taped(k, n, f, sus, loudT, nzT, 1 + (p.bright - 0.5) * 1.6 - this.tapeDark, xw / (1 + xw * 0.5))
+        if (done) {
+          this.st[k] = FREE
+          this.key[k] = -1
+          this.untape(k)
+        }
+        continue
       }
 
       // ---- the harmonics for this breath
@@ -824,6 +1167,36 @@ class Winds extends Base implements PluginDSP {
       }
     }
 
+    // ---- a mute nobody recorded: the open horn through what the mute does to it
+    if (this.fx && active) {
+      const fx = this.fx
+      const g = Math.tan((Math.PI * (fx === 1 ? 2300 : fx === 2 ? 1000 : 1900)) / sr)
+      const kq = fx === 1 ? 0.45 : fx === 2 ? 0.9 : 0.8
+      const cl = fx === 2 ? 1 : 0
+      const cb = fx === 1 ? 1.3 : fx === 2 ? 0.5 : 0.9
+      const ch = fx === 1 ? 0.45 : fx === 2 ? 0 : 0.9
+      const a1 = 1 / (1 + g * (g + kq))
+      const a2 = g * a1
+      const a3 = g * a2
+      const s = this.fxs
+      for (let c = 0; c < 2; c++) {
+        const m = c ? mR : mL
+        let i1 = s[c * 2]
+        let i2 = s[c * 2 + 1]
+        for (let j = 0; j < n; j++) {
+          const x = m[j]
+          const v3 = x - i2
+          const v1 = a1 * i1 + a2 * v3
+          const v2 = i2 + a2 * i1 + a3 * v3
+          i1 = 2 * v1 - i1
+          i2 = 2 * v2 - i2
+          m[j] = cl * v2 + cb * v1 + ch * (x - kq * v1 - v2)
+        }
+        s[c * 2] = i1 > 1e-20 || i1 < -1e-20 ? i1 : 0
+        s[c * 2 + 1] = i2 > 1e-20 || i2 < -1e-20 ? i2 : 0
+      }
+    }
+
     // ---- the room, and out
     const vol = p.vol * p.vol * 1.75
     const room = p.room
@@ -930,4 +1303,5 @@ export const winds: PluginDef = {
   params,
   presets,
   create: (sr) => new Winds(sr),
+  pack: { id: 'winds', need: tapeNeed },
 }

@@ -432,7 +432,7 @@ function Help() {
         <dt>Winds and brass</dt>
         <dd>
           A wind track has its own view in the Keys tab. How high you touch a note is how hard it is blown; slide up or down to swell and fade. Slide to another note to slur. Flick down as you let go for a fall, up for a doit. Start, End
-          and Tone choose how notes begin, end and sound; brass has mutes. On a MIDI keyboard, notes that overlap are slurred, and the pitch wheel bends them.
+          and Tone choose how notes begin, end and sound; brass has mutes. On a MIDI keyboard, notes that overlap are slurred, and the pitch wheel bends them. Load real sounds brings in the MUSI-winds sound pack, once per device: then the notes are recordings of real horns.
         </dd>
         <dt>Drummer</dt>
         <dd>On a drum track, switch the editor from Grid to Drummer: pick a style, drag the dot between simple and complex and between soft and loud. It writes patterns A to D; open the grid to change any hit.</dd>

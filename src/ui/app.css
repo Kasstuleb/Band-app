@@ -4880,6 +4880,20 @@ input[type='range'].range {
   font-size: 13px;
   flex: none;
 }
+.wd-real {
+  color: var(--muted);
+  font: 500 10.5px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.wd-sound {
+  display: contents;
+}
+.app.phone .wd-real,
+.app.phone.port .wd-sound {
+  display: none;
+}
 .wd-chip.on {
   background: var(--text);
   color: var(--ink);

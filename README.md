@@ -362,10 +362,23 @@ keeps the note, how hard it was plucked and how long it was held.
 
 **Winds & Brass** is one instrument with twelve horns in it: trumpet,
 flugelhorn, trombone, French horn, soprano, alto, tenor and baritone sax,
-flute, clarinet, oboe and bassoon. None of it is recorded. Each note is built
-from the harmonics the real instrument gives off, and they change with the
-breath as they do on a real one: a trumpet played softly is round, played
-hard it is brass.
+flute, clarinet, oboe and bassoon.
+
+**The sound.** With the *MUSI-winds* sound pack on the device, the notes are
+recordings of real horns: each note's own attack, then the held note for as
+long as you hold it, with a softer or a louder take depending on the breath.
+Bring the pack in once per device with **Load real sounds…** in the Keys tab
+of a wind track (or *File > Import sound pack*). The recordings are not part
+of the app or of this repository: `scripts/winds_pack.py` builds the pack
+from two freely licensed collections, the Versilian Studios Chamber Orchestra
+2 Community Edition (CC0) and MTG Solo Sax by the Music Technology Group,
+Universitat Pompeu Fabra (CC BY 4.0, SFZ by kinwie).
+
+Without the pack, and for anything nobody recorded, each note is built from
+the harmonics the real instrument gives off, which change with the breath as
+they do on a real one. A song is the same either way and never says which it
+used. Not recorded: the flugelhorn (the trumpet's soft takes, darkened), the
+cup mute, and mutes on trombone (the open horn through a filter).
 
 What you can play with:
 
