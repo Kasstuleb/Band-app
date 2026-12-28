@@ -1023,3 +1023,123 @@ recording that does not punish letting go late.
   `docs/PACKS.md` says what is there and what a library of shared or sold packs needs.
 - The sound browser is not on a phone: there the sounds already have a screen of their own.
 - The copy of MUSI inside Claude cannot fetch from a shelf: there the zips are still brought in by hand.
+
+
+## Bug sweep after 0.7.0
+
+A read through the code of 0.7.0 and what it touches, with the hours spent on what an iPad player would hit first:
+recording, takes, saving, packs. No feature was added and nothing looks different. The tests named here failed before
+their fix and pass after it, except where it says otherwise.
+
+### Found and fixed
+
+Recording and takes (`tests/recording.test.ts` runs the real host against the real engine; `tests/takes.test.ts`)
+
+| What you would have seen | Cause | Test |
+| --- | --- | --- |
+| Count-in on, playhead at the end of the loop, Record: it counts in and never records | the loop jumped back during the count-in, so the place to begin was never reached | `with a count-in and the playhead at the end of the loop` |
+| Looping, a part first played in the second round lands in the wrong place | rounds were counted from where recording began, not from the loop | `a part first played in the second pass` |
+| Loop switched on or off while recording: notes gone, or a voice cut into takes that are not takes | the loop was looked at once, when recording began | `the loop switched on while notes…`, `…switched off while a voice…`, `…each pass is a take` |
+| Notes played along with the count-in turn up in the recording | nothing told them from the recording | `played only while it counted in` |
+| Record pressed again at once: the beginning of the second recording is missing | the first was still being saved and its place was emptied afterwards | `recording again while the last recording is still being saved` |
+| Playhead moved while recording: everything after it lies in the wrong place | the recording did not know the song had jumped | `the playhead moved while a voice…`, `…moved back while notes…` |
+| Playhead dragged while recording: a trail of scraps on the track | every step of the drag was a recording of its own | browser `fingers` |
+| Replace, begun before a region: the old notes stay under the new ones | only regions that began inside were looked at | `replace, begun before a region of notes`, `replace: a region that begins a hair before` |
+| A region with takes was moved, trimmed, looped out or moved up in pitch: picking another take puts it out of time, at the wrong pitch, or without its loop | a take kept its own place and length, and the change was made to the one playing only | five tests in `takes.test.ts` |
+| A region with note takes is split, or moved up: the takes not playing are lost from one half, or stay at the old pitch | only the playing take was split or moved | `split: each half has its own half`, `the take that is not playing goes along` |
+| Notes recorded over a later round of a looped region are silent; a long note reaching in is erased whole | they were written past the end of the round; erasing knew only whole notes | `notes played over a later round`, `a long note that only reaches into` |
+| After a phone call or an unplugged interface, Record records silence | the ended input was kept | `an input that has gone` |
+| The microphone cannot be opened and the message does not say why; when sound fails to start once, it stays silent until the app is closed | one message for every reason; the failed start was remembered | `says why`, `when it fails once` |
+
+Sound
+
+| What you would have seen | Cause | Test |
+| --- | --- | --- |
+| A click when a recording is stopped, when the playhead is moved, when the loop goes round, when a recording repeats, when a clip of sound goes round or is stopped, when a region is deleted while playing | the sound was cut from one sample to the next. The step is now spread over a few thousandths of a second; what is not cut is untouched | `tests/declick.test.ts` (seven) |
+
+Saving, files and packs (`tests/storage.test.ts`, `tests/export.test.ts`)
+
+| What you would have seen | Cause | Test |
+| --- | --- | --- |
+| Device nearly full: a recording is an empty region the next day | the file was begun, could not be written, and the empty file counted as saved | three tests |
+| Device full, then room again: the song is not saved until it is edited again; "Saved" said when it was not | the failure was forgotten | `a store that is full says so` |
+| After iPadOS closed the storage behind the app, nothing saves any more | the closed connection was used for ever | `goes on after the system closed the database` |
+| Another song opened quickly: the last edit of the first is gone | it was not waited for | two tests |
+| A new version arrives while the app is open: parts of the open page do not load | the files of the old version were cleared at once | `a page still open on the version before` |
+| "Keep all of it on this device" counts recordings that were not kept | it counted what was fetched | `counts what is really on the device` |
+| Export begun just after opening a song: recordings are missing from the mix, without a word | it did not wait for them | two tests |
+| Export that cannot be written: a bar that never moves | the failure went nowhere | `a file that cannot be written` |
+
+On screen (browser checks `sweep` and `fingers`, new)
+
+| What you would have seen | Cause |
+| --- | --- |
+| The playhead's handle, where the loop begins (so in most songs, at bar 1), moves the start of the loop instead | the end of the loop reached up over the lower half of the handle |
+| Tempo typed as 92,5 is ignored. The number pad of an iPhone set to Estonian, German or French has only a comma | only a point was understood |
+| The tempo of a recording cannot be typed over | "9" is not a tempo, so it was put back before the "5" came |
+| Two thumbs on the drum grid: a step does not switch off | one finger's step was forgotten when the other came down |
+| A key struck again with a second finger before the first is up goes silent | the first finger ended the note of both |
+| A drag the iPad takes away (a palm, a swipe from the edge): the next move and that one undo together; the edge of the editors follows the mouse by itself | the end of the drag was not dealt with |
+| The three dots of a track are hard to hit with a finger (28 by 24) | they now answer on 46 by about 38, and look the same |
+| Windows, German or French keyboard: some piano keys switch the metronome or the octave instead | shortcuts went by the letter, the piano by the place of the key |
+| Enter presses the last button clicked, instead of going back to the start; Escape in a question is not Cancel; Delete reaches the region behind a question | the keys were not kept to what is on top |
+| The big sound browser covers the mixer, or is open in the next song; Escape closes it from under a dialog | it was open whatever was shown |
+| The drummer: ticking "The style picks the kit" writes a new beat over one changed by hand, or cannot be ticked | the box ran the whole drummer |
+| A broken zip, a sound or a file that cannot be kept, a song left that could not be saved: no word, or the wrong one | the failure was dropped, or called something else |
+| Tracks from a sound pack stand under the buses | they were put at the end |
+| Windows: the right button on an automation lane draws a point | every button drew |
+
+Fixed without a test, because they need a disk that fails at one exact moment or a second device: a jam recording that
+arrives when there is no room; a drummer pad whose touch is taken away; the message for a song in the list that
+cannot be read or deleted; an update that waits for the song to be saved; a song file too big for memory; the drawing
+of a recording while it is made, over several rounds.
+
+### Found, not fixed
+
+- Recordings of deleted songs and regions stay on the device for good. Clearing them safely means looking through
+  every song, every undo step and the jam; a mistake there deletes a recording.
+- A tempo changed in the middle of a recording is not followed: the recording is placed by the tempo at its end.
+- A recording that is missing from the device is looked for again after every edit. It costs a little time, no sound.
+- If the list of packs cannot be fetched when the app opens, it is not asked for again until the app is opened again.
+- A track armed within the last moment before the loop goes round can miss that one round.
+- In 2/8 the drummer writes two bars where it means one: a pattern has at least eight steps.
+- Smaller than 44 points: the name of a sound in a track's header (22 high, there is no room between it and the
+  buttons), the kinds of sound and Piano / Strings (38 and 40 high), and on a phone the drum steps and pattern
+  letters (26 to 40 wide, chosen so that half a bar fits). Making them bigger changes the layout.
+
+### Needs a decision
+
+- **Another track selected while recording** ends the recording on the first one, because selecting a track arms it.
+  Should a recording go on until Stop?
+- **Recording over two regions** with "takes": the new one becomes a take of one of them, and the other sounds along
+  with it. The same when it covers less than half of a region.
+- **Fades stay on the region** when another take is picked. A fade made for one take may not suit the next.
+- **A drum loop from the library** brings its kit, and the drummer then takes that kit for one you chose and does not
+  change it with the style.
+- **The name of the song on an iPad lying down** shows two letters ("SY…"): the bar is full. Something else would have
+  to give way.
+
+### Looked at and found sound
+
+- A voice and keys recorded at the same time, with takes, replace and add, with the loop off, round and once, the
+  tempo changed and a region faded in between: both in place, and undo and redo pass through every state (nine tests).
+- Every instrument and effect at the ends of its knobs, knobs jumping, very slow and very fast tempo, all 128 keys:
+  no broken numbers, nothing running away, 42 plugins. Notes that hang: stop, loop, edit, panic, pedal, all read.
+- Songs from four earlier versions, back to the first: open, play, and go out as MIDI with every part.
+- The drummer in 3/4, 6/8, 7/8, 12/8 and 5/4: order and region fit. Old songs with a kit of their own keep it.
+- The ruler: a tap lands under the finger with snap off and on, zoomed all the way in and out, scrolled.
+- Packs: nothing is fetched twice, two tracks on one pack, switching horns quickly, a version change with a song open.
+- Export, the song file, the folder and the jam all take the files of takes that are not playing.
+- Nothing off screen, no page wider or taller than the screen, at the sizes below.
+
+### What was run where
+
+| | |
+| --- | --- |
+| Run in Chrome on Linux, with touch | iPad 1180x820 and 820x1180, iPhone 390x844 and 844x390, Android 412x915 and 360x800: every screen opened and measured; the gestures of `fingers` at 1180x820 |
+| Run in Chrome on Linux, mouse and typing keyboard | PC sizes 1366x768 and 1280x720; `sweep` and all the older browser checks |
+| Only read for | Windows itself, Edge (the same engine as Chrome), a real Android phone |
+| Not run at all | Safari and Firefox. Neither engine can be installed where this was done, so `scripts/webkit_check.py` did not run either; what differs in them was looked for in the code only |
+
+Nobody has listened: clicks were measured, not heard. No real microphone, interface, MIDI keyboard, phone call or full
+disk was used; those were imitated.
