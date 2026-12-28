@@ -1,0 +1,91 @@
+/* The Fun box: tabs for the groups of sounds over a board of ten pads. */
+.fun {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fun-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 12px 0;
+}
+
+.fun-cats {
+  flex: 1 1 360px;
+  max-width: 620px;
+}
+
+.fun-cats button {
+  flex: 1 1 auto;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.fun-bar .fun-tune {
+  margin-left: auto;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.fun .pads {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: minmax(56px, 1fr);
+}
+
+.fun .pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 4px 6px;
+  line-height: 1.15;
+}
+
+/* a pad that sounds for as long as it is held says so */
+.pad-sub {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* two players side by side: each board is half as wide */
+.keys-player .fun .pads {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(44px, 1fr);
+  overflow-y: auto;
+}
+
+/* a phone held upright: two columns of big pads, and the tabs take the whole width */
+@media (max-width: 720px) {
+  .fun .pads,
+  .app.phone.port .fun .pads:not(.many) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(48px, 1fr);
+    gap: 8px;
+    padding: 8px 8px 10px;
+  }
+  .fun-bar {
+    padding: 2px 8px 0;
+    gap: 6px;
+  }
+  .fun-cats {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .fun-cats button {
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  .fun-bar .fun-tune {
+    flex: 1;
+    margin-left: 0;
+  }
+}

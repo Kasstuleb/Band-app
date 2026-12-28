@@ -805,7 +805,7 @@ class Host {
   }
 
   /** Play a short audition phrase on a track (used by the preset browser). */
-  audition(trackId: ID, kind: 'drums' | 'bass' | 'chord' | 'note') {
+  audition(trackId: ID, kind: 'drums' | 'bass' | 'chord' | 'note' | 'fun') {
     if (!this.node) return
     const hit = (n: number, at: number, len: number, vel = 100) => {
       window.setTimeout(() => this.post({ t: 'noteOn', id: trackId, note: n, vel }), at)
@@ -824,6 +824,11 @@ class Host {
       hit(45, 1200, 80, 100)
       hit(39, 1360, 80, 92)
       hit(56, 1520, 80, 80)
+    } else if (kind === 'fun') {
+      // a party horn, a dog and a boing
+      hit(37, 0, 200)
+      hit(56, 750, 200)
+      hit(86, 1400, 200)
     } else if (kind === 'bass') {
       hit(36, 0, 260)
       hit(48, 300, 160, 90)

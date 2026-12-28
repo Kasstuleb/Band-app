@@ -16,6 +16,10 @@ songs and recordings stay on your device.
 
 ## What is in it
 
+- **Fun:** a box of sixty sound effects made in the browser, with no recordings:
+  horns, body noises, farm and wild animals, party and cartoon sounds. Each on a
+  pad of its own and never the same twice, or one sound spread over the keys to
+  play a tune with (a cat piano, a fart organ).
 - **Instruments:** keyboards (grand and upright pianos, tine and reed
   electric pianos, clavichord, harpsichord, vibraphone, marimba and other
   mallets), guitars and basses (nylon, steel-string, twelve-string, electric,
