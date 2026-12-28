@@ -5314,3 +5314,39 @@ input[type='range'].range {
   background: color-mix(in srgb, var(--c) 22%, var(--panel-2));
   font-weight: 600;
 }
+
+/* ------------------------------------------------------------ the playhead's handle */
+
+/* Something to take hold of: a flag at the top of the playhead, in the ruler, with a finger's width around it. */
+.playhead-knob {
+  position: absolute;
+  top: 0;
+  left: -22px;
+  width: 44px;
+  height: calc(100% - 22px);
+  z-index: 4;
+  cursor: ew-resize;
+  touch-action: none;
+  will-change: transform;
+}
+
+.playhead-knob > span {
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  width: 16px;
+  height: 18px;
+  margin-left: -8px;
+  background: var(--play);
+  clip-path: polygon(0 0, 100% 0, 100% 58%, 50% 100%, 0 58%);
+  border-radius: 3px;
+}
+
+.playhead-knob:active > span {
+  transform: scale(1.25);
+  transform-origin: 50% 0;
+}
+
+.ruler {
+  cursor: default;
+}

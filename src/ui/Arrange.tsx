@@ -301,7 +301,7 @@ function ArrToolbar() {
           </span>
         </>
       ) : (
-        <span className="hint">{tool === 'cut' ? 'Tap a region where you want it cut. Press Esc or the pointer when done.' : 'Double-tap an empty spot on a track to make a region. Drag in the ruler to loop; drag the loop bar to move it.'}</span>
+        <span className="hint">{tool === 'cut' ? 'Tap a region where you want it cut. Press Esc or the pointer when done.' : 'Double-tap an empty spot on a track to make a region. Drag along the bar numbers to move the playhead; drag in the strip under them to loop.'}</span>
       )}
       <span className="grow" />
       <IconBtn icon="auto" text label="Automation" on={!!(selTrack && autoLane[selTrack])} disabled={!track} onClick={() => track && toggleAutomation(track.id)} />
@@ -398,7 +398,10 @@ function PhoneToolbar() {
   )
 }
 
-type LoopDrag = { x0: number; b0: number; moved: boolean; mode: 'new' | 'move' | 'start' | 'end'; start: number; end: number }
+type LoopDrag = { x0: number; b0: number; moved: boolean; mode: 'new' | 'move' | 'start' | 'end' | 'seek'; start: number; end: number; at: number }
+
+/** The strip along the bottom of the ruler that belongs to the loop: a drag there draws one. Above it, the ruler moves the playhead. */
+const LOOP_STRIP = 22
 
 function Ruler({ total, zoom, bar }: { total: number; zoom: number; bar: number }) {
   const loop = useProject((p) => p.loop)
@@ -418,10 +421,26 @@ function Ruler({ total, zoom, bar }: { total: number; zoom: number; bar: number 
       </span>,
     )
   }
+  const knob = useRef<HTMLDivElement>(null)
+  useFrame(() => {
+    if (knob.current) knob.current.style.transform = `translateX(${(host.now() * zoom).toFixed(1)}px)`
+  })
+  /** Put the playhead where the finger is, on the grid. */
+  const seekTo = (clientX: number, d: LoopDrag) => {
+    const at = Math.min(total, snapTo(beatAt(clientX), snapBeats()))
+    if (at === d.at) return
+    d.at = at
+    host.seek(at)
+  }
   const begin = (e: React.PointerEvent, mode: LoopDrag['mode']) => {
     e.stopPropagation()
     ref.current!.setPointerCapture(e.pointerId)
-    drag.current = { x0: e.clientX, b0: beatAt(e.clientX), moved: false, mode, start: loop.start, end: loop.end }
+    // the numbers along the top move the playhead; only the strip under them draws a loop
+    if (mode === 'new' && e.clientY - ref.current!.getBoundingClientRect().top < ref.current!.clientHeight - LOOP_STRIP) mode = 'seek'
+    const d: LoopDrag = { x0: e.clientX, b0: beatAt(e.clientX), moved: false, mode, start: loop.start, end: loop.end, at: -1 }
+    drag.current = d
+    // touching the ruler moves the playhead there at once; the handle is only taken hold of, and moves when it is dragged
+    if (mode === 'seek' && !(e.target as HTMLElement).closest('.playhead-knob')) seekTo(e.clientX, d)
   }
   return (
     <div
@@ -432,7 +451,14 @@ function Ruler({ total, zoom, bar }: { total: number; zoom: number; bar: number 
       onPointerMove={(e) => {
         const d = drag.current
         if (!d) return
-        if (!d.moved && Math.abs(e.clientX - d.x0) < 6) return
+        if (d.mode === 'seek') {
+          if (!d.moved && Math.abs(e.clientX - d.x0) < 3) return
+          d.moved = true
+          seekTo(e.clientX, d)
+          return
+        }
+        // a finger is never quite still: it has to travel further than a mouse before a tap becomes a drag
+        if (!d.moved && Math.abs(e.clientX - d.x0) < (e.pointerType === 'touch' ? 12 : 6)) return
         d.moved = true
         const g = snapBeats() || 0.25
         const at = snapTo(beatAt(e.clientX), g)
@@ -460,7 +486,7 @@ function Ruler({ total, zoom, bar }: { total: number; zoom: number; bar: number 
         const d = drag.current
         drag.current = null
         store.commit()
-        if (!d || d.moved) return
+        if (!d || d.moved || d.mode === 'seek') return
         // a tap: on the bar it switches the loop on or off, anywhere else it moves the playhead
         if (d.mode === 'new') host.seek(snapTo(beatAt(e.clientX), snapBeats()))
         else store.update((p) => void (p.loop.on = !p.loop.on))
@@ -471,6 +497,9 @@ function Ruler({ total, zoom, bar }: { total: number; zoom: number; bar: number 
       }}
     >
       {marks}
+      <div className="playhead-knob" ref={knob} role="slider" aria-label="Playhead" aria-valuemin={0} aria-valuemax={Math.round(total)} aria-valuenow={Math.round(host.now())} title="Drag to move the playhead" onPointerDown={(e) => begin(e, 'seek')}>
+        <span />
+      </div>
       {loop.end > loop.start && (
         <div
           className={`loop-band ${loop.on ? 'on' : ''}`}
