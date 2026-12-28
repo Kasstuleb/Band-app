@@ -1,5 +1,5 @@
 import { flipPedal, initMidi, midiReport, midiStatus, releasePedal } from '../audio/midi'
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { host } from '../audio/host'
 import { findPlugin } from '../core/ops'
 import { funBoard, padZones } from '../core/playable'
@@ -411,7 +411,7 @@ function Piano({ trackId, octave }: { trackId: string; octave: number }) {
   )
 }
 
-export function Pads({ trackId, pads }: { trackId: string; pads: { note: number; label: string; sub?: string; icon?: string }[] }) {
+export function Pads({ trackId, pads }: { trackId: string; pads: { note: number; label: string; sub?: string; icon?: ReactNode }[] }) {
   const wrap = useRef<HTMLDivElement>(null)
   /** finger (or mouse) -> the pad it is on */
   const active = useRef(new Map<number, number>())
@@ -454,11 +454,7 @@ export function Pads({ trackId, pads }: { trackId: string; pads: { note: number;
           // the system took the touch away (a swipe from the edge, a palm): the pad must not go on sounding
           onPointerCancel={release}
         >
-          {p.icon ? (
-            <span className="pad-icon" aria-hidden="true">
-              {p.icon}
-            </span>
-          ) : null}
+          {p.icon ? <span className="pad-icon">{p.icon}</span> : null}
           {p.icon ? (
             <span className="pad-text">
               {p.label}

@@ -5,22 +5,18 @@ import type { Track } from '../core/types'
 import { FUN_BASE, FUN_CATS, FUN_NAMES, funOne } from '../engine/instruments/fun'
 import { ui, useUI } from '../state/ui'
 import { setParam } from './actions'
+import { FUN_ICONS } from './funicons'
 import { Pads } from './Keys'
 import './fun.css'
 
-/** A picture for every sound. One that has none here shows its name alone. */
-const ICONS: Record<string, string> = {
-  'Air horn': '📢', 'Party horn': '🎉', 'Clown horn': '🤡', 'Car horn': '🚗', 'Truck horn': '🚚', Foghorn: '🚢', 'Train whistle': '🚂', Vuvuzela: '🎺', 'Sad trombone': '😢', Fanfare: '👑',
-  Ahooga: '📯', 'Party blower': '🥳', Kazoo: '🎶', 'Whoopee cushion': '🪑', Ratchet: '⚙️', 'Slip and crash': '🍌', Tiptoe: '👣', Bonk: '🔨', 'Magic twinkle': '✨', 'Trumpet laugh': '🎷',
-  Applause: '👏', 'Wolf whistle': '😗', Laugh: '😂', 'Cork pop': '🍾', Firework: '🎆', 'Slide up': '↗️', 'Slide down': '↘️', 'Ba-dum-tss': '🥁', Ding: '🔔', Buzzer: '❌',
-  Boing: '🌀', Zap: '⚡', Whoosh: '🏃', Splat: '🍅', Bubbles: '🛁', 'Squeaky toy': '🧸', Balloon: '🎈', 'Bomb drop': '💣', Siren: '🚨', UFO: '🛸',
-  'Duck talk': '🐥', Chipmunk: '🐿️', Giggle: '🤭', 'Evil laugh': '😈', 'Uh-oh': '😬', Wheee: '🎢', 'Yoo-hoo': '👋', Wow: '😮', Ouch: '🤕', Grumble: '😤',
-  Fart: '💨', 'Long fart': '🌫️', Squeaker: '🙊', 'Wet fart': '💦', 'Tiny toot': '🤫', Burp: '🥤', Raspberry: '😛', Hiccup: '😳', Snore: '😴', Kiss: '💋',
-  Dog: '🐕', 'Little dog': '🐩', Cat: '🐈', Cow: '🐄', Sheep: '🐑', Pig: '🐖', Horse: '🐎', Rooster: '🐓', Duck: '🦆', Chicken: '🐔',
-  Donkey: '🐴', Goat: '🐐', Turkey: '🦃', Goose: '🦢', Seagull: '🕊️', Lion: '🦁', Mosquito: '🦟', Mouse: '🐁', Parrot: '🦜', Woodpecker: '🪵',
-  Frog: '🐸', Owl: '🦉', Wolf: '🐺', Crow: '🐦', Songbird: '🐤', Cuckoo: '🕰️', Cricket: '🦗', Bee: '🐝', Elephant: '🐘', Monkey: '🐒',
-  'Glass smash': '🥂', 'Car crash': '💥', 'Pots and pans': '🍳', Explosion: '🧨', 'Door slam': '🚪', Tumble: '🤸', Timber: '🌲', Punch: '👊', Clang: '⚒️', Dishes: '🍽️',
-  Rain: '🌧️', Downpour: '⛈️', Wind: '🍃', 'Howling wind': '🌬️', Fire: '🔥', Thunder: '🌩️', 'Sea waves': '🌊', Stream: '🏞️', Night: '🌙', Drips: '💧',
+/** The three inks the pictures are printed in, turn about. */
+const INKS = ['ink', 'red', 'blue']
+
+/** The picture of a sound: a paper cut-out, with the wavering edge of scissors and a little of the grain of a stamp. */
+function FunIcon({ name, index }: { name: string; index: number }) {
+  const art = FUN_ICONS[name]
+  if (!art) return null
+  return <svg className={`fi fi-${INKS[(index * 7 + Math.floor(index / 10)) % 3]}`} viewBox="-4 -4 108 108" aria-hidden="true" dangerouslySetInnerHTML={{ __html: art }} />
 }
 
 /** The name of the sound a Fun track plays as a tune over the keys; null when every sound has its own pad, or it is another instrument. */
@@ -58,6 +54,15 @@ export function FunPads({ track }: { track: Track }) {
   const name = last === null ? null : FUN_NAMES[last]
   return (
     <div className="fun">
+      <svg className="fun-defs" width="0" height="0" aria-hidden="true">
+        <filter id="fun-cut" x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="4.5" result="d" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="9" result="g" />
+          <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -8 6.4" result="gm" />
+          <feComposite in="d" in2="gm" operator="in" />
+        </filter>
+      </svg>
       <div className="fun-bar">
         <div className="seg fun-cats" role="group" aria-label="Group of sounds">
           {FUN_CATS.map((c) => (
@@ -77,7 +82,7 @@ export function FunPads({ track }: { track: Track }) {
             host.tapNote(track.id, p.note, 100)
           }}
         >
-          <span aria-hidden="true">🎲</span> Surprise me
+          Surprise me
         </button>
         <button
           type="button"
@@ -89,7 +94,7 @@ export function FunPads({ track }: { track: Track }) {
           {name ? `Play ${name} as a tune` : 'Play a pad as a tune'}
         </button>
       </div>
-      <Pads trackId={track.id} pads={shown.map((p) => ({ note: p.note, label: p.label, sub: p.held ? 'hold' : undefined, icon: ICONS[p.label] }))} />
+      <Pads trackId={track.id} pads={shown.map((p) => ({ note: p.note, label: p.label, sub: p.held ? 'hold' : undefined, icon: <FunIcon name={p.label} index={p.note - FUN_BASE} /> }))} />
     </div>
   )
 }
