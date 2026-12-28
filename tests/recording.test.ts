@@ -366,3 +366,63 @@ describe('starting the sound', () => {
     expect(host.node).toBeTruthy()
   })
 })
+
+describe('two tracks at once, a voice and keys, recorded over what was there', () => {
+  for (const over of ['takes', 'replace', 'layer'] as const)
+    for (const loop of ['off', 'round', 'once'] as const)
+      it(`${over}, loop ${loop}: both are in place, the tempo and the regions may have changed, and undo and redo go one recording at a time`, async () => {
+        const [v, k] = [audioTrack(), notesTrack()]
+        open([v, k], { loop: { on: loop !== 'off', start: 4, end: 8 } })
+        ui.set({ recOver: over, recLoop: loop === 'once' ? 'once' : 'round' })
+        const play = async (pitch: number) => {
+          const from = heard / SR
+          seek(4)
+          await host.record()
+          const sec = (b: number) => (b * 60) / store.project.bpm
+          run(sec(1))
+          engine.handle({ t: 'noteOn', id: k.id, note: pitch, vel: 100 })
+          run(sec(1))
+          engine.handle({ t: 'noteOff', id: k.id, note: pitch })
+          run(sec(loop === 'round' ? 5 : loop === 'once' ? 2.5 : 1.5))
+          await stop()
+          return from
+        }
+        const songs = [JSON.stringify(store.project.tracks)]
+        await play(60)
+        songs.push(JSON.stringify(store.project.tracks))
+        // the first region is moved a little, faded, and the song gets faster
+        store.update((p) => {
+          const c = p.tracks[0].clips[0] as AudioClip
+          c.fadeIn = 0.3
+          c.follow = false
+          p.bpm = 150
+        })
+        songs.push(JSON.stringify(store.project.tracks))
+        const from = await play(64)
+        songs.push(JSON.stringify(store.project.tracks))
+
+        // the new voice is heard in its place: a beat after the start it plays what was sung a beat after the start
+        const at = 5
+        const over2 = audio().filter((c) => c.start <= at && c.start + clipBeats(c, 150) > at)
+        const says = over2.map((c) => host.buffers.get(c.audioId)!.getChannelData(0)[Math.round((c.offset + ((at - c.start) * 60) / (c.follow ? 150 : (c.bpm ?? 150))) * SR)] * 100)
+        const want = loop === 'round' ? from + (5 * 60) / 150 : from + 60 / 150
+        expect(says.some((x) => Math.abs(x - want) < 0.05)).toBe(true)
+        if (over !== 'layer') expect(says.length).toBe(1)
+        // and so are the new notes
+        const notes = midi(1).flatMap((c) => c.notes.map((n) => [n.pitch, about(c.start + n.start)]))
+        if (loop !== 'round') expect(notes).toContainEqual([64, 5])
+        else expect(midi(1).flatMap((c) => c.takes ?? [c.notes]).flat().some((n) => n.pitch === 64)).toBe(true)
+        if (over === 'layer' || loop === 'round') expect(midi(1).flatMap((c) => c.takes ?? [c.notes]).flat().length).toBeGreaterThan(0)
+
+        const seen = [JSON.stringify(store.project.tracks)]
+        for (let i = 0; i < 12 && seen[seen.length - 1] !== songs[0]; i++) {
+          store.undo()
+          seen.push(JSON.stringify(store.project.tracks))
+        }
+        // back through every state there was, and not one more step for each recording than one for the voice and one for the notes
+        for (const x of songs) expect(seen).toContain(x)
+        expect(seen.length).toBeLessThanOrEqual(6)
+        for (let i = 1; i < seen.length; i++) store.redo()
+        expect(JSON.stringify(store.project.tracks)).toBe(songs[3])
+      })
+})
